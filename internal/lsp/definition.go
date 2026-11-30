@@ -70,10 +70,12 @@ func definition(uri protocol.DocumentUri, pos protocol.Position) []protocol.Loca
 }
 
 func (pa *projectAnalysis) moduleOf(path string) *moduleAnalysis {
-	for i := range pa.modules {
-		if slices.Contains(pa.modules[i].mod.FilePaths, path) {
-			bindModuleFile(pa.modules[i].info, path)
-			return &pa.modules[i]
+	for _, group := range [][]moduleAnalysis{pa.modules, pa.tests} {
+		for i := range group {
+			if slices.Contains(group[i].mod.FilePaths, path) {
+				bindModuleFile(group[i].info, path)
+				return &group[i]
+			}
 		}
 	}
 	return nil

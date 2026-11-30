@@ -133,3 +133,42 @@ func DiscoverProjectWithTests(root string, keep func(TestFunc) bool, generate fu
 	mods = buildOrder(root, roots, map[string][]byte{virtual: []byte(generate(tests))})
 	return mods, tests, len(all), nil
 }
+
+func IsTestFile(name string) bool {
+	return strings.HasSuffix(name, testSuffix)
+}
+
+func (m *Module) WithoutTestFiles() *Module {
+	tested := false
+	for _, file := range m.FilePaths {
+		if IsTestFile(file) {
+			tested = true
+			break
+		}
+	}
+	if !tested {
+		return m
+	}
+
+	base := *m
+	base.Files, base.Buffers, base.FilePaths = nil, nil, nil
+	for i, file := range m.FilePaths {
+		if IsTestFile(file) {
+			continue
+		}
+		base.Files = append(base.Files, m.Files[i])
+		base.Buffers = append(base.Buffers, m.Buffers[i])
+		base.FilePaths = append(base.FilePaths, file)
+	}
+	base.ParseError, base.ParseErrors = nil, nil
+	for _, failure := range m.ParseErrors {
+		if IsTestFile(failure.Path) {
+			continue
+		}
+		base.ParseErrors = append(base.ParseErrors, failure)
+		if base.ParseError == nil {
+			base.ParseError = failure
+		}
+	}
+	return &base
+}

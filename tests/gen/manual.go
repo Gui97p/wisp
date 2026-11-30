@@ -19175,4 +19175,126 @@ func main() {
     check(pick == 1 && lazy == 0, "the arm that is not taken does not run");
 }
 `, expected: []string{"an if that gives a value chains with else if", "a one line function can give an if", "the arms are expressions of any kind", "an if as a statement runs one side", "the arm that is not taken does not run"}},
+
+	{dir: "generic_int_literal_float", src: `interface Number { int | float | float32 }
+
+func pick<Number T>(T a, T b) T => a;
+
+func second<Number T>(T a, T b) T => b;
+
+func clamp<Number T>(T x, T low, T high) T => if x < low => low : if x > high => high : x;
+
+func clamp01<Number T>(T x) T => clamp(x, 0, 1);
+
+func main() {
+    float x = 1.5;
+    int n = 7;
+    float32 f = 0.25;
+    check(pick(x, 2) == 1.5, "an int literal after a float argument");
+    check(pick<float>(x, 2) == 1.5, "an int literal with explicit type arguments");
+    check(second(2, x) == 1.5, "an int literal before a float argument");
+    check(second(2, 3) == 3, "literals alone stay int");
+    check(clamp(x, 0, 1) == 1.0 && clamp(2, x, 9) == 2.0, "literals in a generic call with a float");
+    check(clamp01(f) == 0.25 && clamp01(n) == 1, "a generic body with int literals, checked for each type of the set");
+}
+`, expected: []string{"an int literal after a float argument", "an int literal with explicit type arguments", "an int literal before a float argument", "literals alone stay int", "literals in a generic call with a float", "a generic body with int literals, checked for each type of the set"}},
+
+	{dir: "slice_view_references", src: `struct Grid {
+    [3][4]byte cells;
+    []int nums;
+}
+
+type Bytes []byte;
+
+func (*Bytes b) first() byte => b@[0];
+
+func (*Bytes b) setFirst(byte v) {
+    b@[0] = v;
+}
+
+func rows() []int => .{1, 2, 3};
+
+func main() {
+    Grid g;
+    for row in &g.cells[1..3] {
+        for cell in row {
+            cell@ = 9;
+        }
+    }
+    int nines = 0;
+    int top = 0;
+    for i, row in g.cells {
+        for cell in row {
+            if cell == 9 => nines++;
+            if cell == 9 && i == 0 => top++;
+        }
+    }
+    check(nines == 8 && top == 0, "for over a slice of rows by pointer changes the rows");
+    []int store = .{10, 20, 30, 40};
+    for i, n in &store[1..3] => n@ = n@ + i;
+    check(store[0] == 10 && store[1] == 20 && store[2] == 31 && store[3] == 40, "the index counts from the start of the slice");
+    int total = 0;
+    for n in &rows() => total += n@;
+    check(total == 6, "for by pointer over a call that gives a slice");
+    []byte data = .{1, 2, 3};
+    byte f = Bytes(data[1..]).first();
+    Bytes(data[1..]).setFirst(7);
+    check(f == 2 && data[1] == 7, "a pointer receiver on a temporary slice changes the memory behind it");
+}
+`, expected: []string{"for over a slice of rows by pointer changes the rows", "the index counts from the start of the slice", "for by pointer over a call that gives a slice", "a pointer receiver on a temporary slice changes the memory behind it"}},
+
+	{dir: "large_aggregate_copy", src: `import "std/mem";
+
+struct Wide {
+    [32][32]byte cells;
+}
+
+struct Odd {
+    [25][41]byte cells;
+}
+
+func pattern(int y, int x) byte => byte((y * 7 + x) % 251);
+
+func wide(*mem.Arena a) int {
+    *Wide c = mem.create<Wide>(a)!!;
+    *[32][32]byte source = mem.create<[32][32]byte>(a)!!;
+    for y in 0..32 {
+        for x in 0..32 => source@[y][x] = pattern(y, x);
+    }
+    c.cells = mem.create<[32][32]byte>(a)!!@;
+    c.cells = source@;
+    int wrong = 0;
+    for y in 0..32 {
+        for x in 0..32 => if c.cells[y][x] != pattern(y, x) => wrong++;
+    }
+    let copy = c.cells;
+    c.cells[0][0] = 99;
+    if copy[0][0] != pattern(0, 0) || copy[31][31] != pattern(31, 31) => wrong++;
+    return wrong;
+}
+
+func odd(*mem.Arena a) int {
+    *Odd c = mem.create<Odd>(a)!!;
+    *[25][41]byte source = mem.create<[25][41]byte>(a)!!;
+    for y in 0..25 {
+        for x in 0..41 => source@[y][x] = pattern(y, x);
+    }
+    c.cells = source@;
+    int wrong = 0;
+    for y in 0..25 {
+        for x in 0..41 => if c.cells[y][x] != pattern(y, x) => wrong++;
+    }
+    let copy = c.cells;
+    c.cells[24][40] = 99;
+    if copy[24][40] != pattern(24, 40) => wrong++;
+    return wrong;
+}
+
+func main() {
+    mem.Arena a;
+    defer a.release();
+    check(wide(&a) == 0, "a matrix of 1024 bytes, a multiple of 8, is copied through a pointer and by let");
+    check(odd(&a) == 0, "a matrix of 1025 bytes, with a tail after the rep copy, is copied through a pointer and by let");
+}
+`, expected: []string{"a matrix of 1024 bytes, a multiple of 8, is copied through a pointer and by let", "a matrix of 1025 bytes, with a tail after the rep copy, is copied through a pointer and by let"}},
 }

@@ -1,6 +1,8 @@
 package analyser
 
 import (
+	"slices"
+
 	"github.com/Gui97p/wisp/internal/ast"
 	"github.com/Gui97p/wisp/internal/diag"
 )
@@ -35,7 +37,7 @@ func (a *Analyser) HasDiagnostics() bool {
 func (a *Analyser) errorf(node ast.Node, format string, args ...any) *diag.Diagnostic {
 	line, col := node.Position()
 	endLine, endCol := node.EndPosition()
-	return a.errors.Add(a.currentFile, line, col, endLine, endCol, format, args...)
+	return a.mark(a.errors.Add(a.errorFile(), line, col, endLine, endCol, format, args...))
 }
 
 func (a *Analyser) errorAtName(fd *ast.FuncDecl, format string, args ...any) *diag.Diagnostic {
@@ -46,19 +48,19 @@ func (a *Analyser) errorAtName(fd *ast.FuncDecl, format string, args ...any) *di
 }
 
 func (a *Analyser) errorRange(at ast.Position, format string, args ...any) *diag.Diagnostic {
-	return a.errors.Add(a.currentFile, at.Line, at.Col, at.EndLine, at.EndCol, format, args...)
+	return a.mark(a.errors.Add(a.errorFile(), at.Line, at.Col, at.EndLine, at.EndCol, format, args...))
 }
 
 func (a *Analyser) errorAtRef(node ast.Node, ref ast.TypeRef, format string, args ...any) *diag.Diagnostic {
 	if ref.Line == 0 {
 		return a.errorf(node, format, args...)
 	}
-	return a.errors.Add(a.currentFile, ref.Line, ref.Col, ref.EndLine, ref.EndCol, format, args...)
+	return a.mark(a.errors.Add(a.errorFile(), ref.Line, ref.Col, ref.EndLine, ref.EndCol, format, args...))
 }
 
 func (a *Analyser) errorAtEnd(node ast.Node, format string, args ...any) *diag.Diagnostic {
 	endLine, endCol := node.EndPosition()
-	return a.errors.Add(a.currentFile, endLine, endCol, endLine, endCol, format, args...)
+	return a.mark(a.errors.Add(a.errorFile(), endLine, endCol, endLine, endCol, format, args...))
 }
 
 func (a *Analyser) dropAllowedWarnings() {
@@ -81,7 +83,7 @@ func (a *Analyser) dropAllowedWarnings() {
 func (a *Analyser) warnf(node ast.Node, format string, args ...any) *diag.Diagnostic {
 	line, col := node.Position()
 	endLine, endCol := node.EndPosition()
-	return a.errors.Warn(a.currentFile, line, col, endLine, endCol, format, args...)
+	return a.mark(a.errors.Warn(a.errorFile(), line, col, endLine, endCol, format, args...))
 }
 
 func (a *Analyser) error(node ast.Node, msg string) *diag.Diagnostic {
@@ -109,4 +111,39 @@ func (a *Analyser) errorConstAssign(node ast.Node, name string) {
 	if prev, ok := a.scope.Resolve(name); ok {
 		a.notePrevious(d, prev, "declared as a constant here")
 	}
+}
+
+func (a *Analyser) mark(d *diag.Diagnostic) *diag.Diagnostic {
+	if d == nil || a.siteFile == "" || a.currentInline == nil || a.currentInline.Decl == nil {
+		return d
+	}
+	d.ViaFile = a.currentFile
+	d.ViaFrom, _ = a.currentInline.Decl.Position()
+	d.ViaTo, _ = a.currentInline.Decl.EndPosition()
+	return d
+}
+
+func (a *Analyser) dropExpandedDuplicates() {
+	expanded := false
+	for _, d := range a.errors {
+		if d.ViaFile != "" {
+			expanded = true
+			break
+		}
+	}
+	if !expanded {
+		return
+	}
+	all := slices.Clone(a.errors)
+	kept := a.errors[:0]
+	for _, d := range a.errors {
+		if d.ViaFile != "" && slices.ContainsFunc(all, func(other diag.Diagnostic) bool {
+			return other.ViaFile == "" && other.File == d.ViaFile && other.Line >= d.ViaFrom && other.Line <= d.ViaTo &&
+				other.Message == d.Message && other.Severity == d.Severity
+		}) {
+			continue
+		}
+		kept = append(kept, d)
+	}
+	a.errors = kept
 }

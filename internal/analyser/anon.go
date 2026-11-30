@@ -12,7 +12,7 @@ func isInferredSize(expr ast.Expression) bool {
 }
 
 func (a *Analyser) checkAnonLiteral(expr *ast.AnonLiteral) Type {
-	a.pendingAnon[expr] = true
+	a.pendingAnon[expr] = a.currentFile
 	return AnonType{}
 }
 
@@ -209,8 +209,11 @@ func (a *Analyser) reportUnresolvedAnon() {
 		return ci < cj
 	})
 	for _, node := range nodes {
+		saved := a.currentFile
+		a.currentFile = a.pendingAnon[node]
 		a.errorf(node, "cannot infer the type of .{...} here").
 			WithHelp("it takes the type of what receives it: write it where a type is expected, or name the type, as in Point{x: 1} or [3]int{1, 2, 3}")
+		a.currentFile = saved
 	}
 }
 

@@ -19,7 +19,7 @@ func (a *Analyser) warnInfiniteRecursion(fd *ast.FuncDecl) {
 		col += len("func ")
 		endCol = col + len(fd.Name) - 1
 	}
-	a.errors.Warn(a.currentFile, line, col, line, endCol, "function %s calls itself on every path", fd.Name).
+	a.errors.Warn(a.errorFile(), line, col, line, endCol, "function %s calls itself on every path", fd.Name).
 		WithHelp("add a condition that returns before the call, or the stack will overflow")
 }
 

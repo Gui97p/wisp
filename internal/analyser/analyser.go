@@ -33,7 +33,7 @@ type Analyser struct {
 	mustUse        []*Symbol
 	pendingDots    map[*ast.DotIdent]bool
 	pendingDotLits map[*ast.StructLiteral]bool
-	pendingAnon    map[*ast.AnonLiteral]bool
+	pendingAnon    map[*ast.AnonLiteral]string
 	inferSize      bool
 	voidCallOK     bool
 	quiet          bool
@@ -138,7 +138,7 @@ func NewAnalyser(program *ast.Program, modules map[string]*ModuleInfo, declFiles
 		checkMethodInstances: map[string]*FuncType{},
 		pendingDots:          map[*ast.DotIdent]bool{},
 		pendingDotLits:       map[*ast.StructLiteral]bool{},
-		pendingAnon:          map[*ast.AnonLiteral]bool{},
+		pendingAnon:          map[*ast.AnonLiteral]string{},
 	}
 	moduleScope.file = &a.currentFile
 	return a
@@ -195,6 +195,7 @@ func AnalyzeGroup(group []*Analyser) {
 		a.dropAllowedWarnings()
 		a.exports = a.buildExports(false)
 		a.checkPartConflicts()
+		a.dropExpandedDuplicates()
 		a.dedupeDiagnostics()
 	}
 }

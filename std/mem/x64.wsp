@@ -35,7 +35,7 @@ func<debug> site() string {
 	return callerSite(f?);
 }
 
-native rawCopy(*void dst, src, int n) {
+inline native rawCopy(*void dst, src, int n) {
 	mov rdi, dst;
 	mov rsi, src;
 	mov rcx, n;
@@ -55,7 +55,7 @@ native rawCopyBackward(*void dst, src, int n) {
 	cld;
 }
 
-native rawSet(*void dst, byte value, int n) {
+inline native rawSet(*void dst, byte value, int n) {
 	mov rdi, dst;
 	mov al, value;
 	mov rcx, n;

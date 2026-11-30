@@ -4,7 +4,9 @@ import (
 	"errors"
 	"path/filepath"
 	"slices"
+	"strings"
 
+	"github.com/Gui97p/wisp/internal/ast"
 	"github.com/Gui97p/wisp/internal/diag"
 	"github.com/Gui97p/wisp/internal/module"
 	protocol "github.com/tliron/glsp/protocol_3_16"
@@ -56,12 +58,123 @@ func diagnoseFile(path string) map[string][]protocol.Diagnostic {
 			setLastGood(path, analysis{m.merged, m.info})
 		}
 
-		if mod.ParseError == nil && len(m.diags) > 0 {
-			addDiagnostics(result, "", m.diags)
+		diags := m.diags
+		if m.layered {
+			diags = withTestNameHints(pa, m, withoutTestFunctions(m, diags))
+		}
+		if mod.ParseError == nil && len(diags) > 0 {
+			addDiagnostics(result, "", diags)
+		}
+	}
+
+	for _, m := range pa.tests {
+		mod := m.mod
+		for _, f := range mod.FilePaths {
+			if _, ok := result[f]; !ok {
+				result[f] = []protocol.Diagnostic{}
+			}
+		}
+
+		for _, failure := range mod.ParseErrors {
+			if module.IsTestFile(failure.Path) {
+				addDiagnostics(result, failure.Path, failure.Errors)
+			}
+		}
+
+		if mod.ParseError != nil {
+			continue
+		}
+		if slices.Contains(mod.FilePaths, path) {
+			setLastGood(path, analysis{m.merged, m.info})
+		}
+		if diags := onlyTestParts(m, m.diags); len(diags) > 0 {
+			addDiagnostics(result, "", diags)
 		}
 	}
 
 	return result
+}
+
+type lineSpan struct{ from, to int }
+
+func testFunctionSpans(m moduleAnalysis) map[string][]lineSpan {
+	spans := map[string][]lineSpan{}
+	for _, decl := range m.merged.Declarations {
+		fd, ok := decl.(*ast.FuncDecl)
+		if !ok || fd.TagNamed("test") == nil {
+			continue
+		}
+		file := m.declFiles[decl]
+		if module.IsTestFile(file) {
+			continue
+		}
+		from, _ := fd.Position()
+		to, _ := fd.EndPosition()
+		spans[file] = append(spans[file], lineSpan{from, to})
+	}
+	return spans
+}
+
+func insideSpans(spans map[string][]lineSpan, d diag.Diagnostic) bool {
+	for _, span := range spans[d.File] {
+		if d.Line >= span.from && d.Line <= span.to {
+			return true
+		}
+	}
+	return false
+}
+
+func withoutTestFunctions(m moduleAnalysis, diags diag.List) diag.List {
+	spans := testFunctionSpans(m)
+	if len(spans) == 0 {
+		return diags
+	}
+	kept := diag.List{}
+	for _, d := range diags {
+		if !insideSpans(spans, d) {
+			kept = append(kept, d)
+		}
+	}
+	return kept
+}
+
+func onlyTestParts(m moduleAnalysis, diags diag.List) diag.List {
+	spans := testFunctionSpans(m)
+	kept := diag.List{}
+	for _, d := range diags {
+		if module.IsTestFile(d.File) || insideSpans(spans, d) {
+			kept = append(kept, d)
+		}
+	}
+	return kept
+}
+
+func withTestNameHints(pa *projectAnalysis, m moduleAnalysis, diags diag.List) diag.List {
+	var full *moduleAnalysis
+	for i := range pa.tests {
+		if pa.tests[i].mod.Path == m.mod.Path {
+			full = &pa.tests[i]
+		}
+	}
+	if full == nil || full.info == nil || full.info.Module == nil {
+		return diags
+	}
+	hinted := make(diag.List, len(diags))
+	copy(hinted, diags)
+	for i, d := range hinted {
+		name, ok := strings.CutPrefix(d.Message, "identifier ")
+		if !ok {
+			continue
+		}
+		name, ok = strings.CutSuffix(name, " not declared in this scope")
+		if !ok {
+			continue
+		}
+		if sym, found := full.info.Module.Resolve(name); found && module.IsTestFile(sym.File) && d.Help == "" {
+			hinted[i].Help = name + " is declared in " + filepath.Base(sym.File) + ", a test file: the build does not include it"
+		}
+	}
+	return hinted
 }
 
 func addDiagnostics(result map[string][]protocol.Diagnostic, fallbackFile string, diags diag.List) {

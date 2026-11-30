@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"testing"
 )
 
@@ -213,7 +214,7 @@ func TestDiagnostics(t *testing.T) {
 		{"a generic struct with the wrong number of arguments", "struct Box<T> { T value; }\nfunc main() {\n  Box<int, int> b;\n}\n", 1, "Box takes 1 type arguments, got 2"},
 		{"a generic struct without arguments", "struct Box<T> { T value; }\nfunc main() {\n  Box b;\n}\n", 1, "Box is generic"},
 		{"a type that cannot be inferred", "func make<T>() T { T v; return v; }\nfunc main() {\n  int x = make();\n}\n", 1, "cannot infer T"},
-		{"conflicting types in one call", "func same<T>(T a, T b) T { return a; }\nfunc main() {\n  int x = same(1, \"a\");\n}\n", 1, "T is both int and string"},
+		{"conflicting types in one call", "func same<T>(T a, T b) T { return a; }\nfunc main() {\n  int x = same(1, \"a\");\n}\n", 1, "T is both string and int"},
 		{"a bound is not accepted yet", "func f<T: Number>(T a) {}\nfunc main() {}\n", 1, "goes before its name"},
 		{"a generic function used as a value", "func id<T>(T a) T { return a; }\nfunc main() {\n  let f = id;\n}\n", 1, "id is generic"},
 		{"an error in the body of an instance", "func bad<T>(T a) T { return a.missing; }\nfunc main() {\n  int x = bad(1);\n}\n", 2, "with T = int, instantiated here"},
@@ -2592,5 +2593,264 @@ func TestOldTernaryAndAssertForms(t *testing.T) {
 		if d.Severity == 1 {
 			t.Errorf("valid code reported: %s", d.Message)
 		}
+	}
+}
+
+func TestMemberAndCountMessages(t *testing.T) {
+	c := start(t)
+	cases := []struct {
+		name, src string
+		want      []string
+		not       []string
+	}{
+		{"a missing method on an enum", "enum Dir { Up, Down }\nfunc main() {\n\tDir d = .Up;\n\tDir o = d.opposite();\n}\n", []string{"enum Dir has no method opposite"}, []string{"is not a struct"}},
+		{"a missing method on an int", "func main() {\n\tint n = 5;\n\tn.foo();\n}\n", []string{"int has no method foo"}, nil},
+		{"a field on an int", "func main() {\n\tint n = 5;\n\tint m = n.size;\n\tm++;\n}\n", []string{"int is not a struct, so it has no field size"}, nil},
+		{"one value for two", "func pair() (int, int) => 1, 2;\nfunc main() {\n\tlet a = pair();\n}\n", []string{"expected 1 value, got 2"}, []string{"1 values"}},
+		{"a call with two results in an expression", "func pair() (int, int) => 1, 2;\nfunc main() {\n\tint n = pair() + 1;\n\tn++;\n}\n", []string{"function returns 2 values, expected 1 in this context"}, []string{"functions returns"}},
+		{"a missing callee does not add a count error", "func main() {\n\tlet x, y = missing();\n}\n", []string{"identifier missing not declared in this scope"}, []string{"expected 2 values"}},
+	}
+	for _, tc := range cases {
+		p := c.open(map[string]string{"main.wsp": tc.src})
+		var messages []string
+		for _, d := range p.diagnostics() {
+			if d.Severity == 1 {
+				messages = append(messages, d.Message)
+			}
+		}
+		joined := strings.Join(messages, "\n")
+		for _, want := range tc.want {
+			if !strings.Contains(joined, want) {
+				t.Errorf("%s: errors %q, want one with %q", tc.name, messages, want)
+			}
+		}
+		for _, not := range tc.not {
+			if strings.Contains(joined, not) {
+				t.Errorf("%s: errors %q, must not contain %q", tc.name, messages, not)
+			}
+		}
+	}
+}
+
+func TestSliceViewMessages(t *testing.T) {
+	c := start(t)
+	cases := []struct {
+		name, src string
+		want      []string
+		not       []string
+	}{
+		{"the address of a temporary slice", "func main() {\n\t[]int s = .{1, 2, 3};\n\tlet p = &s[1..];\n}\n", []string{"cannot take the address of a temporary slice", "for x in &s[a..b]"}, nil},
+		{"a failed range does not hide the loop variable", "func main() {\n\tfor x in missing {\n\t\tlet y = x;\n\t}\n}\n", []string{"identifier missing not declared in this scope"}, []string{"identifier x not declared"}},
+	}
+	for _, tc := range cases {
+		p := c.open(map[string]string{"main.wsp": tc.src})
+		var texts []string
+		for _, d := range p.diagnostics() {
+			if d.Severity == 1 {
+				text := d.Message
+				for _, related := range d.RelatedInformation {
+					text += "\n" + related.Message
+				}
+				texts = append(texts, text)
+			}
+		}
+		joined := strings.Join(texts, "\n")
+		for _, want := range tc.want {
+			if !strings.Contains(joined, want) {
+				t.Errorf("%s: errors %q, want %q", tc.name, texts, want)
+			}
+		}
+		for _, not := range tc.not {
+			if strings.Contains(joined, not) {
+				t.Errorf("%s: errors %q, must not contain %q", tc.name, texts, not)
+			}
+		}
+	}
+}
+
+func TestTestFileDeclarationsStayOutOfOtherFiles(t *testing.T) {
+	c := start(t)
+	files := map[string]string{
+		"rect.test.wsp": "func helperOnlyForTests() int => 1;\n\nfunc other() int => helperOnlyForTests();\n",
+		"rect.wsp":      "func area() int => 2;\n\nfunc use() int {\n\treturn hel¦\n}\n",
+	}
+	got := c.openAs("rect.wsp", files).completion()
+	if slices.Contains(got, "helperOnlyForTests") {
+		t.Errorf("completion in a normal file offers a declaration of a test file: %v", got)
+	}
+	if !slices.Contains(got, "area") {
+		t.Errorf("completion lost a declaration of the file itself: %v", got)
+	}
+
+	files["rect.test.wsp"] = "func helperOnlyForTests() int => 1;\n\nfunc other() int {\n\treturn hel¦\n}\n"
+	files["rect.wsp"] = "func area() int => 2;\n"
+	got = c.openAs("rect.test.wsp", files).completion()
+	if !slices.Contains(got, "helperOnlyForTests") {
+		t.Errorf("completion in a test file lacks its own helper: %v", got)
+	}
+}
+
+func fileDiagnostics(p *project, name string) []string {
+	_ = p.diagnostics()
+	uri := "file://" + filepath.Join(p.dir, name)
+	deadline := time.After(20 * time.Second)
+	for {
+		p.c.mu.Lock()
+		_, published := p.c.diags[uri]
+		p.c.mu.Unlock()
+		if published {
+			break
+		}
+		select {
+		case <-p.c.changed:
+		case <-deadline:
+			p.c.t.Fatalf("no diagnostics were published for %s", name)
+		}
+	}
+	p.c.mu.Lock()
+	defer p.c.mu.Unlock()
+	var messages []string
+	for _, d := range p.c.diags[uri] {
+		if d.Severity == 1 {
+			text := d.Message
+			for _, related := range d.RelatedInformation {
+				text += "\n" + related.Message
+			}
+			messages = append(messages, text)
+		}
+	}
+	return messages
+}
+
+func TestTestFilesAreAnalysedAsALayerOnTop(t *testing.T) {
+	c := start(t)
+
+	t.Run("errors of a test stay in the test", func(t *testing.T) {
+		p := c.openAs("rect.wsp", map[string]string{
+			"rect.wsp":      "public struct Rect {\n\tint x, y, w, h;\n}\n\nfunc area(Rect r) int => r.w * r.h;\n",
+			"rect.test.wsp": "func helper() int => missingThing + 1;\n\n#test(\"t\")\nfunc testArea() ! {\n\tRect r = .{x: 1, y: 2, w: 3, h: 4};\n\tint a = unknownFunction(r);\n}\n",
+		})
+		if got := fileDiagnostics(p, "rect.wsp"); len(got) != 0 {
+			t.Errorf("rect.wsp has errors that belong to the test: %q", got)
+		}
+		tests := strings.Join(fileDiagnostics(p, "rect.test.wsp"), "\n")
+		if !strings.Contains(tests, "identifier missingThing not declared") || !strings.Contains(tests, "identifier unknownFunction not declared") {
+			t.Errorf("the test file lost its own errors: %q", tests)
+		}
+	})
+
+	t.Run("a test name used by the real code says why", func(t *testing.T) {
+		p := c.openAs("rect.wsp", map[string]string{
+			"rect.wsp":      "func area(int w, int h) int => scale(w) * h;\n",
+			"rect.test.wsp": "func scale(int n) int => n * 2;\n",
+		})
+		got := strings.Join(fileDiagnostics(p, "rect.wsp"), "\n")
+		if !strings.Contains(got, "identifier scale not declared") || !strings.Contains(got, "scale is declared in rect.test.wsp, a test file: the build does not include it") {
+			t.Errorf("errors %q, want the hint about the test file", got)
+		}
+		if tests := fileDiagnostics(p, "rect.test.wsp"); len(tests) != 0 {
+			t.Errorf("the helper itself is fine: %q", tests)
+		}
+	})
+
+	t.Run("a test function in a normal file sees the helpers of the test files", func(t *testing.T) {
+		p := c.openAs("rect.wsp", map[string]string{
+			"rect.wsp":      "func area(int w, int h) int => w * h;\n\n#test(\"inline\")\nfunc testInline() ! {\n\tint a = scale(area(2, 3));\n\tint b = notThere(a);\n}\n",
+			"rect.test.wsp": "func scale(int n) int => n * 2;\n",
+		})
+		got := strings.Join(fileDiagnostics(p, "rect.wsp"), "\n")
+		if strings.Contains(got, "identifier scale") {
+			t.Errorf("a #test function should see the helper: %q", got)
+		}
+		if !strings.Contains(got, "identifier notThere not declared") {
+			t.Errorf("a #test function should still report its own errors: %q", got)
+		}
+	})
+
+	t.Run("a syntax error in a test does not hide the real errors", func(t *testing.T) {
+		p := c.openAs("rect.wsp", map[string]string{
+			"rect.wsp":      "func area(int w, int h) int {\n\treturn w * missing;\n}\n",
+			"rect.test.wsp": "#test(\"t\")\nfunc testArea( ! {\n",
+		})
+		real := strings.Join(fileDiagnostics(p, "rect.wsp"), "\n")
+		if !strings.Contains(real, "identifier missing not declared") {
+			t.Errorf("the real file lost its error: %q", real)
+		}
+		if tests := fileDiagnostics(p, "rect.test.wsp"); len(tests) == 0 {
+			t.Errorf("the syntax error of the test was not reported")
+		}
+	})
+}
+
+func TestUnresolvedLiteralErrorsStayInTheirFile(t *testing.T) {
+	c := start(t)
+	p := c.openAs("a.wsp", map[string]string{
+		"a.wsp": "func first() {\n\tlet v = .{x: 1};\n}\n",
+		"b.wsp": "func second() int => 1;\n\nfunc third() int => 2;\n\nfunc fourth() int => 3;\n",
+		"c.wsp": "func fifth() int => 4;\n",
+	})
+	first := strings.Join(fileDiagnostics(p, "a.wsp"), "\n")
+	if !strings.Contains(first, "cannot infer the type of .{...} here") {
+		t.Errorf("a.wsp lost its own error: %q", first)
+	}
+	for _, other := range []string{"b.wsp", "c.wsp"} {
+		if got := fileDiagnostics(p, other); len(got) != 0 {
+			t.Errorf("%s got an error that belongs to a.wsp: %q", other, got)
+		}
+	}
+}
+
+func TestErrorsInAnInlineBodyStayInItsFile(t *testing.T) {
+	c := start(t)
+	p := c.openAs("lib.wsp", map[string]string{
+		"lib.wsp": "public struct Box {\n\tint v;\n}\n\npublic inline func twice(int n) int {\n\treturn missing + n;\n}\n",
+		"use.wsp": "func first() int => twice(2);\n\nfunc second() int => twice(3);\n\nfunc main() {\n\tint a = first() + second();\n\ta++;\n}\n",
+	})
+	lib := fileDiagnostics(p, "lib.wsp")
+	if len(lib) != 1 || !strings.Contains(lib[0], "identifier missing not declared") {
+		t.Errorf("lib.wsp should have the error once, got %q", lib)
+	}
+	if use := fileDiagnostics(p, "use.wsp"); len(use) != 0 {
+		t.Errorf("use.wsp got an error that belongs to the body of the inline function: %q", use)
+	}
+	uri := "file://" + filepath.Join(p.dir, "lib.wsp")
+	p.c.mu.Lock()
+	defer p.c.mu.Unlock()
+	for _, d := range p.c.diags[uri] {
+		if d.Severity == 1 && d.Range.Start.Line+1 != 6 {
+			t.Errorf("the error is at line %d, want the line of the body (6)", d.Range.Start.Line+1)
+		}
+	}
+}
+
+func TestAStatefulStructCannotBePassedByValueToAConstraint(t *testing.T) {
+	c := start(t)
+	messages := func(src string) string {
+		p := c.open(map[string]string{"main.wsp": src})
+		var texts []string
+		for _, d := range p.diagnostics() {
+			if d.Severity == 1 {
+				text := d.Message
+				for _, related := range d.RelatedInformation {
+					text += "\n" + related.Message
+				}
+				texts = append(texts, text)
+			}
+		}
+		return strings.Join(texts, "\n")
+	}
+	head := "import \"std/mem\";\n\nstruct Stateless implements mem.Allocator {}\nfunc (*Stateless) alloc(int n) !*void => mem.heap.alloc(n)!;\nfunc (*Stateless) allocDirty(int n) !*void => mem.heap.allocDirty(n)!;\nfunc (*Stateless) realloc(?*void p, int old, int n) !*void => mem.heap.realloc(p, old, n)!;\nfunc (*Stateless) free(?*void p) {}\n\n"
+
+	byValue := messages("import \"std/mem\";\n\nfunc main() {\n\tmem.Arena a;\n\t*int p = mem.create<int>(a)!!;\n\tp@ = 1;\n\ta.release();\n}\n")
+	if !strings.Contains(byValue, "Arena does not satisfy Allocator") || !strings.Contains(byValue, "pass a pointer, as in &value") {
+		t.Errorf("an arena by value should be refused with the advice to pass a pointer: %q", byValue)
+	}
+	byPointer := messages("import \"std/mem\";\n\nfunc main() {\n\tmem.Arena a;\n\t*int p = mem.create<int>(&a)!!;\n\tp@ = 1;\n\ta.release();\n}\n")
+	if byPointer != "" {
+		t.Errorf("an arena by pointer is fine: %q", byPointer)
+	}
+	stateless := messages(head + "func main() {\n\tStateless s;\n\t*int p = mem.create<int>(s)!!;\n\tp@ = 1;\n\tmem.free(s, p);\n}\n")
+	if strings.Contains(stateless, "does not satisfy") {
+		t.Errorf("a struct without fields has no state to copy: %q", stateless)
 	}
 }

@@ -819,7 +819,19 @@ func (a *Analyser) callGeneric(expr *ast.CallExpr, calleeType Type, explicit []a
 
 func (a *Analyser) inferTypeArgs(expr *ast.CallExpr, g *GenericDecl, argTypes []Type, bound []*TypeValue) bool {
 	fd := g.Func
+	for pass := range 2 {
+		if !a.inferTypeArgsPass(expr, fd, g, argTypes, bound, pass == 1) {
+			return false
+		}
+	}
+	return true
+}
+
+func (a *Analyser) inferTypeArgsPass(expr *ast.CallExpr, fd *ast.FuncDecl, g *GenericDecl, argTypes []Type, bound []*TypeValue, untyped bool) bool {
 	for i, arg := range argTypes {
+		if isUntyped(arg) != untyped {
+			continue
+		}
 		var param *ast.Param
 		switch {
 		case i < len(fd.Params):

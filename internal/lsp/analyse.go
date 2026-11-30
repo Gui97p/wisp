@@ -3,6 +3,7 @@ package lsp
 import (
 	"fmt"
 	"log"
+	"maps"
 	"path/filepath"
 	"slices"
 	"sync"
@@ -20,10 +21,12 @@ type moduleAnalysis struct {
 	info      *analyser.Info
 	diags     diag.List
 	declFiles map[ast.Declaration]string
+	layered   bool
 }
 
 type projectAnalysis struct {
 	modules []moduleAnalysis
+	tests   []moduleAnalysis
 }
 
 type analysisSlot struct {
@@ -73,9 +76,11 @@ func analyseProject(path string) (*projectAnalysis, error) {
 }
 
 func analysisHas(pa *projectAnalysis, path string) bool {
-	for _, m := range pa.modules {
-		if slices.Contains(m.mod.FilePaths, path) {
-			return true
+	for _, group := range [][]moduleAnalysis{pa.modules, pa.tests} {
+		for _, m := range group {
+			if slices.Contains(m.mod.FilePaths, path) {
+				return true
+			}
 		}
 	}
 	return false
@@ -115,18 +120,57 @@ func runAnalysis(entry string) (result *projectAnalysis, err error) {
 func analyseModules(modules []*module.Module) *projectAnalysis {
 	result := &projectAnalysis{}
 	exports := map[string]*analyser.ModuleInfo{}
-	for _, mod := range modules {
+	bases := make([]*module.Module, len(modules))
+	complete := map[string]*module.Module{}
+	for i, mod := range modules {
+		bases[i] = mod.WithoutTestFiles()
+		if bases[i] != mod {
+			complete[mod.Path] = mod
+		}
+	}
+	for _, mod := range bases {
 		if len(mod.Parts) > 0 {
 			analyser.LinkPackage(exports, mod.Path, mod.Parts)
 		}
 	}
 
-	for _, group := range module.Groups(modules) {
+	var tested [][]*module.Module
+	for _, group := range module.Groups(bases) {
 		items, ok := analyseGroup(group, exports)
 		if !ok {
 			continue
 		}
+		hasTests := false
+		for i := range items {
+			if _, has := complete[items[i].mod.Path]; has {
+				items[i].layered = true
+				hasTests = true
+			}
+		}
 		result.modules = append(result.modules, items...)
+		if hasTests {
+			tested = append(tested, group)
+		}
+	}
+
+	for _, group := range tested {
+		full := make([]*module.Module, len(group))
+		for i, mod := range group {
+			full[i] = mod
+			if original, has := complete[mod.Path]; has {
+				original.PartOf = mod.PartOf
+				full[i] = original
+			}
+		}
+		items, ok := analyseGroup(full, maps.Clone(exports))
+		if !ok {
+			continue
+		}
+		for _, item := range items {
+			if _, has := complete[item.mod.Path]; has {
+				result.tests = append(result.tests, item)
+			}
+		}
 	}
 	return result
 }
@@ -182,11 +226,8 @@ func analyseEntryChecked(path string) (program *ast.Program, info *analyser.Info
 		return nil, nil, false
 	}
 
-	for _, m := range pa.modules {
-		if slices.Contains(m.mod.FilePaths, path) {
-			bindModuleFile(m.info, path)
-			return m.merged, m.info, m.mod.ParseError == nil
-		}
+	if m := pa.moduleOf(path); m != nil {
+		return m.merged, m.info, m.mod.ParseError == nil
 	}
 	return nil, nil, false
 }
@@ -203,10 +244,8 @@ func declarationFiles(path string) map[ast.Declaration]string {
 	if err != nil || pa == nil {
 		return nil
 	}
-	for _, m := range pa.modules {
-		if slices.Contains(m.mod.FilePaths, path) {
-			return m.declFiles
-		}
+	if m := pa.moduleOf(path); m != nil {
+		return m.declFiles
 	}
 	return nil
 }

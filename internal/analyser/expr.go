@@ -137,6 +137,10 @@ func (a *Analyser) checkExpr(expr ast.Expression) Type {
 		t = InvalidType{}
 	}
 
+	if t == nil {
+		t = InvalidType{}
+	}
+
 	a.info.Types[expr] = t
 	a.recordFold(expr)
 	if ft, ok := t.(*FuncType); ok && ft.Inline && ft.Decl != nil && ft.Decl.HasConstParams() && expr != a.callee {
@@ -341,6 +345,9 @@ func (a *Analyser) checkUnaryExpr(expr *ast.UnaryExpr) Type {
 				name := qualified(lit.Module, lit.Name)
 				a.errorf(expr, "cannot take the address of a %s literal", name).
 					WithHelp("name it first, as in `%s n = %s{...}; &n`, or allocate it with malloc when it must outlive this function", name, name)
+			} else if isSliceView(value) {
+				a.error(expr, "cannot take the address of a temporary slice").
+					WithHelp("a slice already points at its memory: `&s[a..b][0]` is its first element, `for x in &s[a..b]` walks the elements by pointer, or keep the slice in a variable first")
 			} else {
 				a.error(expr, "cannot take the address of a temporary value").
 					WithHelp("store the value in a variable first and take the address of that")
@@ -391,7 +398,7 @@ func (a *Analyser) checkCallExprValue(expr *ast.CallExpr) Type {
 	case 1:
 		return returns[0]
 	default:
-		a.errorf(expr, "functions returns %d values, expected 1 in this context", len(returns))
+		a.errorf(expr, "function returns %d values, expected 1 in this context", len(returns))
 		return InvalidType{}
 	}
 }
@@ -489,7 +496,7 @@ func (a *Analyser) checkCallTypes(expr *ast.CallExpr) []Type {
 			if ft, ok := methods[member.Field]; ok {
 				_, pointerRecv := ft.Receiver.(PointerType)
 				_, objectPtr := objType.(PointerType)
-				if pointerRecv && !objectPtr && !isAddressable(member.Object) {
+				if pointerRecv && !objectPtr && !isAddressable(member.Object) && !isSliceView(objType) {
 					a.errorf(expr, "method %s needs a pointer receiver, but the value is a temporary", member.Field)
 				}
 				owner, _, ownerExported := methodOwner(objType)
@@ -875,7 +882,7 @@ func (a *Analyser) checkMemberExpr(expr *ast.MemberExpr) Type {
 
 	st, ok := objType.(*StructType)
 	if !ok {
-		a.errorf(expr, "%s is not a struct", objType.String())
+		a.nonStructMember(expr, objType)
 		return InvalidType{}
 	}
 
@@ -1086,7 +1093,7 @@ func (a *Analyser) checkPropagate(expr *ast.PropagateExpr) []Type {
 			a.info.Types[call] = returns[0]
 			operand = returns[0]
 		default:
-			a.errorf(call, "functions returns %d values, expected 1 in this context", len(returns))
+			a.errorf(call, "function returns %d values, expected 1 in this context", len(returns))
 			return []Type{InvalidType{}}
 		}
 	} else {

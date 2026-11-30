@@ -26,19 +26,19 @@ var cacheDirCmd = &cobra.Command{
 	SilenceUsage: true,
 }
 
-var cacheCleanCmd = &cobra.Command{
-	Use:          "clean",
+var cacheClearCmd = &cobra.Command{
+	Use:          "clear",
 	Short:        "Remove cached standard library objects",
 	Args:         cobra.NoArgs,
-	RunE:         runCacheClean,
+	RunE:         runCacheClear,
 	SilenceUsage: true,
 }
 
 var cacheKeyDir = regexp.MustCompile(`^[0-9a-f]{16}$`)
 
 func init() {
-	cacheCleanCmd.Flags().BoolVar(&cacheOld, "old", false, "keep the entry the current compiler would use")
-	cacheCmd.AddCommand(cacheDirCmd, cacheCleanCmd)
+	cacheClearCmd.Flags().BoolVar(&cacheOld, "old", false, "keep the entry the current compiler would use")
+	cacheCmd.AddCommand(cacheDirCmd, cacheClearCmd)
 }
 
 func runCacheDir(cmd *cobra.Command, args []string) error {
@@ -51,7 +51,7 @@ func runCacheDir(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-func runCacheClean(cmd *cobra.Command, args []string) error {
+func runCacheClear(cmd *cobra.Command, args []string) error {
 	base, err := cacheBase()
 	if err != nil {
 		return err
@@ -59,7 +59,7 @@ func runCacheClean(cmd *cobra.Command, args []string) error {
 
 	entries, err := os.ReadDir(base)
 	if os.IsNotExist(err) {
-		fmt.Printf("nothing to clean in %s\n", base)
+		fmt.Printf("nothing to clear in %s\n", base)
 		return nil
 	}
 	if err != nil {

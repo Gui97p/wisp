@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -415,10 +414,8 @@ func moduleOfFile(path string) string {
 	if err != nil || pa == nil {
 		return ""
 	}
-	for _, m := range pa.modules {
-		if slices.Contains(m.mod.FilePaths, path) {
-			return m.mod.Path
-		}
+	if m := pa.moduleOf(path); m != nil {
+		return m.mod.Path
 	}
 	return ""
 }

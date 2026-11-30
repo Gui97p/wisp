@@ -235,12 +235,19 @@ func completionItems(uri protocol.DocumentUri, pos protocol.Position, trigger st
 	return items
 }
 
+func declaredInOtherTestFile(sym *analyser.Symbol, path string) bool {
+	if !strings.HasSuffix(sym.File, ".test.wsp") {
+		return false
+	}
+	return !strings.HasSuffix(path, ".test.wsp")
+}
+
 func scopeItems(path string, info *analyser.Info, line, col int, prefix, suffix string) []protocol.CompletionItem {
 	var items []protocol.CompletionItem
 	scope := scopeAt(info, line, col)
 	depths := scope.Depths()
 	for _, sym := range scope.Visible() {
-		if strings.HasPrefix(sym.Name, "__wisp_") {
+		if strings.HasPrefix(sym.Name, "__wisp_") || declaredInOtherTestFile(sym, path) {
 			continue
 		}
 		it := symbolItem(sym, suffix)

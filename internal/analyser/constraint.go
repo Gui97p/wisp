@@ -393,8 +393,32 @@ func (a *Analyser) satisfiesInterface(t Type, i *InterfaceType) string {
 		}
 		return fmt.Sprintf("%s does not implement %s: %s", elementName(t), i.Name, strings.Join(problems, "; "))
 	}
+	if problem := copiedStateProblem(t, i); problem != "" {
+		return problem
+	}
 	if i.Expr != nil {
 		return a.satisfies(t, i.Expr)
+	}
+	return ""
+}
+
+func copiedStateProblem(t Type, i *InterfaceType) string {
+	if _, isPointer := t.(PointerType); isPointer {
+		return ""
+	}
+	st, isStruct := underlyingOf(t).(*StructType)
+	if !isStruct || len(st.Order) == 0 {
+		return ""
+	}
+	methods := MethodsOf(t)
+	for _, want := range i.AllMethods() {
+		have, found := methods[want.Name]
+		if !found {
+			continue
+		}
+		if _, onPointer := have.Receiver.(PointerType); onPointer {
+			return fmt.Sprintf("%s has its methods on *%s, so a value of it is copied and the copy does not share its state: pass a pointer, as in &value", t, t)
+		}
 	}
 	return ""
 }

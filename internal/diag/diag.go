@@ -40,6 +40,9 @@ type Diagnostic struct {
 	Notes           []Note
 	Help            string
 	Lint            string
+
+	ViaFile        string
+	ViaFrom, ViaTo int
 }
 
 func (d *Diagnostic) Note(file string, line, col, endLine, endCol int, format string, args ...any) *Diagnostic {

@@ -26,6 +26,8 @@ type Module struct {
 	Imports    []*ast.ImportDecl
 	ParseError *SourceError
 
+	ParseErrors []*SourceError
+
 	ImportErrors map[string]string
 
 	Parts  []string
@@ -461,8 +463,12 @@ func loadModule(path, dir string, files []string, overrides map[string][]byte) *
 		mod.Files = append(mod.Files, program)
 		mod.Buffers = append(mod.Buffers, buffer)
 
-		if p.HasErrors() && mod.ParseError == nil {
-			mod.ParseError = &SourceError{Path: f, Buffer: buffer, Errors: p.Errors()}
+		if p.HasErrors() {
+			failure := &SourceError{Path: f, Buffer: buffer, Errors: p.Errors()}
+			mod.ParseErrors = append(mod.ParseErrors, failure)
+			if mod.ParseError == nil {
+				mod.ParseError = failure
+			}
 		}
 
 		for _, decl := range program.Declarations {

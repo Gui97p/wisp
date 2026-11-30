@@ -188,7 +188,7 @@ func (b *nativeBlock) word(path []string, at ast.Position, inMemory bool) Native
 			return NativeRef{Kind: RefRegister, Reg: reg}
 		}
 		if sym, shadowed := a.scope.Resolve(name); shadowed && sym.Kind == VAR {
-			a.errors.Warn(a.currentFile, at.Line, at.Col, at.EndLine, at.EndCol,
+			a.errors.Warn(a.errorFile(), at.Line, at.Col, at.EndLine, at.EndCol,
 				"%s is a register in a native block, not the variable %s: rename the variable or copy it before the block", name, name)
 		}
 		if reg.Class == arch.General || reg.Class == arch.Vector {
@@ -349,7 +349,7 @@ func (b *nativeBlock) checkWidths(in ast.NativeInstr, info NativeInstrInfo) {
 		}
 		if width*8 != reg.Ref.Reg.Width {
 			at := in.Operands[1-i].At
-			b.a.errors.Warn(b.a.currentFile, at.Line, at.Col, at.EndLine, at.EndCol,
+			b.a.errors.Warn(b.a.errorFile(), at.Line, at.Col, at.EndLine, at.EndCol,
 				"%s is %d bytes wide but %s is %d bits: the instruction mixes widths", in.Operands[1-i].String(), width, reg.Ref.Reg.Name, reg.Ref.Reg.Width)
 		}
 	}

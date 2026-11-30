@@ -3,7 +3,6 @@ package lsp
 import (
 	"fmt"
 	"regexp"
-	"slices"
 	"strings"
 
 	"github.com/Gui97p/wisp/internal/analyser"
@@ -187,10 +186,8 @@ func singleFileModule(path string) bool {
 	if err != nil || pa == nil {
 		return false
 	}
-	for _, m := range pa.modules {
-		if slices.Contains(m.mod.FilePaths, path) {
-			return len(m.mod.FilePaths) == 1
-		}
+	if m := pa.moduleOf(path); m != nil {
+		return len(m.mod.FilePaths) == 1
 	}
 	return false
 }

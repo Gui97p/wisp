@@ -346,7 +346,7 @@ func (a *Analyser) noteUse(node ast.Node, sym *Symbol) {
 
 func (a *Analyser) noteUseRef(ref ast.TypeRef, sym *Symbol) {
 	if message, ok := a.deprecationWarning(sym); ok && ref.Line > 0 {
-		a.errors.Warn(a.currentFile, ref.Line, ref.Col, ref.EndLine, ref.EndCol, "%s", message)
+		a.errors.Warn(a.errorFile(), ref.Line, ref.Col, ref.EndLine, ref.EndCol, "%s", message)
 	}
 }
 

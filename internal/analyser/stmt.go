@@ -125,7 +125,7 @@ func (a *Analyser) checkReturnStmt(stmt *ast.ReturnStmt) {
 				return
 			}
 		}
-		a.errorf(stmt, "expected %d return values, got %d", len(a.currentReturns), len(types))
+		a.errorf(stmt, "expected %s, got %d", count(len(a.currentReturns), "return value"), len(types))
 		return
 	}
 
@@ -193,6 +193,10 @@ func (a *Analyser) checkForStmt(stmt *ast.ForStmt) {
 				return
 			}
 		}
+		if ref, isRef := source.(*ast.UnaryExpr); isRef && ref.Operator == "&" && failing == nil && a.lowerViewFor(stmt, ref) {
+			a.checkStmt(stmt.Lowered)
+			return
+		}
 		probe := ast.Clone(source, ast.CloneOptions{})
 		probeType := a.viewAsBase(probe, a.checkExpr(probe))
 		if a.lowerPointerFor(stmt, probeType) || a.lowerIteratorFor(stmt, probeType, source, failing) {
@@ -234,7 +238,10 @@ func (a *Analyser) checkForStmt(stmt *ast.ForStmt) {
 				a.errorf(stmt.Range, "cannot range over %s", rangeType)
 			}
 		case InvalidType:
-			// error already reported in stmt.Range check
+			a.defineLoopVar(stmt, stmt.Var, InvalidType{}, stmt.VarAt, line, col)
+			if stmt.Var2 != "" {
+				a.defineLoopVar(stmt, stmt.Var2, InvalidType{}, stmt.Var2At, line, col)
+			}
 		default:
 			a.errorf(stmt.Range, "cannot range over %s", rangeType)
 		}
@@ -392,7 +399,9 @@ func (a *Analyser) checkAssignStmt(s *ast.AssignStmt) {
 	valueTypes = a.rejectFallible(s.Values, valueTypes)
 
 	if len(valueTypes) != len(targetTypes) {
-		a.errorf(s, "expected %d values, got %d", len(targetTypes), len(valueTypes))
+		if !singleInvalid(valueTypes) {
+			a.errorf(s, "expected %s, got %d", count(len(targetTypes), "value"), len(valueTypes))
+		}
 		return
 	}
 

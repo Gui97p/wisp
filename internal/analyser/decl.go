@@ -299,8 +299,8 @@ func (a *Analyser) checkVarsAndValues(node ast.Node, vars []ast.Param, values []
 	valueTypes, destructured := a.expandFallible(values, valueTypes, len(vars))
 	valueTypes = a.rejectFallible(values, valueTypes)
 
-	if len(valueTypes) != len(vars) {
-		a.errorf(node, "expected %d values, got %d", len(vars), len(valueTypes))
+	if len(valueTypes) != len(vars) && !singleInvalid(valueTypes) {
+		a.errorf(node, "expected %s, got %d", count(len(vars), "value"), len(valueTypes))
 	}
 
 	for i, v := range vars {

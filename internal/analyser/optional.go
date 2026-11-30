@@ -753,7 +753,7 @@ func (a *Analyser) collectCovered(cond ast.Expression, c *coverage) {
 func (a *Analyser) sumBinding(test *SumTest, bind *ast.TypeBind) ast.Statement {
 	if test.Variant.Payload == nil {
 		line, col := bind.Line, bind.Col
-		a.errors.Add(a.currentFile, line, col, bind.EndLine, bind.EndCol, "variant %s has no data to name", test.Variant.Name)
+		a.errors.Add(a.errorFile(), line, col, bind.EndLine, bind.EndCol, "variant %s has no data to name", test.Variant.Name)
 		return nil
 	}
 	subject := test.Subject

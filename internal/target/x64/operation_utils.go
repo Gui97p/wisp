@@ -246,6 +246,10 @@ func (t *X64Target) field(op Operand, i int) Operand {
 }
 
 func (t *X64Target) freeOp(op Operand) {
+	if mem, isMem := op.(Mem); isMem {
+		t.freeWord(mem)
+		return
+	}
 	for _, w := range t.words(op) {
 		t.freeWord(w)
 	}

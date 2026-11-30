@@ -279,6 +279,22 @@ func (t *X64Target) compileAssignable(expr ast.Expression) (Operand, error) {
 	return t.compileLValue(expr)
 }
 
+func (t *X64Target) compileAddressable(expr ast.Expression) (Mem, error) {
+	switch expr.(type) {
+	case *ast.CallExpr, *ast.ConvExpr, *ast.SliceExpr:
+		op, err := t.compileExpr(expr)
+		if err != nil {
+			return Mem{}, err
+		}
+		size := sizeOf(t.info.Types[expr])
+		tmp := slot(t.ctx.Reserve(size), size)
+		t.store(op, tmp)
+		t.freeOp(op)
+		return tmp, nil
+	}
+	return t.compileLValue(expr)
+}
+
 func (t *X64Target) compileLValue(expr ast.Expression) (Mem, error) {
 	switch e := expr.(type) {
 	case *ast.IdentLiteral:
@@ -469,7 +485,7 @@ func (t *X64Target) compileUnaryExpr(expr *ast.UnaryExpr) (Operand, error) {
 
 	switch expr.Operator {
 	case "&":
-		mem, err := t.compileLValue(expr.Value)
+		mem, err := t.compileAddressable(expr.Value)
 		if err != nil {
 			return nil, err
 		}

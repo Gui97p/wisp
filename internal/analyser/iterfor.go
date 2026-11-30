@@ -199,6 +199,22 @@ func (a *Analyser) lowerPointerFor(stmt *ast.ForStmt, rangeType Type) bool {
 		return false
 	}
 
+	return a.pointerWalk(stmt, stmt.Range, true)
+}
+
+func (a *Analyser) lowerViewFor(stmt *ast.ForStmt, ref *ast.UnaryExpr) bool {
+	if isAddressable(ref.Value) {
+		return false
+	}
+	probe := ast.Clone(ref.Value, ast.CloneOptions{})
+	probeType := a.viewAsBase(probe, a.checkExpr(probe))
+	if _, isSpan := underlyingOf(probeType).(SpanType); !isSpan {
+		return false
+	}
+	return a.pointerWalk(stmt, ref.Value, false)
+}
+
+func (a *Analyser) pointerWalk(stmt *ast.ForStmt, source ast.Expression, deref bool) bool {
 	id := a.iterCount
 	a.iterCount++
 	holder := fmt.Sprintf("__wisp_walk_%d", id)
@@ -216,6 +232,9 @@ func (a *Analyser) lowerPointerFor(stmt *ast.ForStmt, rangeType Type) bool {
 		return node
 	}
 	collection := func() ast.Expression {
+		if !deref {
+			return ident(holder)
+		}
 		node := &ast.DerefExpr{Value: ident(holder)}
 		a.synthetic(stmt, node)
 		return node
@@ -245,7 +264,7 @@ func (a *Analyser) lowerPointerFor(stmt *ast.ForStmt, rangeType Type) bool {
 	loop := &ast.ForStmt{Label: stmt.Label, Var: indexName, VarAt: indexAt, Start: zero, End: last, Body: body}
 	a.synthetic(stmt, loop)
 
-	hold := &ast.VarStmt{Vars: []ast.Param{{Name: holder}}, Values: []ast.Expression{stmt.Range}}
+	hold := &ast.VarStmt{Vars: []ast.Param{{Name: holder}}, Values: []ast.Expression{source}}
 	a.synthetic(stmt, hold)
 	outer := &ast.BlockStmt{Statements: []ast.Statement{hold, loop}}
 	a.synthetic(stmt, outer)
