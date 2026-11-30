@@ -672,9 +672,13 @@ func (t *X64Target) compileCall(sym string, extern bool, args []ast.Expression, 
 		lastIndex := len(rets) - 1
 		offsets := retOffsets(rets)
 		total := offsets[lastIndex] + (sizeOf(rets[lastIndex])+7)/8*8
-		off := t.ctx.Reserve(total)
-
-		memSlot = slot(off, total)
+		if t.sretDest != nil && t.sretDepth == t.callDepth && t.sretDest.Size == total {
+			memSlot = *t.sretDest
+			t.sretDest = nil
+		} else {
+			off := t.ctx.Reserve(total)
+			memSlot = slot(off, total)
+		}
 		t.loadWord(x64context.DI, Addr{Of: memSlot})
 	}
 
@@ -755,6 +759,20 @@ func (t *X64Target) compileIndirectCall(expr *ast.CallExpr) ([]Operand, error) {
 func (t *X64Target) compileCallValues(expr *ast.CallExpr) ([]Operand, error) {
 	line, col, endLine, endCol := t.enter(expr)
 	defer t.leave(line, col, endLine, endCol)
+	t.callDepth++
+	var dest *Mem
+	if t.destCall == expr {
+		chosen := t.destMem
+		dest = &chosen
+		t.destCall = nil
+		t.sretDest, t.sretDepth = dest, t.callDepth
+	}
+	defer func() {
+		if t.sretDest != nil && t.sretDepth == t.callDepth {
+			t.sretDest = nil
+		}
+		t.callDepth--
+	}()
 	if e, ok := t.info.ErrorLiterals[expr]; ok {
 		op, err := t.compileErrorLiteral(e)
 		if err != nil {
@@ -788,7 +806,11 @@ func (t *X64Target) compileCallValues(expr *ast.CallExpr) ([]Operand, error) {
 			result = t.ctx.AllocFreeRegisterAmong(x64context.R8, x64context.R9, x64context.R10, x64context.R11)
 		}
 		var slots []Operand
-		if result != x64context.NoReg {
+		inPlace := dest != nil && len(call.Returns) == 1 && !call.Fallible && usesSret(call.Returns)
+		if inPlace {
+			t.sretDest = nil
+			slots = []Operand{*dest}
+		} else if result != x64context.NoReg {
 			slots = []Operand{Reg{result, sizeOf(call.Returns[0])}}
 		} else {
 			slots = make([]Operand, 0, len(call.Returns))
@@ -813,6 +835,11 @@ func (t *X64Target) compileCallValues(expr *ast.CallExpr) ([]Operand, error) {
 			lastReturn = call.Body.Statements[l-1]
 		}
 		frame := inlineFrame{call: call, results: slots, label: t.newLabel("inline_end"), deferDepth: len(t.deferScopes), lastReturn: lastReturn}
+		if inPlace {
+			if named := t.inlineNamedResult(call.Body); named != nil {
+				t.ctx.Alias(named, -dest.Disp)
+			}
+		}
 		t.inlineFrames = append(t.inlineFrames, frame)
 		t.collectVariables(call.Body)
 		if err := t.compileStatement(call.Body); err != nil {
@@ -1075,4 +1102,43 @@ func (t *X64Target) bindInlineRest(expr *ast.CallExpr, call *analyser.InlineCall
 	}
 	t.store(Wide{Words: []Operand{ptr, Imm(extra)}}, dst)
 	return nil
+}
+
+func (t *X64Target) inlineNamedResult(body *ast.BlockStmt) *analyser.Symbol {
+	var named *analyser.Symbol
+	for _, stmt := range body.Statements {
+		decl, ok := stmt.(*ast.VarStmt)
+		if !ok || !decl.Named {
+			continue
+		}
+		if named != nil || len(decl.Vars) != 1 {
+			return nil
+		}
+		named = t.info.VarSymbols[decl][0]
+	}
+	if named == nil {
+		return nil
+	}
+	only := true
+	ast.Inspect(body, func(n ast.Node) bool {
+		switch node := n.(type) {
+		case *ast.FuncLiteral:
+			return false
+		case *ast.ReturnStmt:
+			if node.Final {
+				return true
+			}
+			if len(node.Values) == 1 {
+				if id, ok := node.Values[0].(*ast.IdentLiteral); ok && t.info.Idents[id] == named {
+					return true
+				}
+			}
+			only = false
+		}
+		return only
+	})
+	if !only {
+		return nil
+	}
+	return named
 }

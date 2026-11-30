@@ -243,9 +243,9 @@ func (p *Parser) parsePointerConversion() ast.Expression {
 }
 
 func (p *Parser) parseFuncLiteral() ast.Expression {
-	outer := p.labelKinds
-	p.labelKinds = nil
-	defer func() { p.labelKinds = outer }()
+	outer, outerResults := p.labelKinds, p.results
+	p.labelKinds, p.results = nil, nil
+	defer func() { p.labelKinds, p.results = outer, outerResults }()
 	lit := &ast.FuncLiteral{}
 	lit.Params = p.parseFuncParamList()
 	if p.cVariadic {

@@ -181,6 +181,7 @@ func (a *Analyser) checkFuncBodyOf(fd *ast.FuncDecl, ft *FuncType, recvType Type
 	}
 	a.warnUnusedParams(fd, declared)
 	a.warnInfiniteRecursion(fd)
+	a.warnDeferredResults(fd)
 
 	if len(ft.Returns) > 0 && !a.blockTerminates(fd.Body) {
 		a.errorAtEnd(fd.Body, "missing return at end of function %s", fd.Name)
@@ -289,4 +290,57 @@ func (a *Analyser) checkCSignature(fd *ast.FuncDecl, what string, params, return
 			a.errorf(fd, "function %s returns %s, which C cannot return: use an integer, bool, byte, float or pointer", fd.Name, t.String())
 		}
 	}
+}
+
+func (a *Analyser) warnDeferredResults(fd *ast.FuncDecl) {
+	if fd.Body == nil || len(a.inlineStack) > 0 {
+		return
+	}
+	names := map[string]bool{}
+	for _, stmt := range fd.Body.Statements {
+		if decl, ok := stmt.(*ast.VarStmt); ok && decl.Named {
+			for _, v := range decl.Vars {
+				names[v.Name] = true
+			}
+		}
+	}
+	if len(names) == 0 {
+		return
+	}
+
+	changed := ""
+	ast.Inspect(fd.Body, func(n ast.Node) bool {
+		switch node := n.(type) {
+		case *ast.FuncLiteral:
+			return false
+		case *ast.DeferStmt:
+			ast.Inspect(node.Body, func(inner ast.Node) bool {
+				if assign, ok := inner.(*ast.AssignStmt); ok {
+					for _, target := range assign.Targets {
+						if id, isIdent := target.(*ast.IdentLiteral); isIdent && names[id.Value] && changed == "" {
+							changed = id.Value
+						}
+					}
+				}
+				return true
+			})
+			return false
+		}
+		return true
+	})
+	if changed == "" {
+		return
+	}
+
+	ast.Inspect(fd.Body, func(n ast.Node) bool {
+		switch node := n.(type) {
+		case *ast.FuncLiteral:
+			return false
+		case *ast.ReturnStmt:
+			if !node.Final && len(node.Values) > 0 {
+				a.warnf(node, "this return fixes its values before the defers run, and a defer changes %s: write `return;` to give the variables after the defers", changed)
+			}
+		}
+		return true
+	})
 }

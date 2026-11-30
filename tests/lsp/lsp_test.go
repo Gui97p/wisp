@@ -2855,6 +2855,47 @@ func TestAStatefulStructCannotBePassedByValueToAConstraint(t *testing.T) {
 	}
 }
 
+func TestDeferredResultWarning(t *testing.T) {
+	c := start(t)
+	p := c.open(map[string]string{"main.wsp": "func f(int n) (int sum) {\n\tdefer sum = 999;\n\treturn n + 1;\n}\nfunc main() {\n\tf(1);\n}\n"})
+	found := false
+	for _, d := range p.diagnostics() {
+		if d.Severity == 2 && strings.Contains(d.Message, "write `return;` to give the variables after the defers") {
+			found = true
+		}
+	}
+	if !found {
+		t.Error("a return with a value does not warn that a defer changes the result")
+	}
+}
+
+func TestNamedResultErrors(t *testing.T) {
+	c := start(t)
+	cases := []struct{ name, src, want string }{
+		{"names and no names", "func a() (int x, int) => 1, 2;\nfunc main() {}\n", "name every result or none"},
+		{"a parameter name", "func b(int x) int x => 1;\nfunc main() {}\n", "is already a parameter or a result"},
+		{"a repeated result", "func d() (int x, int x) => 1, 2;\nfunc main() {}\n", "is already a parameter or a result"},
+		{"no zero value", "func c() *int p {\n}\nfunc main() {}\n", "has no value to start with"},
+		{"a partial return", "func e() (int a, int b) {\n\treturn 5;\n}\nfunc main() {}\n", "expected 2 return values, got 1"},
+		{"an interface", "interface Shape {\n\tfunc area() int n;\n}\nfunc main() {}\n", "have no names"},
+	}
+	for _, tc := range cases {
+		p := c.open(map[string]string{"main.wsp": tc.src})
+		var messages []string
+		for _, d := range p.diagnostics() {
+			if d.Severity == 1 {
+				messages = append(messages, d.Message)
+			}
+		}
+		if !slices.ContainsFunc(messages, func(m string) bool { return strings.Contains(m, tc.want) }) {
+			t.Errorf("%s: errors %q, want one with %q", tc.name, messages, tc.want)
+		}
+		if len(messages) > 1 {
+			t.Errorf("%s: %d errors, want one: %q", tc.name, len(messages), messages)
+		}
+	}
+}
+
 func TestNativeOperandErrors(t *testing.T) {
 	c := start(t)
 	cases := []struct{ name, src, want string }{

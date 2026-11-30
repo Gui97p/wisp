@@ -82,8 +82,55 @@ func forwarding() {
 	announceTwice("twice");
 }
 
+// ---------------------------------------------------------------------------
+// 4. Naming the results
+// ---------------------------------------------------------------------------
+//
+// A result can be given a name, written after its type, and then it is a variable
+// of the function that starts at zero. One result is written `int total`, and two
+// or more go in parentheses: `(int quotient, int rest)`. Name every result or
+// none: `_` is a result that needs no name, and it gets the value of a `return`
+// or is zero when the function ends.
+//
+// A function with named results does not need a `return` at the end: reaching the
+// end of the body gives back the variables. A `return;` with no values does the
+// same in the middle of the body, and `return a, b;` still works, with all the
+// values. `return;` and the end of the body give the variables after the `defer`s
+// have run, so a defer can change a result, while `return a + 1;` fixes its
+// value before them. After `=>`, a call that gives nothing is a statement and the function
+// then gives back its variables; anything else is the value to return.
+
+func divmod(int a, b) (int quotient, int rest) {
+	quotient = a / b;
+	rest = a % b;
+}
+
+func firstOnly(int a) (int _, int rest) {
+	if a > 5 => return 1, a;
+	rest = a * 10;
+}
+
+struct Pair {
+	int left, right;
+}
+
+func filled(*Pair p, int v) {
+	p.left = v;
+	p.right = v;
+}
+
+func newPair(int v) Pair p => filled(&p, v);
+
+func named() {
+	let q, r = divmod(17, 5);  // 3, 2
+	let one, rest = firstOnly(9);  // 1, 9
+	let skipped, tenfold = firstOnly(2);  // 0, 20
+	Pair pair = newPair(4);  // 4, 4
+}
+
 public func demo() {
 	basics();
 	results();
 	forwarding();
+	named();
 }

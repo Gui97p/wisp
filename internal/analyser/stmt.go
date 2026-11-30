@@ -27,10 +27,18 @@ func (a *Analyser) checkStatements(stmts []ast.Statement) {
 	defer func() { a.warnUseAfterFree(stmts, frees) }()
 	for i, stmt := range stmts {
 		if terminated && !warned {
-			a.warnf(stmt, "unreachable code").WithLint("unreachable_code")
-			warned = true
+			if ret, implicit := stmt.(*ast.ReturnStmt); !implicit || !ret.Implicit {
+				a.warnf(stmt, "unreachable code").WithLint("unreachable_code")
+				warned = true
+			}
 		}
 		a.checkStmt(stmt)
+		if ret, isReturn := stmt.(*ast.ReturnStmt); isReturn && ret.AsStmt {
+			asStmt := &ast.ExpressionStmt{Expr: ret.Values[0]}
+			asStmt.NodePos = ret.NodePos
+			stmts[i] = asStmt
+			stmt = asStmt
+		}
 		if loop, isFor := stmt.(*ast.ForStmt); isFor && loop.Lowered != nil {
 			stmts[i] = loop.Lowered
 		}
@@ -107,10 +115,17 @@ func (a *Analyser) checkReturnStmt(stmt *ast.ReturnStmt) {
 		a.info.InlineReturns[stmt] = a.currentInline
 	}
 	a.warnReturnedFree(stmt)
-	a.voidCallOK = len(a.currentReturns) == 0 && len(stmt.Values) == 1
+	a.voidCallOK = (len(a.currentReturns) == 0 || stmt.Arrow) && len(stmt.Values) == 1
 	a.hint = a.currentReturns
 	types := a.rejectFallible(stmt.Values, a.checkExprList(stmt.Values))
 	a.voidCallOK = false
+
+	if stmt.Arrow && len(types) == 0 && len(stmt.Values) == 1 {
+		if _, isCall := stmt.Values[0].(*ast.CallExpr); isCall {
+			stmt.AsStmt = true
+			return
+		}
+	}
 
 	if a.currentFallible && len(types) == 1 {
 		if _, isError := types[0].(ErrorType); isError {

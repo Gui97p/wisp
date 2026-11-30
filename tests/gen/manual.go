@@ -19448,4 +19448,216 @@ func main() {
     check(readK(&o) == 6, "a field read through a pointer");
 }
 `, expected: []string{"a product of constants as an operand", "a sum and a difference of constants, and a field of a field", "the address of an array field", "the address of a field through a pointer", "a field read through a pointer"}},
+
+	{dir: "named_results", src: `struct Big {
+    [4]int v;
+}
+
+func fill(*Big b, int x) {
+    for i in 0..4 => b.v[i] = x;
+}
+
+func newBig(int x) Big b => fill(&b, x);
+
+func divmod(int a, b) (int q, int r) {
+    q = a / b;
+    r = a % b;
+}
+
+func early(int a) (int _, int r) {
+    if a > 5 => return 1, a;
+    r = a * 10;
+}
+
+func plain(int a) int out => out = a + 1;
+
+func value(int a) int out => a * 2;
+
+func zero() (int a, int b) {
+    return;
+}
+
+func pair() (int a, int b) => 4, 5;
+
+func bare(int x) int r {
+    r = x;
+    if x > 1 => return;
+    r = 100;
+}
+
+func looped(int n) int total {
+    loop {
+        total += 1;
+        if total == n => break;
+    }
+}
+
+func counted(int n) (int sum) {
+    for i in 0..n {
+        sum += i;
+    }
+    defer sum = 999;
+    return sum + 1;
+}
+
+func deferred(int n) int total {
+    defer total *= 2;
+    total = n;
+}
+
+func deferredBare(int n) int total {
+    defer total += 100;
+    total = n;
+    if n > 5 => return;
+    total = 1;
+}
+
+func deferredValue(int n) int total {
+    defer total = 999;
+    total = n;
+    return total + 1;
+}
+
+func deferredPair() (int a, int b) {
+    defer a += 1;
+    defer b += 2;
+    a = 10;
+    b = 20;
+}
+
+func deferredFallible(bool fail) !int n {
+    defer n += 1;
+    n = 4;
+    if fail => return Error(Fail.Boom);
+}
+
+enum Fail {
+    Boom
+}
+
+inline func inlined(int n) int total {
+    defer total += 5;
+    total = n;
+}
+
+int arrowTotal = 0;
+
+func arrowAssign() => arrowTotal = 5;
+
+func arrowLoop() => for i in 0..4 => arrowTotal += i;
+
+func sumAll(int ...ns) int sum => for n in ns => sum += n;
+
+func main() {
+    arrowAssign();
+    check(arrowTotal == 5, "a function with no result takes a statement after the arrow");
+    arrowLoop();
+    check(arrowTotal == 11, "a loop after the arrow of a function with no result");
+    check(sumAll(1, 2, 3) == 6, "a loop after the arrow of a function with a named result");
+    Big b = newBig(7);
+    check(b.v[0] == 7 && b.v[3] == 7, "a result built by a call in an arrow body");
+    check(deferred(3) == 6, "a defer changes the result at the end of the body");
+    check(deferredBare(9) == 109 && deferredBare(2) == 101, "a defer changes the result of a bare return");
+    check(deferredValue(4) == 5, "a return with a value ignores what the defers do to the result");
+    let da, db = deferredPair();
+    check(da == 11 && db == 22, "defers change several results");
+    check((deferredFallible(false) ?? 0) == 5, "a defer changes the result of a fallible function");
+    check(inlined(1) == 6, "a defer changes the result of an inline function");
+    let q, r = divmod(17, 5);
+    check(q == 3 && r == 2, "results set in the body and returned at its end");
+    let a1, b1 = early(9);
+    let a2, b2 = early(2);
+    check(a1 == 1 && b1 == 9, "a return with every value fills a _ result");
+    check(a2 == 0 && b2 == 20, "a _ result is zero when the body reaches its end");
+    check(plain(1) == 2, "an assignment as an arrow body");
+    check(value(4) == 8, "a value as an arrow body is returned");
+    let z1, z2 = zero();
+    check(z1 == 0 && z2 == 0, "a bare return gives the zero values");
+    let p1, p2 = pair();
+    check(p1 == 4 && p2 == 5, "an arrow body with several values");
+    check(bare(5) == 5 && bare(0) == 100, "a bare return in the middle of the body");
+    check(looped(3) == 3, "a result after a loop");
+    check(counted(4) == 7, "a return with a value is fixed before the defers");
+}
+`, expected: []string{"a function with no result takes a statement after the arrow", "a loop after the arrow of a function with no result", "a loop after the arrow of a function with a named result", "a result built by a call in an arrow body", "a defer changes the result at the end of the body", "a defer changes the result of a bare return", "a return with a value ignores what the defers do to the result", "defers change several results", "a defer changes the result of a fallible function", "a defer changes the result of an inline function", "results set in the body and returned at its end", "a return with every value fills a _ result", "a _ result is zero when the body reaches its end", "an assignment as an arrow body", "a value as an arrow body is returned", "a bare return gives the zero values", "an arrow body with several values", "a bare return in the middle of the body", "a result after a loop", "a return with a value is fixed before the defers"}},
+
+	{dir: "result_in_place", src: `struct Big {
+    [375000]int v;
+}
+
+inline func inlineNamed(int x) Big b {
+    b.v[0] = x;
+    b.v[374999] = x + 1;
+}
+
+inline func inlineValue(int x) Big {
+    Big b;
+    b.v[0] = x;
+    b.v[374999] = x + 2;
+    return b;
+}
+
+func plain(int x) Big {
+    Big b;
+    b.v[0] = x;
+    b.v[374999] = x + 3;
+    return b;
+}
+
+inline func twoSteps(int x) Big b {
+    b.v[1] = x;
+    if x > 5 => return;
+    b.v[2] = 1;
+    defer b.v[3] = 4;
+}
+
+func caseInlineNamed() bool {
+    Big a = inlineNamed(5);
+    return a.v[0] == 5 && a.v[374999] == 6 && a.v[1] == 0;
+}
+
+func caseInlineValue() bool {
+    Big b = inlineValue(7);
+    return b.v[0] == 7 && b.v[374999] == 9;
+}
+
+func casePlain() bool {
+    Big c = plain(1);
+    return c.v[0] == 1 && c.v[374999] == 4;
+}
+
+func caseEarly() bool {
+    Big d = twoSteps(9);
+    return d.v[1] == 9 && d.v[2] == 0 && d.v[3] == 0;
+}
+
+func caseEnd() bool {
+    Big e = twoSteps(2);
+    return e.v[1] == 2 && e.v[2] == 1 && e.v[3] == 4;
+}
+
+struct Small {
+    [100]int v;
+}
+
+inline func smallNamed(int x) Small s {
+    s.v[0] = x;
+    s.v[99] = x + 1;
+}
+
+func caseAssign() bool {
+    Small a = smallNamed(1);
+    a = smallNamed(8);
+    return a.v[0] == 8 && a.v[99] == 9;
+}
+
+func main() {
+    check(caseInlineNamed(), "an inline result built where it lands");
+    check(caseInlineValue(), "an inline result returned by value");
+    check(casePlain(), "a result written straight into the variable");
+    check(caseEarly(), "an early bare return in place");
+    check(caseEnd(), "the end of the body in place");
+    check(caseAssign(), "an assignment still works");
+}
+`, expected: []string{"an inline result built where it lands", "an inline result returned by value", "a result written straight into the variable", "an early bare return in place", "the end of the body in place", "an assignment still works"}},
 }

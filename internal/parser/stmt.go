@@ -474,6 +474,12 @@ func (p *Parser) parseReturnStatement() ast.Statement {
 
 	if p.peek.Type == lexer.TOKEN_SEMICOLON {
 		p.advance()
+		if p.results != nil {
+			stmt.Final = true
+			stmt.Values = p.resultIdents(p.results, line, col)
+			stmt.SetPos(line, col)
+			stmt.SetEndPos(p.currentEnd())
+		}
 		return stmt
 	}
 

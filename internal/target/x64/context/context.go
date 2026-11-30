@@ -11,6 +11,7 @@ type Context struct {
 	homes           map[Register]bool
 	savedRegisters  map[Register]bool
 	stackOffset     map[*analyser.Symbol]int
+	aliased         map[*analyser.Symbol]bool
 	stackSize       int
 
 	registers map[Register]bool
@@ -27,6 +28,7 @@ func NewContext() *Context {
 		homes:           map[Register]bool{},
 		savedRegisters:  map[Register]bool{},
 		stackOffset:     map[*analyser.Symbol]int{},
+		aliased:         map[*analyser.Symbol]bool{},
 		registers:       map[Register]bool{},
 		loopStack:       []LoopContext{},
 	}
@@ -111,7 +113,15 @@ func (c *Context) AlignTo(align int) int {
 	return c.stackSize
 }
 
+func (c *Context) Alias(ident *analyser.Symbol, offset int) {
+	c.stackOffset[ident] = offset
+	c.aliased[ident] = true
+}
+
 func (c *Context) Set(ident *analyser.Symbol, size int) int {
+	if c.aliased[ident] {
+		return c.stackOffset[ident]
+	}
 	align := max(min(size, 8), 1)
 	c.stackSize = (c.stackSize + size + align - 1) / align * align
 	c.stackOffset[ident] = c.stackSize

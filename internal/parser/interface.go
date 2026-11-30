@@ -113,6 +113,10 @@ func (p *Parser) parseInterfaceMethod(doc string) *ast.InterfaceMethod {
 		}
 		method.ReturnTypes = types
 		method.Fallible = fallible
+		if p.peek.Type == lexer.TOKEN_IDENT {
+			p.advance()
+			p.errorfNoSync("the results of an interface method have no names: they are named where the method is written")
+		}
 	}
 
 	endLine, endCol := p.currentEnd()

@@ -99,6 +99,11 @@ type X64Target struct {
 	lastReturn   ast.Statement
 	hidden       Mem
 	inlineFrames []inlineFrame
+	destCall     *ast.CallExpr
+	destMem      Mem
+	sretDest     *Mem
+	sretDepth    int
+	callDepth    int
 	candidates   []candidate
 	savedRegs    []savedReg
 	curFile      string

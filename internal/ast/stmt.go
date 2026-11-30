@@ -51,6 +51,7 @@ type VarStmt struct {
 	Vars   []Param
 	Values []Expression
 	Result bool
+	Named  bool
 
 	NodePos
 }
@@ -117,7 +118,11 @@ func (c *ConstStmt) Tree(indent string) string {
 }
 
 type ReturnStmt struct {
-	Values []Expression
+	Values   []Expression
+	Arrow    bool
+	Implicit bool
+	Final    bool
+	AsStmt   bool
 
 	NodePos
 }

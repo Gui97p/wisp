@@ -274,7 +274,7 @@ func (a *Analyser) checkVarsAndValues(node ast.Node, vars []ast.Param, values []
 			if !a.defineTop(sym) {
 				a.errorAlreadyDeclared(node, kind, v.Name)
 			}
-			if decl, isVar := node.(*ast.VarStmt); !isVar || !decl.Result {
+			if decl, isVar := node.(*ast.VarStmt); !isVar || !decl.Result || decl.Named {
 				a.requireZeroValue(node, v.Name, t)
 			}
 

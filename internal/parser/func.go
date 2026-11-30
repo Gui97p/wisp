@@ -1,6 +1,7 @@
 package parser
 
 import (
+	"fmt"
 	"github.com/Gui97p/wisp/internal/ast"
 	"github.com/Gui97p/wisp/internal/lexer"
 )
@@ -147,6 +148,7 @@ func (p *Parser) parseExternDeclaration() *ast.FuncDecl {
 
 func (p *Parser) parseFunc(extern bool) *ast.FuncDecl {
 	decl := &ast.FuncDecl{}
+	var results []ast.Param
 
 	if p.native == nil {
 		selector, at, ok := p.optionalSelector()
@@ -227,12 +229,16 @@ func (p *Parser) parseFunc(extern bool) *ast.FuncDecl {
 		decl.ReturnTypes = []ast.TypeRef{}
 	} else {
 		p.advance()
+		p.nameResults = !extern
 		types, fallible, ok := p.parseReturnSpec(true, extern)
+		p.nameResults = false
 		if !ok {
 			return nil
 		}
 		decl.ReturnTypes = types
 		decl.Fallible = fallible
+		results = p.resultNames
+		p.resultNames = nil
 	}
 
 	if p.peek.Type == lexer.TOKEN_AS {
@@ -259,11 +265,25 @@ func (p *Parser) parseFunc(extern bool) *ast.FuncDecl {
 		return nil
 	}
 
+	lowered, ok := p.checkResultNames(decl, results)
+	if !ok {
+		p.skipDeclaration()
+		return nil
+	}
+	previous := p.results
+	p.results = lowered
+	defer func() { p.results = previous }()
+
 	if p.peek.Type == lexer.TOKEN_ARROW {
 		p.advance()
 		line, col := p.current.Line, p.current.Column
 
-		stmt := p.parseReturnStatement()
+		var stmt ast.Statement
+		if lowered != nil || len(decl.ReturnTypes) == 0 {
+			stmt = p.parseNamedArrow()
+		} else {
+			stmt = p.parseReturnStatement()
+		}
 		if stmt != nil {
 			stmt.SetPos(line, col)
 			stmt.SetEndPos(p.currentEnd())
@@ -282,6 +302,10 @@ func (p *Parser) parseFunc(extern bool) *ast.FuncDecl {
 		} else {
 			p.advance()
 		}
+	}
+
+	if lowered != nil && decl.Body != nil {
+		p.lowerResults(decl.Body, lowered)
 	}
 
 	return decl
@@ -428,8 +452,26 @@ func (p *Parser) parseReturnSpec(header, extern bool) ([]ast.TypeRef, bool, bool
 	return types, fallible, true
 }
 
+func (p *Parser) parseResultName(ref *ast.TypeRef, named bool) bool {
+	if !named || p.peek.Type != lexer.TOKEN_IDENT {
+		p.resultNames = append(p.resultNames, ast.Param{Type: *ref})
+		return true
+	}
+	p.advance()
+	name := p.current.Literal
+	line, col, endLine, endCol := p.currentIdentPos()
+	if name != "_" && !p.checkReservedName(name) {
+		return false
+	}
+	p.resultNames = append(p.resultNames, ast.Param{Name: name, Type: *ref, Line: line, Col: col, EndLine: endLine, EndCol: endCol})
+	return true
+}
+
 func (p *Parser) parseReturnTypes(header, extern bool) []ast.TypeRef {
 	returnTypes := []ast.TypeRef{}
+	named := p.nameResults
+	p.nameResults = false
+	p.resultNames = nil
 
 	if p.current.Type == lexer.TOKEN_LPAREN {
 		if p.looksLikeFuncTypeReturn(header, extern) {
@@ -449,6 +491,9 @@ func (p *Parser) parseReturnTypes(header, extern bool) []ast.TypeRef {
 			}
 
 			returnTypes = append(returnTypes, *rType)
+			if !p.parseResultName(rType, named) {
+				return nil
+			}
 
 			if p.peek.Type == lexer.TOKEN_COMMA {
 				p.advance()
@@ -468,6 +513,9 @@ func (p *Parser) parseReturnTypes(header, extern bool) []ast.TypeRef {
 		}
 
 		returnTypes = append(returnTypes, *rType)
+		if !p.parseResultName(rType, named) {
+			return nil
+		}
 		return returnTypes
 	} else {
 		p.errorType(p.current.Type)
@@ -522,4 +570,93 @@ func (p *Parser) parseFuncTypePrefix() *ast.TypeRef {
 	ref.FuncReturns = types
 	ref.FuncFallible = fallible
 	return ref
+}
+
+func (p *Parser) parseNamedArrow() ast.Statement {
+	cp := p.checkpoint()
+	stmt := p.parseReturnStatement()
+	if ret, ok := stmt.(*ast.ReturnStmt); ok && len(p.errors) == cp.errorsLen {
+		ret.Arrow = true
+		return ret
+	}
+	p.restore(cp)
+	p.advance()
+	return p.parseStatement()
+}
+
+func (p *Parser) checkResultNames(decl *ast.FuncDecl, results []ast.Param) ([]ast.Param, bool) {
+	named := 0
+	for _, result := range results {
+		if result.Name != "" {
+			named++
+		}
+	}
+	if named == 0 {
+		return nil, true
+	}
+	if named != len(results) {
+		for _, result := range results {
+			if result.Name == "" {
+				p.error("name every result or none: write _ for the one that needs no name")
+				return nil, false
+			}
+		}
+	}
+
+	taken := map[string]bool{}
+	if decl.Receiver != nil && decl.Receiver.Name != "" {
+		taken[decl.Receiver.Name] = true
+	}
+	for _, param := range decl.Params {
+		taken[param.Name] = true
+	}
+	lowered := make([]ast.Param, len(results))
+	for i, result := range results {
+		lowered[i] = result
+		if result.Name == "_" {
+			lowered[i].Name = fmt.Sprintf("_result%d", i)
+			continue
+		}
+		if taken[result.Name] {
+			p.errorAt(ast.Position{Line: result.Line, Col: result.Col, EndLine: result.EndLine, EndCol: result.EndCol}, "%s is already a parameter or a result of this function", result.Name)
+			return nil, false
+		}
+		taken[result.Name] = true
+	}
+	return lowered, true
+}
+
+func (p *Parser) resultIdents(results []ast.Param, line, col int) []ast.Expression {
+	values := make([]ast.Expression, len(results))
+	for i, result := range results {
+		ident := &ast.IdentLiteral{Value: result.Name}
+		ident.SetPos(line, col)
+		ident.SetEndPos(line, col)
+		values[i] = ident
+	}
+	return values
+}
+
+func (p *Parser) lowerResults(body *ast.BlockStmt, results []ast.Param) {
+	var prelude []ast.Statement
+	for _, result := range results {
+		decl := &ast.VarStmt{Vars: []ast.Param{result}, Result: true, Named: true}
+		decl.SetPos(result.Line, result.Col)
+		decl.SetEndPos(result.EndLine, result.EndCol)
+		prelude = append(prelude, decl)
+	}
+
+	if n := len(body.Statements); n == 0 || !isPlainReturn(body.Statements[n-1]) {
+		endLine, endCol := body.EndPosition()
+		ret := &ast.ReturnStmt{Implicit: true, Final: true, Values: p.resultIdents(results, endLine, endCol)}
+		ret.SetPos(endLine, endCol)
+		ret.SetEndPos(endLine, endCol)
+		body.Statements = append(body.Statements, ret)
+	}
+	body.Statements = append(prelude, body.Statements...)
+}
+
+func isPlainReturn(stmt ast.Statement) bool {
+	ret, ok := stmt.(*ast.ReturnStmt)
+	return ok && !ret.Arrow
 }

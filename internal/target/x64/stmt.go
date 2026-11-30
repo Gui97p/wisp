@@ -113,14 +113,48 @@ func (t *X64Target) compileVarStmt(stmt *ast.VarStmt) error {
 		}
 		return nil
 	}
+	var direct *Mem
+	if len(stmt.Vars) == 1 && len(stmt.Values) == 1 {
+		direct = t.directResult(stmt)
+	}
 	return t.eachValue(stmt.Values, func(i int, op Operand) error {
 		sym := t.info.VarSymbols[stmt][i]
 		if _, ok := t.ctx.Get(sym); !ok {
 			return fmt.Errorf("x86-64: undeclared variable %s", sym.Name)
 		}
+		if direct != nil {
+			if m, ok := op.(Mem); ok && sameMemory(m, *direct) {
+				return nil
+			}
+		}
 		t.store(op, t.local(sym))
 		return nil
 	})
+}
+
+func sameMemory(a, b Mem) bool {
+	return a.Base == b.Base && a.Index == b.Index && a.Scale == b.Scale && a.Disp == b.Disp && a.Label == b.Label
+}
+
+func (t *X64Target) directResult(stmt *ast.VarStmt) *Mem {
+	call, ok := stmt.Values[0].(*ast.CallExpr)
+	if !ok {
+		return nil
+	}
+	rets := t.info.CallReturns[call]
+	sym := t.info.VarSymbols[stmt][0]
+	if len(rets) != 1 || !usesSret(rets) || !rets[0].Equals(sym.Type) {
+		return nil
+	}
+	if _, ok := t.info.MethodCalls[call]; ok && t.info.MethodCalls[call].Iface != nil {
+		return nil
+	}
+	mem, ok := t.local(sym).(Mem)
+	if !ok || mem.Base != x64context.BP || mem.Index != x64context.NoReg || mem.Label != "" || sizeOf(sym.Type)%8 != 0 {
+		return nil
+	}
+	t.destCall, t.destMem = call, mem
+	return &mem
 }
 
 func (t *X64Target) compileInlineReturn(stmt *ast.ReturnStmt) error {
@@ -138,6 +172,11 @@ func (t *X64Target) compileInlineReturn(stmt *ast.ReturnStmt) error {
 		}
 		t.store(op, last)
 	} else {
+		if stmt.Final {
+			if err := t.emitDefers(frame.deferDepth, false); err != nil {
+				return err
+			}
+		}
 		var ops []Operand
 		if err := t.eachValue(stmt.Values, func(i int, op Operand) error {
 			ops = append(ops, op)
@@ -146,6 +185,11 @@ func (t *X64Target) compileInlineReturn(stmt *ast.ReturnStmt) error {
 			return err
 		}
 		for i, op := range ops {
+			if m, ok := op.(Mem); ok {
+				if r, isMem := frame.results[i].(Mem); isMem && sameMemory(m, r) {
+					continue
+				}
+			}
 			t.store(op, frame.results[i])
 		}
 		if frame.call.Fallible {
@@ -154,8 +198,10 @@ func (t *X64Target) compileInlineReturn(stmt *ast.ReturnStmt) error {
 		}
 	}
 
-	if err := t.emitDefers(frame.deferDepth, isError); err != nil {
-		return err
+	if !stmt.Final || isError {
+		if err := t.emitDefers(frame.deferDepth, isError); err != nil {
+			return err
+		}
 	}
 	if stmt != frame.lastReturn {
 		t.text.printft("jmp %s\n", frame.label)
@@ -176,6 +222,13 @@ func (t *X64Target) compileReturnStmt(stmt *ast.ReturnStmt) error {
 		return t.returnError(op)
 	}
 
+	final := stmt.Final && t.hasDefers(0, false)
+	if final {
+		if err := t.emitDefers(0, false); err != nil {
+			return err
+		}
+	}
+
 	ops := []Operand{}
 	if err := t.eachValue(stmt.Values, func(i int, op Operand) error {
 		ops = append(ops, op)
@@ -188,7 +241,11 @@ func (t *X64Target) compileReturnStmt(stmt *ast.ReturnStmt) error {
 		ops = append(ops, Imm(0))
 	}
 
-	if t.hasDefers(0, false) {
+	if final {
+		if t.deferError != nil && t.fallible {
+			ops[len(ops)-1] = *t.deferError
+		}
+	} else if t.hasDefers(0, false) {
 		tmps := []Operand{}
 
 		for i, op := range ops {

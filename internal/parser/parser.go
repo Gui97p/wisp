@@ -30,6 +30,9 @@ type Parser struct {
 	typeOperands       bool
 	labelKinds         []labelKind
 	elseColon          bool
+	nameResults        bool
+	resultNames        []ast.Param
+	results            []ast.Param
 }
 
 type labelKind struct {
