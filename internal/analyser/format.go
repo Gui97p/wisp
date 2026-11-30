@@ -287,7 +287,7 @@ func splitSpec(inner string) (string, string, bool) {
 }
 
 func (a *Analyser) errorCall(near ast.Node, args ...ast.Expression) *ast.CallExpr {
-	name := &ast.IdentLiteral{Value: "Error", Synthetic: true}
+	name := &ast.IdentLiteral{Value: "error", Synthetic: true}
 	a.at(near, name)
 	call := &ast.CallExpr{Name: name, Args: args}
 	a.at(near, call)
@@ -331,7 +331,7 @@ func (a *Analyser) supplyHere(expr *ast.CallExpr, ft *FuncType) {
 	}
 	if len(expr.Args) > 0 {
 		if call, ok := expr.Args[0].(*ast.CallExpr); ok {
-			if name, isIdent := call.Name.(*ast.IdentLiteral); isIdent && name.Synthetic && name.Value == "Error" {
+			if name, isIdent := call.Name.(*ast.IdentLiteral); isIdent && name.Synthetic && name.Value == "error" {
 				return
 			}
 		}

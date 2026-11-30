@@ -60,7 +60,7 @@ public func cwd(mem.Allocator a) !string {
 
 		mem.free(a, buf);
 		Error e = errorIO(sys.errno(r));
-		if e != errors.Kind.Overflow => return e;
+		if e != errors.Kind.Overflow => fail e;
 		size *= 2;
 	}
 }

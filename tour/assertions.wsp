@@ -21,14 +21,14 @@ enum Fail {
 
 func risky(int n) !int {
 	if n < 0 {
-		return Error(Fail.Bad, "negative input");
+		fail error(Fail.Bad, "negative input");
 	}
 	return n * 2;
 }
 
 func settle(int n) ! {
 	if n < 0 {
-		return Error(Fail.Bad, "cannot settle");
+		fail error(Fail.Bad, "cannot settle");
 	}
 }
 

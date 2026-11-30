@@ -19,7 +19,7 @@ import "std/mem";
 // member is written `= 1`: code 0 would read as success.
 //
 // A `!` before the return list marks a function that can fail. Inside it,
-// `return value` succeeds and `return Error(Enum.Member)` fails. The error keeps
+// `return value` succeeds and `fail error(Enum.Member)` fails. The error keeps
 // its enum, the member, a message (the member's name unless you give one) and the
 // file and line where it was raised.
 
@@ -29,7 +29,7 @@ enum DivError {
 
 func divide(int a, b) !int {
 	if b == 0 {
-		return Error(DivError.DivByZero, "cannot divide by zero");
+		fail error(DivError.DivByZero, "cannot divide by zero");
 	}
 	return a / b;
 }
@@ -176,16 +176,16 @@ func inspecting() {
 // 7. Errors without an enum
 // ---------------------------------------------------------------------------
 //
-// An error does not have to belong to an enum. `Error("message")` is a plain
+// An error does not have to belong to an enum. `error("message")` is a plain
 // error: no enum, the code 1, and the message. It compares with null and with
 // other errors, and an error kept in a global works as a sentinel to look for:
 // two errors are equal when they are the very same record.
 
-Error missing = Error("nothing there");
+Error missing = error("nothing there");
 
 func lookup(int key) !int {
-	if key == 0 => return missing;
-	if key < 0 => return Error("the key is negative");
+	if key == 0 => fail missing;
+	if key < 0 => fail error("the key is negative");
 	return key * 2;
 }
 
@@ -207,7 +207,7 @@ func plain() {
 // made at run time instead: `errors.errorf("no file {path}")` is a plain error
 // with the values written into its message, and `errors.annotate(e, "loading
 // {path}: {e}")` gives an error a new message and keeps its kind, and where it was
-// raised. `errors.annotate(Error(Kind.NotFound), "no file {path}")` makes an error
+// raised. `errors.annotate(error(Kind.NotFound), "no file {path}")` makes an error
 // of a kind with a message of its own.
 //
 // An error made at run time is valid until eight more like it are made, which is
@@ -215,13 +215,13 @@ func plain() {
 // into an allocator, and an arena clears it with everything else.
 
 func open(string path) !int {
-	if len(path) == 0 => return errors.errorf("cannot open {path}");
-	if path == "missing.txt" => return errors.annotate(Error(errors.Kind.NotFound), "no file {path}");
+	if len(path) == 0 => fail errors.errorf("cannot open {path}");
+	if path == "missing.txt" => fail errors.annotate(error(errors.Kind.NotFound), "no file {path}");
 	return len(path);
 }
 
 func openAndLoad(string path) !int {
-	let n = open(path) ?? |e| return errors.annotate(e, "loading {path}: {e}");
+	let n = open(path) ?? |e| fail errors.annotate(e, "loading {path}: {e}");
 	return n;
 }
 
@@ -246,7 +246,7 @@ func runtime() {
 // std/errors has the failures that every program shares, as the enum
 // errors.Kind (NoSpace, OutOfMemory, Busy, Invalid, Range, Overflow, Unsupported,
 // NotFound, Exists, Permission, Interrupted, WouldBlock and BrokenPipe), and
-// helpers that save writing `if !ok { return Error(...) }`. `ensure` returns the
+// helpers that save writing `if !ok { fail error(...); }`. `ensure` returns the
 // error when its condition is false. `ensureMessage` adds a message. The kind has
 // to be written out, because an Error is a constant record made at the place it
 // is raised.

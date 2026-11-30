@@ -122,6 +122,7 @@ type ReturnStmt struct {
 	Arrow    bool
 	Implicit bool
 	Final    bool
+	Fail     bool
 	AsStmt   bool
 
 	NodePos

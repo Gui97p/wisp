@@ -2104,7 +2104,7 @@ int trace;
 
 func close(int fd) ! {
     if fd < 0 {
-        return Error(Fail.Bad, "bad descriptor");
+        fail error(Fail.Bad, "bad descriptor");
     }
 }
 
@@ -2143,7 +2143,7 @@ int trace;
 
 func inner(int n) !int {
     if n == 1 {
-        return Error(Fail.Boom, "inner boom");
+        fail error(Fail.Boom, "inner boom");
     }
     return n;
 }
@@ -2157,7 +2157,7 @@ func build(int n) !int {
     }
     int v = inner(n)!;
     if v == 2 {
-        return Error(Fail.Bang, "bang");
+        fail error(Fail.Bang, "bang");
     }
     return v;
 }
@@ -4873,7 +4873,7 @@ func main() {
 
 func f(int x) !int {
     if x == 0 {
-        return Error(Kind.B);
+        fail error(Kind.B);
     }
     return x * 2;
 }
@@ -4896,7 +4896,7 @@ func main() {
 
 func inner(int x) !int {
     if x < 0 {
-        return Error(Kind.Neg);
+        fail error(Kind.Neg);
     }
     return x;
 }
@@ -4932,14 +4932,14 @@ func main() {
 
 func h(int x) !(int, int) {
     if x == 0 {
-        return Error(Kind.B);
+        fail error(Kind.B);
     }
     return x, x * 2;
 }
 
 func v(int x) ! {
     if x == 0 {
-        return Error(Kind.A);
+        fail error(Kind.A);
     }
 }
 
@@ -4978,7 +4978,7 @@ func main() {
 
 func f(int x) !int {
     if x == 0 {
-        return Error(Kind.B);
+        fail error(Kind.B);
     }
     return x * 2;
 }
@@ -5003,7 +5003,7 @@ func main() {
 
 func f(int x) !int {
     if x == 0 {
-        return Error(Kind.A);
+        fail error(Kind.A);
     }
     return x * 2;
 }
@@ -5035,7 +5035,7 @@ func main() {
 
 func f(int x) !int {
     if x == 0 {
-        return Error(Kind.A);
+        fail error(Kind.A);
     }
     return x * 2;
 }
@@ -5066,7 +5066,7 @@ func main() {
 
 func v(int x) ! {
     if x == 0 {
-        return Error(Kind.A);
+        fail error(Kind.A);
     }
 }
 
@@ -5092,7 +5092,7 @@ func main() {
 
 func pair(int x) !(int, int) {
     if x == 0 {
-        return Error(Kind.A);
+        fail error(Kind.A);
     }
     return x, x * 10;
 }
@@ -5126,9 +5126,9 @@ enum Second {
 
 func raise(int which) !int {
     if which == 0 {
-        return Error(First.Alpha);
+        fail error(First.Alpha);
     }
-    return Error(Second.Beta);
+    fail error(Second.Beta);
 }
 
 func main() {
@@ -5149,10 +5149,10 @@ func main() {
 
 func pick(int x) !int {
     if x == 0 {
-        return Error(Kind.A);
+        fail error(Kind.A);
     }
     if x < 0 {
-        return Error(Kind.B);
+        fail error(Kind.B);
     }
     return x;
 }
@@ -5193,11 +5193,11 @@ func main() {
 }
 
 func plain() !int {
-    return Error(Kind.B);
+    fail error(Kind.B);
 }
 
 func custom() !int {
-    return Error(Kind.A, "something went wrong");
+    fail error(Kind.A, "something went wrong");
 }
 
 func main() {
@@ -5217,7 +5217,7 @@ func main() {
 
 func f(int x) !int {
     if x == 0 {
-        return Error(Kind.A);
+        fail error(Kind.A);
     }
     return x;
 }
@@ -5238,7 +5238,7 @@ func main() {
 
 func f(int x) !int {
     if x == 0 {
-        return Error(Kind.A);
+        fail error(Kind.A);
     }
     return x;
 }
@@ -5256,9 +5256,9 @@ func main() ! {
 
 func raise(int which) !int {
     if which == 0 {
-        return Error(Kind.A);
+        fail error(Kind.A);
     }
-    return Error(Kind.B);
+    fail error(Kind.B);
 }
 
 func isKind(Error e, Kind k) bool {
@@ -5428,7 +5428,7 @@ func main() {
 
 func risky(int n) !int {
     if n < 0 {
-        return Error(Fail.Bad, "negative input");
+        fail error(Fail.Bad, "negative input");
     }
     return n;
 }
@@ -5674,13 +5674,13 @@ func main() {
 }
 `, expected: []string{"invalid memory before the write"}, abort: "panic: invalid memory access"},
 
-	{dir: "abort_panic_location", src: `func fail(string why) {
+	{dir: "abort_panic_location", src: `func stop(string why) {
     panic(why);
 }
 
 func main() {
     check(true, "panic location before the panic");
-    fail("custom reason");
+    stop("custom reason");
     check(true, "panic location never printed");
 }
 `, expected: []string{"panic location before the panic"}, abort: "--> main.wsp"},
@@ -7539,21 +7539,21 @@ func chained(int a, int b) (int, int) {
 
 func fallible(int a) !int {
     if a < 0 {
-        return Error(errors.Kind.Invalid);
+        fail error(errors.Kind.Invalid);
     }
     return a * 2;
 }
 
 func fallibleTwo(int a) !(int, int) {
     if a < 0 {
-        return Error(errors.Kind.Invalid);
+        fail error(errors.Kind.Invalid);
     }
     return a, a + 1;
 }
 
 func nothing(int a) ! {
     if a < 0 {
-        return Error(errors.Kind.Invalid);
+        fail error(errors.Kind.Invalid);
     }
 }
 
@@ -8238,7 +8238,7 @@ func main() {
 
 inline func ensure(bool cond, const Kind kind) ! {
     if !cond {
-        return Error(kind);
+        fail error(kind);
     }
 }
 
@@ -8282,7 +8282,7 @@ int cleaned;
 
 func inner(int n) !int {
     if n < 0 {
-        return Error(Kind.Bad);
+        fail error(Kind.Bad);
     }
     return n + 1;
 }
@@ -8692,7 +8692,7 @@ inline func withDefer(int x) int {
 
 inline func safeDiv(int a, int b) !int {
     if b == 0 {
-        return Error(errors.Kind.Invalid);
+        fail error(errors.Kind.Invalid);
     }
     return a / b;
 }
@@ -8706,7 +8706,7 @@ inline func pick(const int which, int a, int b) int {
 
 inline func ensure(bool cond, const errors.Kind kind) ! {
     if !cond {
-        return Error(kind);
+        fail error(kind);
     }
 }
 
@@ -9218,7 +9218,7 @@ func main() {
 }
 
 func broken() !int {
-    return Error(Fail.Bad);
+    fail error(Fail.Bad);
 }
 
 func main() {
@@ -9981,7 +9981,7 @@ func roomWith(int n) ! {
     errors.ensureMessage(n <= 3, errors.Kind.NoSpace, "the buffer is full")!;
 }
 
-inline func fail(const errors.Kind k) ! {
+inline func raise(const errors.Kind k) ! {
     errors.ensure(false, k)!;
 }
 
@@ -9995,11 +9995,11 @@ func main() {
     check(full.message == "the buffer is full", "ensureMessage keeps its message");
     check(tight.message == "Kind.NoSpace", "ensure uses the name of the kind as its message");
 
-    let busy = fail(errors.Kind.Busy);
-    let interrupted = fail(errors.Kind.Interrupted);
-    let wouldBlock = fail(errors.Kind.WouldBlock);
-    let missing = fail(errors.Kind.NotFound);
-    let invalid = fail(errors.Kind.Invalid);
+    let busy = raise(errors.Kind.Busy);
+    let interrupted = raise(errors.Kind.Interrupted);
+    let wouldBlock = raise(errors.Kind.WouldBlock);
+    let missing = raise(errors.Kind.NotFound);
+    let invalid = raise(errors.Kind.Invalid);
     let none = room(1);
 
     check(errors.temporary(busy), "Busy is temporary");
@@ -10729,7 +10729,7 @@ struct Countdown {
 
 func (*Countdown c) next() !?int {
     if c.left == c.failAt {
-        return Error(errors.Kind.Invalid);
+        fail error(errors.Kind.Invalid);
     }
     if c.left == 0 => return null;
     c.left--;
@@ -10858,8 +10858,8 @@ struct Handle {
 
 func (*Handle h) close() ! {
     h.closed++;
-    if h.fd < 0 => return Error(errors.Kind.Busy);
-    if h.fd == 99 => return Error(errors.Kind.Exists);
+    if h.fd < 0 => fail error(errors.Kind.Busy);
+    if h.fd == 99 => fail error(errors.Kind.Exists);
 }
 
 func quiet(*Handle h) ! {
@@ -10877,7 +10877,7 @@ func valued(*Handle h) !int {
 
 func ownError(*Handle h) ! {
     defer h.close()!;
-    return Error(errors.Kind.NotFound);
+    fail error(errors.Kind.NotFound);
 }
 
 func twoFail(*Handle a, *Handle b) ! {
@@ -11301,9 +11301,9 @@ func main() {
 
 func load(int n) !int {
     match n {
-        0 => return Error(Kind.NotFound);
-        1 => return Error(Kind.Denied);
-        2 => return Error(Kind.Other);
+        0 => fail error(Kind.NotFound);
+        1 => fail error(Kind.Denied);
+        2 => fail error(Kind.Other);
     }
     return n * 10;
 }
@@ -11368,16 +11368,16 @@ int trace;
 
 func load(int n) !int {
     match n {
-        0 => return Error(Kind.NotFound);
-        1 => return Error(Kind.Denied);
-        2 => return Error(Kind.Other);
+        0 => fail error(Kind.NotFound);
+        1 => fail error(Kind.Denied);
+        2 => fail error(Kind.Other);
     }
     return n * 10;
 }
 
 func pair(int n) !(int, int) {
     if n == 0 {
-        return Error(Kind.NotFound);
+        fail error(Kind.NotFound);
     }
     return n, n * 2;
 }
@@ -11386,7 +11386,7 @@ func settle(int n) !int {
     int v = load(n) ?? |e| match e {
         Kind.NotFound => 7;
         Kind.Denied => -2;
-        _ => return e;
+        _ => fail e;
     };
     return v;
 }
@@ -11455,15 +11455,15 @@ func main() {
 
 func load(int n) !int {
     if n == 0 {
-        return Error(Kind.NotFound);
+        fail error(Kind.NotFound);
     }
     return n * 10;
 }
 
 func pair(int n) !(int, int) {
     match n {
-        0 => return Error(Kind.NotFound);
-        1 => return Error(Kind.Other);
+        0 => fail error(Kind.NotFound);
+        1 => fail error(Kind.Other);
     }
     return n, n * 2;
 }
@@ -11556,9 +11556,9 @@ func bump() !int {
     return 1;
 }
 
-func fail() !int {
+func boom() !int {
     calls++;
-    return Error(Kind.A);
+    fail error(Kind.A);
 }
 
 func count() int {
@@ -11575,10 +11575,10 @@ func main() {
     int u = if false => (bump() ?? 0) : 6;
     check(calls == 0 && t == 5 && u == 6, "a ?? in an untaken ternary branch does not run");
 
-    bool v = true && (fail() ?? |e| {
+    bool v = true && (boom() ?? |e| {
         yield 3;
     }) == 3;
-    int w = if true => (fail() ?? 4) : 0;
+    int w = if true => (boom() ?? 4) : 0;
     check(calls == 2 && v && w == 4, "a block handler in a taken branch runs once");
 
     int x = if false && true => 0 : 1;
@@ -12338,7 +12338,7 @@ func main() {
 
 func risky(int n) !int {
     if n < 0 {
-        return Error(Fail.Bad);
+        fail error(Fail.Bad);
     }
     return n * 2;
 }
@@ -12430,14 +12430,14 @@ func main() {
 
 func risky(int n) !int {
     if n < 0 {
-        return Error(Fail.Bad, "negative input");
+        fail error(Fail.Bad, "negative input");
     }
     return n * 2;
 }
 
 func work(int n) ! {
     if n < 0 {
-        return Error(Fail.Bad, "bad work");
+        fail error(Fail.Bad, "bad work");
     }
 }
 
@@ -12762,7 +12762,7 @@ func mark(int n) {
 
 func inner(bool bad) !int {
     if bad {
-        return Error(Fail.Boom);
+        fail error(Fail.Boom);
     }
     return 1;
 }
@@ -12771,7 +12771,7 @@ func fails(bool bad) !int {
     defer! mark(1);
     defer mark(2);
     if bad {
-        return Error(Fail.Boom);
+        fail error(Fail.Boom);
     }
     return 10;
 }
@@ -15370,7 +15370,7 @@ struct Pair {
 interface Measure {
     func area() int;
     func sum(int a, int b) (int, int);
-    func fail(int n) !int;
+    func giveUp(int n) !int;
     func big() Pair;
 }
 
@@ -15394,9 +15394,9 @@ func (Rect r) sum(int a, int b) (int, int) {
     return a + b + r.side, a * b;
 }
 
-func (Rect r) fail(int n) !int {
+func (Rect r) giveUp(int n) !int {
     if n > 0 => return n;
-    return Error(Problem.Bad, "bad");
+    fail error(Problem.Bad, "bad");
 }
 
 func (Rect r) big() Pair {
@@ -15416,8 +15416,8 @@ func (*Disk d) sum(int a, int b) (int, int) {
     return a, b;
 }
 
-func (*Disk d) fail(int _n) !int {
-    return Error(Problem.Bad, "always");
+func (*Disk d) giveUp(int _n) !int {
+    fail error(Problem.Bad, "always");
 }
 
 func (*Disk d) big() Pair {
@@ -15447,7 +15447,7 @@ func use(Measure m) int {
 }
 
 func attempt(Measure m, int n) int {
-    let v, e = m.fail(n);
+    let v, e = m.giveUp(n);
     if e != null => return -1;
     return v;
 }
@@ -16332,17 +16332,17 @@ enum E {
 const FIXED = "fixed text";
 
 func inner(int n) !int {
-    return errors.annotate(Error(E.Bad), "inner failed with {n}");
+    fail errors.annotate(error(E.Bad), "inner failed with {n}");
 }
 
 func outer(int n) !int {
     let _, e = inner(n);
-    return errors.annotate(e, "outer wraps: {e}");
+    fail errors.annotate(e, "outer wraps: {e}");
 }
 
 func open(string path, int n) !int {
-    if n > 5 => return errors.annotate(Error(E.Bad), "no file {path} (try {n + 1})");
-    return Error(E.Other, "plain");
+    if n > 5 => fail errors.annotate(error(E.Bad), "no file {path} (try {n + 1})");
+    fail error(E.Other, "plain");
 }
 
 func dynamic(string why) Error {
@@ -16354,7 +16354,7 @@ func long() Error {
     for i in 0..300 {
         filler[i] = 'x';
     }
-    return errors.annotate(Error(E.Bad), "{}", string(filler[..]));
+    return errors.annotate(error(E.Bad), "{}", string(filler[..]));
 }
 
 func propagate(int n) !int {
@@ -16370,8 +16370,8 @@ func main() {
 
     string why = "because";
     check(dynamic(why).message == "because", "a string that is not constant is the message");
-    check(Error(E.Bad, FIXED).message == "fixed text", "a constant string is still static");
-    check(errors.annotate(Error(E.Bad), "{{kept}} {1 + 2}").message == "{kept} 3", "escaped braces beside an expression");
+    check(error(E.Bad, FIXED).message == "fixed text", "a constant string is still static");
+    check(errors.annotate(error(E.Bad), "{{kept}} {1 + 2}").message == "{kept} 3", "escaped braces beside an expression");
     check(errors.errorf("plain {why}").code == 1 && errors.errorf("plain {why}").domain == "", "a message alone makes a plain error");
     let _, kept = outer(5);
     check(kept == E.Bad && kept.code == 3, "an error given more words keeps its kind");
@@ -16465,7 +16465,7 @@ enum Kind {
     Missing = 2
 }
 
-Error unreachable = Error("the other side is gone");
+Error unreachable = error("the other side is gone");
 Error nothing;
 
 #format
@@ -16481,9 +16481,9 @@ func sprintf([]byte buf, string format, ...args) !int {
 }
 
 func connect(int n) !int {
-    if n == 0 => return unreachable;
-    if n == 1 => return Error("plain failure");
-    if n == 2 => return Error(Kind.Missing, "typed failure");
+    if n == 0 => fail unreachable;
+    if n == 1 => fail error("plain failure");
+    if n == 2 => fail error(Kind.Missing, "typed failure");
     return n;
 }
 
@@ -16710,7 +16710,7 @@ func main() {
 }
 `, expected: []string{"a pointer to a type that declares the interface, and the type itself", "an interface of another module", "a named type with a value held in the argument", "other cases of the same switch still work", "a type that does not implement it goes to default", "a method with the right name is not enough: the type has to declare implements", "a type that implements two dynamic interfaces", "a dynamic interface of the module and one of another", "none of them", "a value that is not a type with methods"}},
 	{dir: "optional_unwrap", src: `func read(int n) !?int {
-    if n == 0 => return Error("broken");
+    if n == 0 => fail error("broken");
     if n == 1 => return null;
     return n * 10;
 }
@@ -16861,9 +16861,9 @@ extern "lib_" {
 
 func statusError(c_int code) Error {
     return match code {
-        5 => Error(errors.Kind.Busy);
-        12 => Error(errors.Kind.NotFound);
-        _ => Error(errors.Kind.Invalid);
+        5 => error(errors.Kind.Busy);
+        12 => error(errors.Kind.NotFound);
+        _ => error(errors.Kind.Invalid);
     };
 }
 
@@ -17035,13 +17035,13 @@ enum E {
     Bad
 }
 
-func fail() !int {
-    return Error(E.Bad, "boom");
+func boom() !int {
+    fail error(E.Bad, "boom");
 }
 
 func main() !int {
     puts((*int8)("hi"));
-    return fail()!;
+    return boom()!;
 }
 `, expected: []string{"hi"}, abort: "error[main.E]: boom"},
 
@@ -17087,7 +17087,7 @@ func main() {
 
 func divide(int a, int b) !int {
     if b == 0 {
-        return Error(MathError.DivByZero, "division by zero");
+        fail error(MathError.DivByZero, "division by zero");
     }
     return a / b;
 }
@@ -17103,13 +17103,13 @@ func main() ! {
     Bad = 1
 }
 
-func fail() !int {
-    return Error(Kind.Bad, "bad thing");
+func boom() !int {
+    fail error(Kind.Bad, "bad thing");
 }
 
 func main() !int {
     check(true, "mainerrint before the failure");
-    return fail()!;
+    return boom()!;
 }
 `, expected: []string{"mainerrint before the failure"}, abort: "error[main.Kind]: bad thing"},
 	{dir: "libm_exp", src: `import "std/math";
@@ -18432,12 +18432,12 @@ func main() {
     Worse
 }
 
-func fail(int n) !int {
+func boom(int n) !int {
     if n < 0 {
-        return Error(Kind.Bad, "negative");
+        fail error(Kind.Bad, "negative");
     }
     if n == 0 {
-        return Error(Kind.Worse);
+        fail error(Kind.Worse);
     }
     return n;
 }
@@ -18463,9 +18463,9 @@ func describe(...args) int {
 }
 
 func main() {
-    let _, e1 = fail(-1);
-    let _, e2 = fail(0);
-    let _, e3 = fail(1);
+    let _, e1 = boom(-1);
+    let _, e2 = boom(0);
+    let _, e3 = boom(1);
     check(describe(e1, e2, e3, 5) == 305, "errors and ints are told apart in an any");
     check(describe("x") == 1000, "a string is not an error");
 }
@@ -18476,13 +18476,13 @@ func main() {
 
 func (*Box b) accept(Error e, int add) !int {
     if e != null {
-        return Error(Kind.Bad, "refused");
+        fail error(Kind.Bad, "refused");
     }
     return b.n + add;
 }
 
 func (*Box b) last() Error {
-    return Error(Kind.Bad, "last");
+    return error(Kind.Bad, "last");
 }
 
 enum Kind {
@@ -18520,10 +18520,10 @@ func sprintf([]byte buf, string format, ...args) !int {
 
 func risky(int n) !int {
     if n < 0 {
-        return Error(Fail.Bad, "negative input");
+        fail error(Fail.Bad, "negative input");
     }
     if n == 0 {
-        return Error(errors.Kind.Invalid);
+        fail error(errors.Kind.Invalid);
     }
     return n;
 }
@@ -19525,10 +19525,10 @@ func deferredPair() (int a, int b) {
     b = 20;
 }
 
-func deferredFallible(bool fail) !int n {
+func deferredFallible(bool broken) !int n {
     defer n += 1;
     n = 4;
-    if fail => return Error(Fail.Boom);
+    if broken => fail error(Fail.Boom);
 }
 
 enum Fail {
@@ -19668,7 +19668,7 @@ mem.Arena arena;
 
 func load(string path) !int {
     defer! |e| e = errors.annotate(e, "loading {path}: {e}");
-    if len(path) == 0 => return Error(errors.Kind.NotFound, "no file");
+    if len(path) == 0 => fail error(errors.Kind.NotFound, "no file");
     return len(path);
 }
 
@@ -19680,7 +19680,7 @@ func twice(string path) !int {
 
 func kept() !int {
     defer! |e| e = errors.keep(&arena, e);
-    return Error(errors.Kind.Invalid, "kept");
+    fail error(errors.Kind.Invalid, "kept");
 }
 
 func main() {
@@ -19689,10 +19689,57 @@ func main() {
     check(e.message == "twice: loading : no file", "defer! changes the error that leaves, one after the other");
     check(e == errors.Kind.NotFound, "the kind of the error stays");
     let _, k = kept();
-    errors.annotate(Error(errors.Kind.Invalid), "noise {1}");
+    errors.annotate(error(errors.Kind.Invalid), "noise {1}");
     check(k.message == "kept", "the error that leaves is the kept one");
     let v, _ = twice("abc");
     check(v == 6, "no change on success");
 }
 `, expected: []string{"defer! changes the error that leaves, one after the other", "the kind of the error stays", "the error that leaves is the kept one", "no change on success"}},
+
+	{dir: "fail_statement", src: `enum Problem {
+    Bad = 1,
+    Worse
+}
+
+Error sentinel = error("sentinel");
+
+func plain(int n) !int {
+    if n < 0 => fail error(Problem.Bad, "negative");
+    if n == 0 => fail sentinel;
+    return n;
+}
+
+func nothing(bool ok) ! {
+    if !ok => fail error(Problem.Worse);
+}
+
+func handled(int n) !int {
+    let v = plain(n) ?? |e| fail e;
+    return v + 1;
+}
+
+func chosen(int n) !int {
+    match n {
+        1 => fail error(Problem.Bad);
+        _ => return n;
+    }
+}
+
+func main() {
+    let v, e = plain(-1);
+    check(e == Problem.Bad && e.message == "negative", "fail leaves with an error built in place");
+    let _, s = plain(0);
+    check(s == sentinel, "fail takes an error that already exists");
+    let ok, _ = plain(4);
+    check(ok == 4, "a return still gives the value");
+    let n = nothing(false);
+    check(n == Problem.Worse, "fail in a function with no result");
+    let _, h = handled(0);
+    check(h == sentinel, "fail in a handler passes the error up");
+    let w, _ = handled(2);
+    check(w == 3, "the handler does not run on success");
+    let _, c = chosen(1);
+    check(c == Problem.Bad, "fail in a match arm");
+}
+`, expected: []string{"fail leaves with an error built in place", "fail takes an error that already exists", "a return still gives the value", "fail in a function with no result", "fail in a handler passes the error up", "the handler does not run on success", "fail in a match arm"}},
 }

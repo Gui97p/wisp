@@ -10,6 +10,6 @@ func main() {
 #test("standalone file")
 func check() ! {
 	if twice(2) != 4 {
-		return Error("bad");
+		fail error("bad");
 	}
 }

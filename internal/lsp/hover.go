@@ -25,6 +25,7 @@ var builtinHelps = map[string]builtinHelp{
 	"sizeof":       {"func sizeof(x) int", "The size in bytes of a type or of an expression. It is a constant known at compile time, so it can size an array or feed a `staticAssert`.", []string{"x"}, "int"},
 	"alignof":      {"func alignof(Type) int", "The alignment in bytes of a type, known at compile time.", []string{"Type"}, "int"},
 	"offsetof":     {"func offsetof(Type, field) int", "The offset in bytes of a field inside its struct, known at compile time. A path such as `offsetof(Outer, inner.x)` follows nested structs.", []string{"Type", "field"}, "int"},
+	"error":        {"func error(Enum.Member, message) Error", "Makes an error value, a constant record made where it is written. `error(\"message\")` is a plain error with the code 1 and no enum. `error(Enum.Member)` gives it the enum as its domain and the member's number as its code, and a constant message after it is optional. The file and line are recorded there. A message with values is made at run time by `errors.errorf`. A function leaves with an error by `fail error(...)`.", []string{"Enum.Member", "message"}, "Error"},
 	"staticAssert": {"func staticAssert(condition, message)", "Stops the compilation with the message when the condition is false. The condition and the message must be known at compile time. It can be written at the top of a file or inside a function.", []string{"condition", "message"}, ""},
 	"truncate": {"func truncate(Type, value) Type", "Converts an integer to a smaller or differently signed integer type keeping the low bits, so a value that does not fit wraps around. A plain conversion `Type(value)` stops the program instead.",
 		[]string{"Type", "value"}, "Type"},
@@ -48,7 +49,7 @@ var errorFieldDocs = map[string]string{
 	"line":    "The line where the error was raised.",
 }
 
-const errorDoc = "Creates an error value. `Error(\"message\")` is a plain error with the code 1 and no enum. `Error(Enum.Member)` gives it the enum as its domain and the member's number as its code, and a message after it is optional. The file and line are recorded where it is raised. `null` means no error, an error compares with null, with enum members and with other errors (the same record), and the fields `domain`, `code`, `message`, `file` and `line` can be read. A message with values is made by `fmt.errorf`."
+const errorDoc = "An error value. It is made by `error(\"message\")`, a plain error with the code 1 and no enum, or by `error(Enum.Member)`, which gives it the enum as its domain and the member's number as its code, and a constant message after it is optional. The file and line are recorded where it is raised. `null` means no error, an error compares with null, with enum members and with other errors (the same record), and the fields `domain`, `code`, `message`, `file` and `line` can be read. A message with values is made by `fmt.errorf`."
 
 func hover(uri protocol.DocumentUri, pos protocol.Position) *protocol.Hover {
 	path := uriToPath(uri)
@@ -678,7 +679,7 @@ func structHover(st *analyser.StructType, doc string) string {
 func typeHover(sym *analyser.Symbol) string {
 	switch t := sym.Type.(type) {
 	case analyser.ErrorType:
-		return renderDoc("Error(\"message\")\nError(Enum.Member, \"message\")", errorDoc)
+		return renderDoc("Error", errorDoc)
 	case analyser.NamedType:
 		if t.Enum {
 			return renderDoc(analyser.EnumText(t), joinDocs(sym.Doc, fmt.Sprintf("Enum with %d members.", len(t.MemberOrder))))

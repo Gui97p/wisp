@@ -567,7 +567,7 @@ func TestSwitchTypeSharedBodyInLSP(t *testing.T) {
 
 func TestDeferAcceptsAnErrorToPassUp(t *testing.T) {
 	c := start(t)
-	head := "struct Handle {\n\tint fd;\n}\n\nfunc (*Handle h) close() ! {\n\tif h.fd < 0 => return Error(\"no\");\n}\n\n"
+	head := "struct Handle {\n\tint fd;\n}\n\nfunc (*Handle h) close() ! {\n\tif h.fd < 0 => fail error(\"no\");\n}\n\n"
 	errorsOf := func(body string) []string {
 		var out []string
 		for _, d := range c.open(map[string]string{"main.wsp": head + body}).diagnostics() {
@@ -597,7 +597,7 @@ func TestDeferAcceptsAnErrorToPassUp(t *testing.T) {
 
 func TestACallThatCanFailIsNotComparedDirectly(t *testing.T) {
 	c := start(t)
-	head := "func only() ! {\n\treturn Error(\"no\");\n}\n\nfunc more() !int {\n\treturn 1;\n}\n\n"
+	head := "func only() ! {\n\tfail error(\"no\");\n}\n\nfunc more() !int {\n\treturn 1;\n}\n\n"
 	for _, expr := range []string{"only() == null", "only() != null", "null == only()", "more() == null"} {
 		var got []string
 		for _, d := range c.open(map[string]string{"main.wsp": head + "func main() {\n\tbool b = " + expr + ";\n}\n"}).diagnostics() {
@@ -2137,8 +2137,8 @@ func TestCallerTagInTheEditor(t *testing.T) {
 		t.Errorf("signature help shows %q", label)
 	}
 
-	for _, call := range []string{"errors.errorf(\"no file {path}\")", "errors.annotate(Error(errors.Kind.NotFound), \"no file {path}\")"} {
-		src := head + "return " + call + tail
+	for _, call := range []string{"errors.errorf(\"no file {path}\")", "errors.annotate(error(errors.Kind.NotFound), \"no file {path}\")"} {
+		src := head + "fail " + call + tail
 		for _, d := range c.open(map[string]string{"main.wsp": src}).diagnostics() {
 			if d.Severity == 1 {
 				t.Errorf("%s: %s", call, d.Message)
@@ -2202,7 +2202,7 @@ func TestNativeBlocksOfOtherFilesAreNotHovered(t *testing.T) {
 
 func TestDiagnosticsKeepTheLineShort(t *testing.T) {
 	c := start(t)
-	p := c.open(map[string]string{"main.wsp": "func f(string s) ! {\n\treturn Error(s);\n}\nfunc main() {\n\tlet _ = f(\"x\");\n}\n"})
+	p := c.open(map[string]string{"main.wsp": "func f(string s) ! {\n\tfail error(s);\n}\nfunc main() {\n\tlet _ = f(\"x\");\n}\n"})
 	found := false
 	for _, d := range p.diagnostics() {
 		if strings.Contains(d.Primary, "constant string") {
@@ -2852,6 +2852,29 @@ func TestAStatefulStructCannotBePassedByValueToAConstraint(t *testing.T) {
 	stateless := messages(head + "func main() {\n\tStateless s;\n\t*int p = mem.create<int>(s)!!;\n\tp@ = 1;\n\tmem.free(s, p);\n}\n")
 	if strings.Contains(stateless, "does not satisfy") {
 		t.Errorf("a struct without fields has no state to copy: %q", stateless)
+	}
+}
+
+func TestFailStatementErrors(t *testing.T) {
+	c := start(t)
+	cases := []struct{ name, src, want string }{
+		{"in a function that cannot fail", "func f() {\n\tfail error(\"x\");\n}\nfunc main() { f(); }\n", "fail needs a function that can fail"},
+		{"no error", "func f() ! {\n\tfail;\n}\nfunc main() { let _ = f(); }\n", "fail needs the error to leave with"},
+		{"not an error", "func f() ! {\n\tfail 3;\n}\nfunc main() { let _ = f(); }\n", "fail takes one Error value"},
+		{"return with an error", "func f() ! {\n\treturn error(\"x\");\n}\nfunc main() { let _ = f(); }\n", "an error leaves the function with fail, not return"},
+		{"the type is not a constructor", "func f() ! {\n\tfail Error(\"x\");\n}\nfunc main() { let _ = f(); }\n", "Error is a type, not a function"},
+	}
+	for _, tc := range cases {
+		p := c.open(map[string]string{"main.wsp": tc.src})
+		var messages []string
+		for _, d := range p.diagnostics() {
+			if d.Severity == 1 {
+				messages = append(messages, d.Message)
+			}
+		}
+		if !slices.ContainsFunc(messages, func(m string) bool { return strings.Contains(m, tc.want) }) {
+			t.Errorf("%s: errors %q, want one with %q", tc.name, messages, tc.want)
+		}
 	}
 }
 

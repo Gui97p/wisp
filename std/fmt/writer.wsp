@@ -204,7 +204,7 @@ public func format(io.Writer out, string pattern, ...args) !int {
 
 		if c.peek() == '}' {
 			w.char('}')!;
-			if problem == null => problem = Error(FormatError.Unmatched);
+			if problem == null => problem = error(FormatError.Unmatched);
 			c.advance();
 			continue;
 		}
@@ -215,7 +215,7 @@ public func format(io.Writer out, string pattern, ...args) !int {
 
 		if !c.advanceUntil('}') {
 			w.text(c.since(open))!;
-			if problem == null => problem = Error(FormatError.Unmatched);
+			if problem == null => problem = error(FormatError.Unmatched);
 			break;
 		}
 
@@ -226,7 +226,7 @@ public func format(io.Writer out, string pattern, ...args) !int {
 		Spec s = parse(text) ?? {
 			w.text(all)!;
 			argIndex++;
-			if problem == null => problem = Error(FormatError.BadSpec);
+			if problem == null => problem = error(FormatError.BadSpec);
 			continue;
 		};
 
@@ -236,7 +236,7 @@ public func format(io.Writer out, string pattern, ...args) !int {
 		}
 
 		bool ok;
-		Error bad = Error(FormatError.WrongType);
+		Error bad = error(FormatError.WrongType);
 		match type args[argIndex] {
 			Display v => ok = w.putDisplay(v, s)!;
 			signed v => ok = w.putInt(v, s)!;
@@ -248,7 +248,7 @@ public func format(io.Writer out, string pattern, ...args) !int {
 			float32 v => ok = w.putFloat(v, s, true)!;
 			Error v => ok = w.putError(v, s)!;
 			null => ok = w.putString("null", s)!;
-			_ => bad = Error(FormatError.UnsupportedType);
+			_ => bad = error(FormatError.UnsupportedType);
 		}
 		argIndex++;
 		if !ok {
@@ -257,9 +257,9 @@ public func format(io.Writer out, string pattern, ...args) !int {
 		}
 	}
 
-	if argIndex < len(args) && problem == null => problem = Error(FormatError.ExtraArgument);
+	if argIndex < len(args) && problem == null => problem = error(FormatError.ExtraArgument);
 
-	if problem != null => return problem;
+	if problem != null => fail problem;
 
 	return w.total;
 }

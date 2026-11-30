@@ -49,7 +49,7 @@ inline func dataOf(*Header h) *byte => (*byte)(h) + HEAD;
 
 inline func (*Debug d) source() Allocator => d.parent ?? heap;
 
-func fail(*Header h, string what) {
+func corrupt(*Header h, string what) {
 	Fixed f = fixed([2048]byte{});
 	if len(h.freed) > 0 {
 		string both = strings.concat(&f, what, "\nthe block was allocated at ", h.site, "the block was freed at ", h.freed[..len(h.freed) - 1]) ?? what;
@@ -65,14 +65,14 @@ func fail(*Header h, string what) {
 func verifyCanary(*Header h) {
 	*uint8 p = (*uint8)(dataOf(h));
 	for i in 0..CANARY {
-		if p[h.size + i] != 0xFD => fail(h, "buffer overflow: a block was written past its end");
+		if p[h.size + i] != 0xFD => corrupt(h, "buffer overflow: a block was written past its end");
 	}
 }
 
 func verifyPoison(*Header h) {
 	*uint8 p = (*uint8)(dataOf(h));
 	for i in 0..h.size {
-		if p[i] != 0xDD => fail(h, "use after free: a freed block was written to");
+		if p[i] != 0xDD => corrupt(h, "use after free: a freed block was written to");
 	}
 }
 
@@ -114,7 +114,7 @@ func (*Debug d) rebuild() ! {
 		want *= 2;
 	}
 	[]uint old = d.table;
-	*void block = allocate(want * 8, true) ?? return Error(errors.Kind.OutOfMemory);
+	*void block = allocate(want * 8, true) ?? fail error(errors.Kind.OutOfMemory);
 	d.table = (*uint)(block)[0..want];
 	d.entries = 0;
 	d.tombs = 0;
@@ -140,13 +140,13 @@ func (*Debug d) reject(*void p, string ifFreed, string ifInside, string ifForeig
 	uint at = uint(p) - HEAD;
 	for i in 0..d.ringCount {
 		*Header dead = d.ring[(d.ringStart + i) % len(d.ring)]?;
-		if uint(dead) == at => fail(dead, ifFreed);
+		if uint(dead) == at => corrupt(dead, ifFreed);
 	}
 	?*Header c = d.head;
 	loop c |h| {
 		c = h.next;
 		uint start = uint(dataOf(h));
-		if uint(p) > start && uint(p) < start + uint(h.size) => fail(h, ifInside);
+		if uint(p) > start && uint(p) < start + uint(h.size) => corrupt(h, ifInside);
 	}
 	panic(ifForeign);
 }
@@ -164,7 +164,7 @@ func (*Debug d) obtain(int n, bool zero) !*void {
 	h.next = d.head;
 	d.track(h) ?? {
 		d.source().free(raw);
-		return Error(errors.Kind.OutOfMemory);
+		fail error(errors.Kind.OutOfMemory);
 	};
 	if d.head |first| {
 		first.prev = h;
@@ -236,7 +236,7 @@ public func (*Debug d) realloc(?*void p, int old, int n) !*void {
 		d.reject(block, "realloc of a freed block", "realloc of a pointer into the middle of a block: use the pointer the allocator gave", "realloc of a pointer that is not a block of this allocator: a stack or global address, or a block of another allocator");
 	}
 	*Header h = headerOf(block);
-	if h.size != old => fail(h, "realloc with a size that is not the size of the block");
+	if h.size != old => corrupt(h, "realloc with a size that is not the size of the block");
 	if n == old => return block;
 	*void next = d.obtain(n, true)!;
 	copy(next, block, if old < n => old : n);

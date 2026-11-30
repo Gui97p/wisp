@@ -78,7 +78,7 @@ func nakedFunctions() {
 // is unreachable, and a function that ends with one needs no `return`.
 
 #noreturn
-func fail(string why) {
+func abort(string why) {
 	panic(why);
 }
 
@@ -86,7 +86,7 @@ func positive(int n) int {
 	if n > 0 {
 		return n;
 	}
-	fail("not a positive number");
+	abort("not a positive number");
 }
 
 func noreturn() {

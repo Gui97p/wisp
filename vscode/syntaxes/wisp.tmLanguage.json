@@ -400,7 +400,7 @@
                 },
                 {
                     "name": "keyword.control.flow.wisp",
-                    "match": "\\b(return|break|continue|yield)\\b"
+                    "match": "\\b(return|fail|break|continue|yield)\\b"
                 },
                 {
                     "name": "keyword.control.defer.wisp",
@@ -504,7 +504,7 @@
             "patterns": [
                 {
                     "name": "support.function.builtin.wisp",
-                    "match": "\\b(emit|len|panic|sizeof|alignof|offsetof|staticAssert|truncate|saturate)\\b(?=\\s*\\()"
+                    "match": "\\b(emit|len|panic|sizeof|alignof|offsetof|staticAssert|error|truncate|saturate)\\b(?=\\s*\\()"
                 }
             ]
         },

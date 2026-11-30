@@ -134,7 +134,7 @@ public func parseUint(string s, int base) !uint {
 	uint b = uint(base);
 
 	for i in 0..len(s) {
-		int d = digitValue(s[i]) ?? return Error(errors.Kind.Invalid);
+		int d = digitValue(s[i]) ?? fail error(errors.Kind.Invalid);
 		errors.ensure(d < base, errors.Kind.Invalid)!;
 
 		uint digit = uint(d);

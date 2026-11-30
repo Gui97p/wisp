@@ -143,6 +143,7 @@ const (
 	TOKEN_STATIC
 	TOKEN_INTERFACE
 	TOKEN_IMPLEMENTS
+	TOKEN_FAIL
 )
 
 var keywords = map[string]TokenType{
@@ -177,6 +178,7 @@ var keywords = map[string]TokenType{
 	"static":     TOKEN_STATIC,
 	"interface":  TOKEN_INTERFACE,
 	"implements": TOKEN_IMPLEMENTS,
+	"fail":       TOKEN_FAIL,
 
 	"int":    TOKEN_INT,
 	"uint":   TOKEN_UINT,

@@ -21,7 +21,7 @@ func kinds() ! {
     testing.expectKind(e, errors.Kind.Invalid)!;
     return;
   };
-  testing.fail("the call should have failed")!;
+  testing.fatal("the call should have failed")!;
 }
 
 #test("expectApprox and strings")

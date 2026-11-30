@@ -19,7 +19,7 @@ struct Slot implements io.Writer {
 }
 
 public func (*Slot s) write([]byte data) !int {
-	if len(data) > len(s.room) - s.used => return Error(Kind.NoSpace);
+	if len(data) > len(s.room) - s.used => fail error(Kind.NoSpace);
 	mem.copy(s.room[s.used..], data, len(data));
 	s.used += len(data);
 	return len(data);
@@ -46,7 +46,7 @@ public inline func errorf(Here at, string format, ...args) Error => annotate(at,
 
 /// Gives an error a message written at run time and keeps its kind and the place
 /// it was raised: `errors.annotate(e, "loading {path}: {e}")` says more about
-/// `e`, and `errors.annotate(Error(Kind.NotFound), "no file {path}")` makes an
+/// `e`, and `errors.annotate(error(Kind.NotFound), "no file {path}")` makes an
 /// error of a kind with a message of its own. The message is cut at 256 bytes,
 /// and the error is valid until 8 more like it are made: to keep one longer, use
 /// `keep`. A message that does not fit loses its end, and one with nothing
@@ -67,7 +67,7 @@ public func keep(mem.Allocator a, Error e) Error {
 	*Record from = (*Record)(e);
 	int shown = len(from.message);
 	int total = sizeof(Record) + len(from.message) + len(from.block);
-	*void space = a.alloc(total) ?? return Error(Kind.OutOfMemory, "out of memory while keeping an error");
+	*void space = a.alloc(total) ?? return error(Kind.OutOfMemory, "out of memory while keeping an error");
 	*Record to = (*Record)(space);
 	*byte text = (*byte)(space) + sizeof(Record);
 	mem.copy(text, (*byte)(from.message), len(from.message));
@@ -78,7 +78,7 @@ public func keep(mem.Allocator a, Error e) Error {
 	to.line = from.line;
 	to.message = string(text[..shown]);
 	to.block = string((text + shown)[..len(from.block)]);
-	return Error(to);
+	return error(to);
 }
 
 /// Gives back an error made by `keep`, to the allocator it was kept in.
@@ -102,7 +102,7 @@ func commit(Error base, int n) Error {
 	}
 	string message = string(texts[cursor * SlotText..cursor * SlotText + length]);
 	records[cursor] = Record{domain: from.domain, code: from.code, message: message, file: from.file, line: from.line, block: shown(from, message)};
-	Error made = Error(&records[cursor]);
+	Error made = error(&records[cursor]);
 	cursor = (cursor + 1) % Slots;
 	return made;
 }

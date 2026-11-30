@@ -73,7 +73,7 @@ public func (*Vec<T> l) extend([]T more) ! {
 /// error: i can be len(l.items) to add at the end.
 public func (*Vec<T> l) insert(int i, T v) ! {
 	int count = len(l.items);
-	if i < 0 || i > count => return Error(errors.Kind.Invalid);
+	if i < 0 || i > count => fail error(errors.Kind.Invalid);
 
 	l.reserve(1)!;
 	l.setLen(count + 1);

@@ -22,7 +22,7 @@ public func ticks() int {
 public func sleep(Duration d) ! {
 	if d <= 0 => return;
 	int r = sys.sleep(int(d / Second), int(d % Second));
-	if r < 0 => return Error(errors.Kind.Interrupted);
+	if r < 0 => fail error(errors.Kind.Interrupted);
 }
 
 /// Measures how long something takes, on the monotonic clock. Make one with

@@ -14,21 +14,21 @@ public enum IOError {
 /// other becomes `IOError.IO`.
 func errorIO(int code) Error {
 	return match code {
-		1, 13 => Error(errors.Kind.Permission);
-		2 => Error(errors.Kind.NotFound);
-		11 => Error(errors.Kind.WouldBlock);
-		12 => Error(errors.Kind.OutOfMemory);
-		16 => Error(errors.Kind.Busy);
-		17 => Error(errors.Kind.Exists);
-		4 => Error(errors.Kind.Interrupted);
-		9, 22, 36 => Error(errors.Kind.Invalid);
-		20 => Error(IOError.NotDir);
-		21 => Error(IOError.IsDir);
-		28 => Error(errors.Kind.NoSpace);
-		32 => Error(errors.Kind.BrokenPipe);
-		34 => Error(errors.Kind.Overflow);
-		38, 95 => Error(errors.Kind.Unsupported);
-		39 => Error(IOError.NotEmpty);
-		_ => Error(IOError.IO);
+		1, 13 => error(errors.Kind.Permission);
+		2 => error(errors.Kind.NotFound);
+		11 => error(errors.Kind.WouldBlock);
+		12 => error(errors.Kind.OutOfMemory);
+		16 => error(errors.Kind.Busy);
+		17 => error(errors.Kind.Exists);
+		4 => error(errors.Kind.Interrupted);
+		9, 22, 36 => error(errors.Kind.Invalid);
+		20 => error(IOError.NotDir);
+		21 => error(IOError.IsDir);
+		28 => error(errors.Kind.NoSpace);
+		32 => error(errors.Kind.BrokenPipe);
+		34 => error(errors.Kind.Overflow);
+		38, 95 => error(errors.Kind.Unsupported);
+		39 => error(IOError.NotEmpty);
+		_ => error(IOError.IO);
 	};
 }

@@ -115,9 +115,9 @@ func (a *Analyser) splitExtern(fd *ast.FuncDecl) (*ast.FuncDecl, *ast.FuncDecl) 
 	}
 	switch {
 	case fails && onNull:
-		fmt.Fprintf(&source, "func %s(%s) !%s {\n%s result = %s ?? { return __wisp_failure; };\nreturn result;\n}\n", fd.Name, strings.Join(params, ", "), returns[1:], returns[1:], call)
+		fmt.Fprintf(&source, "func %s(%s) !%s {\n%s result = %s ?? { fail __wisp_failure; };\nreturn result;\n}\n", fd.Name, strings.Join(params, ", "), returns[1:], returns[1:], call)
 	case fails:
-		fmt.Fprintf(&source, "func %s(%s) !%s {\n%s result = %s;\nif __wisp_cond { return __wisp_failure; }\nreturn result;\n}\n", fd.Name, strings.Join(params, ", "), returns[1:], returns[1:], call)
+		fmt.Fprintf(&source, "func %s(%s) !%s {\n%s result = %s;\nif __wisp_cond { fail __wisp_failure; }\nreturn result;\n}\n", fd.Name, strings.Join(params, ", "), returns[1:], returns[1:], call)
 	case returns == "":
 		fmt.Fprintf(&source, "func %s(%s) {\n%s;\n}\n", fd.Name, strings.Join(params, ", "), call)
 	default:
@@ -148,7 +148,7 @@ func (a *Analyser) splitExtern(fd *ast.FuncDecl) (*ast.FuncDecl, *ast.FuncDecl) 
 			if _, isCall := tag.Args[1].(*ast.CallExpr); isCall {
 				return ast.Clone(tag.Args[1], ast.CloneOptions{}), true
 			}
-			name := &ast.IdentLiteral{Value: "Error", Synthetic: true}
+			name := &ast.IdentLiteral{Value: "error", Synthetic: true}
 			call := &ast.CallExpr{Name: name, Args: []ast.Expression{ast.Clone(tag.Args[1], ast.CloneOptions{})}}
 			name.SetPos(at.Line, at.Col)
 			name.SetEndPos(at.EndLine, at.EndCol)

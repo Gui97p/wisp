@@ -62,9 +62,9 @@ public func (*Scanner s) next() !?string {
 		return r.readLine() ?? |e| match e {
 			errors.Kind.NoSpace => {
 				if s.grow()! => continue;
-				return e;
+				fail e;
 			}
-			_ => return e;
+			_ => fail e;
 		};
 	}
 }
@@ -81,6 +81,6 @@ func (*Scanner s) grow() !bool {
 
 func (*Scanner s) fill() !?int {
 	let r = &s.reader;
-	if r.start == 0 && r.end == len(r.buf) && !(s.grow()!) => return Error(errors.Kind.NoSpace);
+	if r.start == 0 && r.end == len(r.buf) && !(s.grow()!) => fail error(errors.Kind.NoSpace);
 	return r.fill()!;
 }

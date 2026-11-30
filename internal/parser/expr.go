@@ -898,7 +898,7 @@ func (p *Parser) parseCoalesceExpr(left ast.Expression) ast.Expression {
 	}
 
 	switch p.current.Type {
-	case lexer.TOKEN_RETURN:
+	case lexer.TOKEN_RETURN, lexer.TOKEN_FAIL:
 		return p.parseReturnHandler(expr)
 	case lexer.TOKEN_BREAK, lexer.TOKEN_CONTINUE:
 		return p.parseJumpHandler(expr)
@@ -928,7 +928,7 @@ func (p *Parser) parseCoalesceExpr(left ast.Expression) ast.Expression {
 				return nil
 			}
 			return expr
-		case lexer.TOKEN_RETURN:
+		case lexer.TOKEN_RETURN, lexer.TOKEN_FAIL:
 			p.advance()
 			return p.parseReturnHandler(expr)
 		case lexer.TOKEN_BREAK, lexer.TOKEN_CONTINUE:
@@ -1020,7 +1020,7 @@ func (p *Parser) parseJumpHandler(expr *ast.CoalesceExpr) ast.Expression {
 func (p *Parser) parseReturnHandler(expr *ast.CoalesceExpr) ast.Expression {
 	retLine, retCol := p.current.Line, p.current.Column
 
-	ret := &ast.ReturnStmt{}
+	ret := &ast.ReturnStmt{Fail: p.current.Type == lexer.TOKEN_FAIL}
 	if p.peek.Type == lexer.TOKEN_SEMICOLON || p.peek.Type == lexer.TOKEN_RBRACE || p.peek.Type == lexer.TOKEN_RPAREN || p.peek.Type == lexer.TOKEN_COMMA {
 		ret.SetPos(retLine, retCol)
 		ret.SetEndPos(p.currentEnd())
@@ -1158,7 +1158,7 @@ func (p *Parser) parseSwitchArm() (ast.SwitchArm, bool) {
 	p.advance()
 
 	switch p.current.Type {
-	case lexer.TOKEN_RETURN:
+	case lexer.TOKEN_RETURN, lexer.TOKEN_FAIL:
 		stmt := p.parseReturnArm()
 		if stmt == nil {
 			return arm, false
@@ -1204,7 +1204,7 @@ func (p *Parser) parseSwitchArm() (ast.SwitchArm, bool) {
 
 func (p *Parser) parseReturnArm() ast.Statement {
 	line, col := p.current.Line, p.current.Column
-	ret := &ast.ReturnStmt{}
+	ret := &ast.ReturnStmt{Fail: p.current.Type == lexer.TOKEN_FAIL}
 
 	if p.peek.Type != lexer.TOKEN_SEMICOLON {
 		for {

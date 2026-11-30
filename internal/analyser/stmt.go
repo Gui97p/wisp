@@ -127,9 +127,29 @@ func (a *Analyser) checkReturnStmt(stmt *ast.ReturnStmt) {
 		}
 	}
 
+	if stmt.Fail {
+		if !a.currentFallible {
+			a.error(stmt, "fail needs a function that can fail").
+				WithHelp("mark the function with ! before its return list")
+			return
+		}
+		if len(types) == 1 {
+			switch types[0].(type) {
+			case InvalidType:
+				return
+			case ErrorType:
+				a.info.ErrorReturns[stmt] = true
+				return
+			}
+		}
+		a.error(stmt, "fail takes one Error value: fail error(Kind.NotFound, \"no file\");")
+		return
+	}
+
 	if a.currentFallible && len(types) == 1 {
-		if _, isError := types[0].(ErrorType); isError {
-			a.info.ErrorReturns[stmt] = true
+		if _, isError := types[0].(ErrorType); isError && !(len(a.currentReturns) == 1 && isErrorType(a.currentReturns[0])) {
+			a.error(stmt, "an error leaves the function with fail, not return").
+				WithHelp("write `fail ...;` to leave with this error")
 			return
 		}
 	}

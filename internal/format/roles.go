@@ -48,7 +48,7 @@ func isKeyword(k lexer.TokenType) bool {
 		lexer.TOKEN_FOR, lexer.TOKEN_IN, lexer.TOKEN_LOOP, lexer.TOKEN_UNTIL, lexer.TOKEN_RETURN, lexer.TOKEN_BREAK,
 		lexer.TOKEN_CONTINUE, lexer.TOKEN_IMPORT, lexer.TOKEN_PUBLIC, lexer.TOKEN_INTERNAL, lexer.TOKEN_PRIVATE,
 		lexer.TOKEN_AS, lexer.TOKEN_NATIVE, lexer.TOKEN_DEFER, lexer.TOKEN_YIELD, lexer.TOKEN_INLINE, lexer.TOKEN_VAR,
-		lexer.TOKEN_STATIC, lexer.TOKEN_INTERFACE, lexer.TOKEN_IMPLEMENTS:
+		lexer.TOKEN_STATIC, lexer.TOKEN_INTERFACE, lexer.TOKEN_IMPLEMENTS, lexer.TOKEN_FAIL:
 		return true
 	}
 	return false
@@ -319,7 +319,7 @@ func classify(tokens []token) []role {
 				stmt.arrow = true
 			}
 			switch k {
-			case lexer.TOKEN_RETURN, lexer.TOKEN_YIELD, lexer.TOKEN_LET, lexer.TOKEN_ARROW, lexer.TOKEN_ASSIGN:
+			case lexer.TOKEN_RETURN, lexer.TOKEN_FAIL, lexer.TOKEN_YIELD, lexer.TOKEN_LET, lexer.TOKEN_ARROW, lexer.TOKEN_ASSIGN:
 				stmt.multi = !top().declList
 			case lexer.TOKEN_ENUM, lexer.TOKEN_STRUCT, lexer.TOKEN_INTERFACE, lexer.TOKEN_TYPE:
 				stmt.decl = true

@@ -36,7 +36,7 @@ enum Value {
 func parse(string braces) !Spec {
 	Spec spec = Spec{fill: ' ', precision: -1};
 	if len(braces) == 0 => return spec;
-	if braces[0] != ':' => return Error(SpecError.NoColon);
+	if braces[0] != ':' => fail error(SpecError.NoColon);
 	string text = braces[1..];
 	if len(text) == 0 => return spec;
 	[3]byte aligns = .{'<', '>', '^'};
@@ -67,24 +67,24 @@ func parse(string braces) !Spec {
 	if c.advanceIf('0') => spec.zero = true;
 
 	if c.number() |width| {
-		if !width.fits => return Error(SpecError.BadNumber);
+		if !width.fits => fail error(SpecError.BadNumber);
 		spec.width = width.value;
 	}
 
 	if c.advanceIf('.') {
-		Number precision = c.number() ?? return Error(SpecError.BadNumber);
-		if !precision.fits => return Error(SpecError.BadNumber);
+		Number precision = c.number() ?? fail error(SpecError.BadNumber);
+		if !precision.fits => fail error(SpecError.BadNumber);
 		spec.precision = precision.value;
 	}
 
 	if !c.done() {
 		byte k = c.peek();
-		if !(k in kinds) => return Error(SpecError.UnknownType);
+		if !(k in kinds) => fail error(SpecError.UnknownType);
 		spec.kind = k;
 		c.advance();
 	}
 
-	if !c.done() => return Error(SpecError.Trailing);
+	if !c.done() => fail error(SpecError.Trailing);
 
 	return spec;
 }
@@ -96,28 +96,28 @@ func validate(Spec s, Value v) ! {
 				(s.zero && s.kind == 'c') ||
 				(s.alt && !(s.kind in "xXbop")) ||
 				s.precision >= 0 {
-				return Error(SpecError.NotForType);
+				fail error(SpecError.NotForType);
 			}
 		}
 		.Bool => {
-			if s.kind != 0 || s.zero || s.alt || s.precision >= 0 => return Error(SpecError.NotForType);
+			if s.kind != 0 || s.zero || s.alt || s.precision >= 0 => fail error(SpecError.NotForType);
 		}
 		.String => {
-			if s.kind != 0 || s.zero || s.alt => return Error(SpecError.NotForType);
+			if s.kind != 0 || s.zero || s.alt => fail error(SpecError.NotForType);
 		}
 		.Pointer => {
 			if (s.kind != 0 && s.kind != 'p') || s.alt || s.precision >= 0 {
-				return Error(SpecError.NotForType);
+				fail error(SpecError.NotForType);
 			}
 		}
 		.Float => {
 			if !(s.kind == 0 || s.kind in "eEf") || s.alt || s.precision > 1000 {
-				return Error(SpecError.NotForType);
+				fail error(SpecError.NotForType);
 			}
 		}
 		.Error => {
 			if (s.kind != 0 && s.kind != 'v') || s.zero || s.alt || s.precision >= 0 || (s.kind == 'v' && s.width > 0) {
-				return Error(SpecError.NotForType);
+				fail error(SpecError.NotForType);
 			}
 		}
 	}

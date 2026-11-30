@@ -52,7 +52,7 @@ func (p *Parser) parseStatementInner() ast.Statement {
 		}
 	case lexer.TOKEN_LBRACE:
 		stmt = p.parseBareBlock()
-	case lexer.TOKEN_RETURN:
+	case lexer.TOKEN_RETURN, lexer.TOKEN_FAIL:
 		stmt = p.parseReturnStatement()
 	case lexer.TOKEN_YIELD:
 		stmt = p.parseYieldStatement()
@@ -179,7 +179,7 @@ func startsStatement(t lexer.TokenType) bool {
 	switch t {
 	case lexer.TOKEN_LET, lexer.TOKEN_CONST, lexer.TOKEN_IF, lexer.TOKEN_FOR, lexer.TOKEN_LOOP,
 		lexer.TOKEN_RETURN, lexer.TOKEN_BREAK, lexer.TOKEN_CONTINUE, lexer.TOKEN_NATIVE,
-		lexer.TOKEN_MATCH, lexer.TOKEN_EACH, lexer.TOKEN_DEFER, lexer.TOKEN_YIELD:
+		lexer.TOKEN_MATCH, lexer.TOKEN_EACH, lexer.TOKEN_DEFER, lexer.TOKEN_YIELD, lexer.TOKEN_FAIL:
 		return true
 	}
 	return false
@@ -470,7 +470,13 @@ func (p *Parser) skipElse() {
 
 func (p *Parser) parseReturnStatement() ast.Statement {
 	line, col := p.current.Line, p.current.Column
-	stmt := &ast.ReturnStmt{}
+	stmt := &ast.ReturnStmt{Fail: p.current.Type == lexer.TOKEN_FAIL}
+
+	if stmt.Fail && (p.peek.Type == lexer.TOKEN_SEMICOLON || p.peek.Type == lexer.TOKEN_RBRACE) {
+		p.advance()
+		p.errorAt(p.currentPosition(), "fail needs the error to leave with: fail error(Kind.NotFound, \"no file\");")
+		return nil
+	}
 
 	if p.peek.Type == lexer.TOKEN_SEMICOLON {
 		p.advance()

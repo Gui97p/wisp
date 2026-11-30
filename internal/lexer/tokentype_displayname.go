@@ -217,6 +217,8 @@ func (t TokenType) DisplayName() string {
 		return "@"
 	case TOKEN_DEFER:
 		return "defer"
+	case TOKEN_FAIL:
+		return "fail"
 	case TOKEN_HASH:
 		return "#"
 	case TOKEN_INTERFACE:

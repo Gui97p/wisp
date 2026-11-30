@@ -26,7 +26,7 @@ func (*BufReader r) fill() !?int {
 		r.end -= r.start;
 		r.start = 0;
 	}
-	if r.end == len(r.buf) => return Error(errors.Kind.NoSpace);
+	if r.end == len(r.buf) => fail error(errors.Kind.NoSpace);
 	int n = r.inp.read(r.buf[r.end..])! ?? return null;
 	r.end += n;
 	return n;

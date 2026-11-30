@@ -412,6 +412,14 @@ func (a *Analyser) checkCallExpr(expr *ast.CallExpr) []Type {
 		return returns
 	}
 
+	if a.isErrorTypeCall(expr) {
+		a.error(expr, "Error is a type, not a function: error(...) makes one").
+			WithHelp("write error(Kind.NotFound, \"no file\"), or (Error)(p) to convert a pointer")
+		a.evalArgTypes(expr)
+		a.info.CallReturns[expr] = []Type{InvalidType{}}
+		return a.info.CallReturns[expr]
+	}
+
 	if a.isBuiltinCall(expr, "sizeof") {
 		returns := []Type{a.checkSizeof(expr)}
 		a.info.CallReturns[expr] = returns
@@ -1313,12 +1321,16 @@ func (a *Analyser) expandFallible(values []ast.Expression, types []Type, want in
 }
 
 func (a *Analyser) isErrorConstructor(expr *ast.CallExpr) bool {
+	return a.isBuiltinCall(expr, "error")
+}
+
+func (a *Analyser) isErrorTypeCall(expr *ast.CallExpr) bool {
 	id, ok := expr.Name.(*ast.IdentLiteral)
 	if !ok || id.Value != "Error" {
 		return false
 	}
 	sym, found := a.scope.Resolve("Error")
-	if !found {
+	if !found || !sym.Builtin {
 		return false
 	}
 	_, isError := sym.Type.(ErrorType)
@@ -1326,14 +1338,8 @@ func (a *Analyser) isErrorConstructor(expr *ast.CallExpr) bool {
 }
 
 func (a *Analyser) checkErrorConstructor(expr *ast.CallExpr) Type {
-	if id, ok := expr.Name.(*ast.IdentLiteral); ok {
-		if sym, found := a.scope.Resolve("Error"); found {
-			a.info.Idents[id] = sym
-		}
-	}
-
 	if len(expr.Args) < 1 || len(expr.Args) > 2 {
-		a.error(expr, "Error expects an enum member and an optional message, or just a message")
+		a.error(expr, "error expects an enum member and an optional message, or just a message")
 		a.evalArgTypes(expr)
 		return ErrorType{}
 	}

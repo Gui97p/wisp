@@ -90,30 +90,30 @@ public func sameText(string want, string got) bool {
 /// Fails the test if `ok` is false, printing the message given by `args` as
 /// `report` does. Returns an error of kind `Failed`, so use it as `expect(...)!`.
 public inline func expect(bool ok, ...args) ! {
-	if !holds(ok, args...) => return Error(Kind.Failed, "expectation failed");
+	if !holds(ok, args...) => fail error(Kind.Failed, "expectation failed");
 }
 
 /// Prints the message given by `args` as `report` does and returns an error of
 /// kind `Failed`.
-public inline func fail(...args) ! {
+public inline func fatal(...args) ! {
 	report(args...);
-	return Error(Kind.Failed, "test failed");
+	fail error(Kind.Failed, "test failed");
 }
 
 /// Fails the test with `Failed` unless `e` is an error whose `code` is `kind`.
 public inline func expectKind(Error e, int kind) ! {
-	if !sameKind(e, kind) => return Error(Kind.Failed, "wrong kind of error");
+	if !sameKind(e, kind) => fail error(Kind.Failed, "wrong kind of error");
 }
 
 /// Fails the test with `Failed` unless `want` and `got` differ by at most
 /// `tolerance`.
 public inline func expectApprox(float want, float got, float tolerance) ! {
-	if !isClose(want, got, tolerance) => return Error(Kind.Failed, "values are not close");
+	if !isClose(want, got, tolerance) => fail error(Kind.Failed, "values are not close");
 }
 
 /// Fails the test with `Failed` unless the two strings are equal.
 public inline func expectEqualStrings(string want, string got) ! {
-	if !sameText(want, got) => return Error(Kind.Failed, "strings differ");
+	if !sameText(want, got) => fail error(Kind.Failed, "strings differ");
 }
 
 /// Prints the message given by `args` as `report` does and ends the program
@@ -146,5 +146,5 @@ public func finish() ! {
 	store.release();
 	if leaked == 0 => return;
 
-	return Error(Kind.Leaked, "memory leaked");
+	fail error(Kind.Leaked, "memory leaked");
 }

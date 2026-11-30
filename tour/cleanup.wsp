@@ -73,11 +73,11 @@ func values() {
 // out, and `e = errors.keep(&arena, e)` leaves with an error that stays valid. It
 // cannot be set to null.
 
-func build(bool fail) !int {
+func build(bool broken) !int {
 	defer! |e| fmt.println("build failed ({e.message}), cleaning up");
 	defer fmt.println("build is over");
-	if fail {
-		return Error(Fail.Boom);
+	if broken {
+		fail error(Fail.Boom);
 	}
 	return 10;
 }
@@ -131,7 +131,7 @@ struct Resource {
 }
 
 func (*Resource r) close() ! {
-	if r.broken => return Error(Fail.Boom);
+	if r.broken => fail error(Fail.Boom);
 }
 
 func use(*Resource r) ! {
