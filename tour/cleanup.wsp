@@ -67,7 +67,11 @@ func values() {
 //
 // `defer!` runs only when the function leaves with an error, which is what a
 // constructor needs: free what it allocated unless it succeeds. `defer! |e| ...`
-// also names the error that is leaving, so the cleanup can report it.
+// also names the error that is leaving, so the cleanup can report it. The name
+// can be assigned too, and then the function leaves with the new error:
+// `defer! |e| e = errors.annotate(e, "loading: {e}");` adds context on every way
+// out, and `e = errors.keep(&arena, e)` leaves with an error that stays valid. It
+// cannot be set to null.
 
 func build(bool fail) !int {
 	defer! |e| fmt.println("build failed ({e.message}), cleaning up");

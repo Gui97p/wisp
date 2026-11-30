@@ -365,6 +365,7 @@ type DeferStmt struct {
 	OnError     bool
 	ErrorBind   string
 	ErrorBindAt Position
+	Assigned    bool
 	Body        Statement
 
 	NodePos

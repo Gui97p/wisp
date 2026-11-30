@@ -2855,6 +2855,20 @@ func TestAStatefulStructCannotBePassedByValueToAConstraint(t *testing.T) {
 	}
 }
 
+func TestDeferErrorCannotBeCleared(t *testing.T) {
+	c := start(t)
+	p := c.open(map[string]string{"main.wsp": "func f() !int {\n\tdefer! |e| e = null;\n\treturn 1;\n}\nfunc main() {\n\tlet _, _ = f();\n}\n"})
+	found := false
+	for _, d := range p.diagnostics() {
+		if d.Severity == 1 && strings.Contains(d.Message, "cannot clear the error that is leaving") {
+			found = true
+		}
+	}
+	if !found {
+		t.Error("clearing the error in a defer! is not rejected")
+	}
+}
+
 func TestDeferredResultWarning(t *testing.T) {
 	c := start(t)
 	p := c.open(map[string]string{"main.wsp": "func f(int n) (int sum) {\n\tdefer sum = 999;\n\treturn n + 1;\n}\nfunc main() {\n\tf(1);\n}\n"})

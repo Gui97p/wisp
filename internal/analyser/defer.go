@@ -33,6 +33,10 @@ func (a *Analyser) checkDeferStmt(s *ast.DeferStmt) {
 	}
 	a.exitScope()
 
+	if s.ErrorBind != "" {
+		a.checkErrorAssignments(s)
+	}
+
 	if !s.OnError {
 		a.recordDeferredFree(s)
 	}
@@ -224,4 +228,27 @@ func (a *Analyser) rejectDeferredExits(d *ast.DeferStmt) {
 		}
 	}
 	walk(reflect.ValueOf(d.Body), 0, 0)
+}
+
+func (a *Analyser) checkErrorAssignments(s *ast.DeferStmt) {
+	bound := a.info.VarSymbols[s][0]
+	ast.Inspect(s.Body, func(n ast.Node) bool {
+		assign, ok := n.(*ast.AssignStmt)
+		if !ok {
+			return true
+		}
+		for i, target := range assign.Targets {
+			id, isIdent := target.(*ast.IdentLiteral)
+			if !isIdent || a.info.Idents[id] != bound {
+				continue
+			}
+			s.Assigned = true
+			if len(assign.Values) == len(assign.Targets) {
+				if _, isNull := assign.Values[i].(*ast.NullLiteral); isNull {
+					a.errorf(assign, "a defer! cannot clear the error that is leaving: %s must stay an error", bound.Name)
+				}
+			}
+		}
+		return true
+	})
 }

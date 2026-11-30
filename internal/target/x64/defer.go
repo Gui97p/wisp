@@ -57,11 +57,18 @@ func (t *X64Target) emitDefers(from int, onError bool, errSlot ...Mem) error {
 					return err
 				}
 				t.text.printf("%s:\n", end)
-				continue
+			} else if err := t.compileStatement(d.Body); err != nil {
+				return err
 			}
 
-			if err := t.compileStatement(d.Body); err != nil {
-				return err
+			if d.Assigned && d.ErrorBind != "" && len(errSlot) > 0 {
+				bind, _ := t.ctx.Get(t.info.VarSymbols[d][0])
+				t.store(slot(bind, 8), errSlot[0])
+				cleared := t.newLabel("error_kept")
+				t.text.printft("cmp qword %s, 0\n", t.memText(errSlot[0]))
+				t.text.printft("jne %s\n", cleared)
+				t.panic("a defer! cleared the error that was leaving")
+				t.text.printf("%s:\n", cleared)
 			}
 		}
 	}

@@ -19660,4 +19660,39 @@ func main() {
     check(caseAssign(), "an assignment still works");
 }
 `, expected: []string{"an inline result built where it lands", "an inline result returned by value", "a result written straight into the variable", "an early bare return in place", "the end of the body in place", "an assignment still works"}},
+
+	{dir: "defer_error_assign", src: `import "std/errors";
+import "std/mem";
+
+mem.Arena arena;
+
+func load(string path) !int {
+    defer! |e| e = errors.annotate(e, "loading {path}: {e}");
+    if len(path) == 0 => return Error(errors.Kind.NotFound, "no file");
+    return len(path);
+}
+
+func twice(string path) !int {
+    defer! |e| e = errors.annotate(e, "twice: {e}");
+    let n = load(path)!;
+    return n * 2;
+}
+
+func kept() !int {
+    defer! |e| e = errors.keep(&arena, e);
+    return Error(errors.Kind.Invalid, "kept");
+}
+
+func main() {
+    defer arena.release();
+    let _, e = twice("");
+    check(e.message == "twice: loading : no file", "defer! changes the error that leaves, one after the other");
+    check(e == errors.Kind.NotFound, "the kind of the error stays");
+    let _, k = kept();
+    errors.annotate(Error(errors.Kind.Invalid), "noise {1}");
+    check(k.message == "kept", "the error that leaves is the kept one");
+    let v, _ = twice("abc");
+    check(v == 6, "no change on success");
+}
+`, expected: []string{"defer! changes the error that leaves, one after the other", "the kind of the error stays", "the error that leaves is the kept one", "no change on success"}},
 }
