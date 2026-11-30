@@ -19395,4 +19395,36 @@ func main() {
     check(total == 6, "in a loop");
 }
 `, expected: []string{"an address of an anonymous literal", "as an argument", "the temporary can be written through the pointer", "a pointer to a filled array", "in a loop"}},
+
+	{dir: "native_operands", src: `const {
+    W = 4;
+    H = 3;
+}
+
+struct In {
+    int a;
+    int b;
+}
+
+struct Out {
+    int k;
+    In inner;
+    [6]byte cells;
+}
+
+func main() {
+    Out o;
+    native<x64> {
+        mov rax, W * H;
+        mov o.k, rax;
+        mov rcx, H + W - 1;
+        mov o.inner.b, rcx;
+        lea rdi, &o.cells;
+        mov byte [rdi], 9;
+    }
+    check(o.k == 12, "a product of constants as an operand");
+    check(o.inner.b == 6, "a sum and a difference of constants, and a field of a field");
+    check(o.cells[0] == 9, "the address of an array field");
+}
+`, expected: []string{"a product of constants as an operand", "a sum and a difference of constants, and a field of a field", "the address of an array field"}},
 }

@@ -151,7 +151,37 @@ func (b *nativeBlock) instr(in ast.NativeInstr) NativeInstrInfo {
 	return out
 }
 
+func (b *nativeBlock) expression(op ast.NativeOperand) NativeOperandInfo {
+	var first NativeRef
+	if op.Kind == ast.NativeNumber {
+		first = NativeRef{Kind: RefNumber, Text: op.Number}
+	} else {
+		first = b.word(op.Path, op.At, false)
+	}
+	text := first.Text
+	if first.Kind != RefNumber {
+		b.a.errorRange(op.At, "an operand with an operator takes only numbers and constants")
+		text = "0"
+	}
+	for _, part := range op.Rest {
+		value := part.Number
+		if value == "" {
+			ref := b.word(part.Path, part.At, false)
+			if ref.Kind != RefNumber {
+				b.a.errorRange(part.At, "an operand with an operator takes only numbers and constants")
+				ref = NativeRef{Kind: RefNumber, Text: "0"}
+			}
+			value = ref.Text
+		}
+		text += " " + part.Op + " " + value
+	}
+	return NativeOperandInfo{Ref: NativeRef{Kind: RefNumber, Text: "(" + text + ")"}}
+}
+
 func (b *nativeBlock) operand(op ast.NativeOperand) NativeOperandInfo {
+	if len(op.Rest) > 0 {
+		return b.expression(op)
+	}
 	switch op.Kind {
 	case ast.NativeNumber:
 		return NativeOperandInfo{Ref: NativeRef{Kind: RefNumber, Text: op.Number}}
@@ -275,7 +305,11 @@ func (b *nativeBlock) variable(sym *Symbol, rest []string, at ast.Position, inMe
 	for _, part := range rest {
 		next, ok := nativeField(t, part)
 		if !ok {
-			a.errorRange(at, "%s has no field %s here", full, part)
+			if _, isPointer := underlying(t).(PointerType); isPointer {
+				a.errorRange(at, "%s is a pointer, so %s is not reachable by name: load the pointer into a register and use [reg + offset]", sym.Name, full)
+			} else {
+				a.errorRange(at, "%s has no field %s here", full, part)
+			}
 			break
 		}
 		t = next

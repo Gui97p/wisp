@@ -100,10 +100,6 @@ func completionItems(uri protocol.DocumentUri, pos protocol.Position, trigger st
 		info = candidates[0]
 	}
 
-	if items, ok := nativeItems(path, pos, info); ok {
-		return items
-	}
-
 	if brace, ok := formatBraceAt(path, pos, candidates); ok {
 		return formatBraceItems(path, pos, candidates, brace, trigger)
 	}

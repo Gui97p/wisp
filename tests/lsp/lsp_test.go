@@ -2855,6 +2855,26 @@ func TestAStatefulStructCannotBePassedByValueToAConstraint(t *testing.T) {
 	}
 }
 
+func TestNativeOperandErrors(t *testing.T) {
+	c := start(t)
+	cases := []struct{ name, src, want string }{
+		{"a register in an expression", "#target x64\nfunc main() {\n\tnative {\n\t\tmov rax, rbx + 1;\n\t}\n}\n", "takes only numbers and constants"},
+		{"a pointer field", "#target x64\nstruct P {\n\tint x;\n}\nfunc f(*P p) {\n\tnative {\n\t\tmov rax, p.x;\n\t}\n}\n", "is a pointer"},
+	}
+	for _, tc := range cases {
+		p := c.open(map[string]string{"main.wsp": tc.src})
+		var messages []string
+		for _, d := range p.diagnostics() {
+			if d.Severity == 1 {
+				messages = append(messages, d.Message)
+			}
+		}
+		if !slices.ContainsFunc(messages, func(m string) bool { return strings.Contains(m, tc.want) }) {
+			t.Errorf("%s: errors %q, want one with %q", tc.name, messages, tc.want)
+		}
+	}
+}
+
 func TestAddressOfLiteralErrors(t *testing.T) {
 	c := start(t)
 	cases := []struct{ name, src, want string }{

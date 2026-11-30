@@ -64,7 +64,7 @@ func shorthand() {
 	int y = 4;
 	Point a = .{x, y};
 	Point b = Point{x, y: 9};
-	*Point c = &.{x, y};
+	*Point c = & .{x, y};
 	int cSum = c.x + c.y;  // 7
 	int aSum = a.x + a.y;  // 7
 	int bY = b.y;  // 9

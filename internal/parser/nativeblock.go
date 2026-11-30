@@ -209,6 +209,44 @@ func (p *Parser) parseNativeOperand() (ast.NativeOperand, bool) {
 		p.errorAt(p.currentPosition(), "expected an operand, got %s", p.current.Type.DisplayName())
 		return op, false
 	}
+	if op.Kind == ast.NativeNumber || op.Kind == ast.NativeWord {
+		for {
+			var operator string
+			switch p.peek.Type {
+			case lexer.TOKEN_PLUS:
+				operator = "+"
+			case lexer.TOKEN_MINUS:
+				operator = "-"
+			case lexer.TOKEN_STAR:
+				operator = "*"
+			case lexer.TOKEN_SLASH:
+				operator = "/"
+			case lexer.TOKEN_PERCENT:
+				operator = "%"
+			}
+			if operator == "" {
+				break
+			}
+			p.advance()
+			p.advance()
+			part := ast.NativePart{Op: operator, At: p.currentPosition()}
+			switch {
+			case p.current.Type == lexer.TOKEN_INT_LITERAL:
+				part.Number = p.current.Literal
+			case isWordToken(p.current):
+				path, ok := p.parseNativePath()
+				if !ok {
+					return op, false
+				}
+				part.Path = path
+			default:
+				p.errorAt(p.currentPosition(), "expected a number or a constant after %s, got %s", operator, p.current.Type.DisplayName())
+				return op, false
+			}
+			p.nativeEnd(&part.At)
+			op.Rest = append(op.Rest, part)
+		}
+	}
 	p.nativeEnd(&op.At)
 	return op, true
 }

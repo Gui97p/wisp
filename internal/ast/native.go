@@ -35,10 +35,18 @@ func (t NativeTerm) String() string {
 	return b.String()
 }
 
+type NativePart struct {
+	Op     string
+	Number string
+	Path   []string
+	At     Position
+}
+
 type NativeOperand struct {
 	Kind   NativeOperandKind
 	Path   []string
 	Number string
+	Rest   []NativePart
 	Size   string
 	Rel    bool
 	Terms  []NativeTerm
@@ -48,7 +56,7 @@ type NativeOperand struct {
 func (o NativeOperand) String() string {
 	switch o.Kind {
 	case NativeNumber:
-		return o.Number
+		return o.Number + o.restString()
 	case NativeAddr:
 		return "&" + strings.Join(o.Path, ".")
 	case NativeMem:
@@ -73,7 +81,22 @@ func (o NativeOperand) String() string {
 		b.WriteString("]")
 		return b.String()
 	}
-	return strings.Join(o.Path, ".")
+	return strings.Join(o.Path, ".") + o.restString()
+}
+
+func (o NativeOperand) restString() string {
+	var b strings.Builder
+	for _, part := range o.Rest {
+		b.WriteString(" ")
+		b.WriteString(part.Op)
+		b.WriteString(" ")
+		if part.Number != "" {
+			b.WriteString(part.Number)
+		} else {
+			b.WriteString(strings.Join(part.Path, "."))
+		}
+	}
+	return b.String()
 }
 
 type NativeInstr struct {
