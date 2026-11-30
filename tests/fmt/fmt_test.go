@@ -62,6 +62,8 @@ func TestRules(t *testing.T) {
 		{"ranges and slices stay tight", "func f() {\n\tfor i in (0..=n-1).step(2) { a=s[1..n-1]; }\n}\n", "func f() {\n\tfor i in (0..=n - 1).step(2) { a = s[1..n - 1]; }\n}\n"},
 		{"if with a colon for its else", "func f() {\n\tif a>b=>x=1:x=2;\n\ty=if a>b=>P{x:1}:P{x:2};\n\tif c=>g():if d=>h():k();\n}\n", "func f() {\n\tif a > b => x = 1 : x = 2;\n\ty = if a > b => P{x: 1} : P{x: 2};\n\tif c => g() : if d => h() : k();\n}\n"},
 		{"a labeled block", "func f() {\n\t#blk{ yield #blk; }\n\tint v=#pick{ yield #pick 1; };\n}\n", "func f() {\n\t#blk { yield #blk; }\n\tint v = #pick { yield #pick 1; };\n}\n"},
+		{"values after a comma keep their indent", "func f(int a, b) (int, int) =>\n\ta + 1,\nb + 2;\n\nfunc g() (int, int) {\n\treturn 1,\n2;\n}\n", "func f(int a, b) (int, int) =>\n\ta + 1,\n\tb + 2;\n\nfunc g() (int, int) {\n\treturn 1,\n\t\t2;\n}\n"},
+		{"enum members with values keep their indent", "enum E {\nA=1,\nB\n}\n", "enum E {\n\tA = 1,\n\tB\n}\n"},
 		{"labels", "func f() {\n\t#outer for i in 0..=3 { break #outer; }\n}\n", "func f() {\n\t#outer for i in 0..=3 { break #outer; }\n}\n"},
 		{"captures", "func f() {\n\tif g()|v|{ h(v); }\n\tloop it.next()|p|{ }\n\tx=y??|e|{ yield 1; };\n}\n", "func f() {\n\tif g() |v| { h(v); }\n\tloop it.next() |p| {}\n\tx = y ?? |e| { yield 1; };\n}\n"},
 		{"bit or is not a capture", "func f() {\n\tint a=b|c|d;\n}\n", "func f() {\n\tint a = b | c | d;\n}\n"},

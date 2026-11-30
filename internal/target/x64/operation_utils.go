@@ -377,6 +377,23 @@ func (t *X64Target) compileInto(expr ast.Expression, dst Mem, tp analyser.Type) 
 			return fmt.Errorf("x86-64: not an array")
 		}
 		size := sizeOf(ar.Element)
+		if e.Fill {
+			if ar.Size == 0 || size == 0 {
+				return nil
+			}
+			if err := t.compileInto(e.Elements[0], dst.at(0, size), ar.Element); err != nil {
+				return err
+			}
+			if ar.Size > 1 {
+				regs := t.pushRep()
+				t.text.printft("lea rsi, %s\n", t.memText(dst.at(0, size)))
+				t.text.printft("lea rdi, [rsi+%d]\n", size)
+				t.text.printft("mov rcx, %d\n", (int(ar.Size)-1)*size)
+				t.text.printlnt("rep movsb")
+				t.popRep(regs)
+			}
+			return nil
+		}
 		for n := range ar.Size {
 			mem := dst.at(int(n)*size, size)
 			if int(n) < len(e.Elements) {

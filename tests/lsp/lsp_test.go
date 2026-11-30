@@ -2854,3 +2854,70 @@ func TestAStatefulStructCannotBePassedByValueToAConstraint(t *testing.T) {
 		t.Errorf("a struct without fields has no state to copy: %q", stateless)
 	}
 }
+
+func TestAddressOfLiteralErrors(t *testing.T) {
+	c := start(t)
+	cases := []struct{ name, src, want string }{
+		{"no target", "func main() {\n\tlet p = &.{1, 2};\n}\n", "cannot infer the type"},
+		{"not a pointer", "struct P {\n\tint x;\n}\nfunc main() {\n\tP p = &.{x: 1};\n}\n", "builds a pointer"},
+	}
+	for _, tc := range cases {
+		p := c.open(map[string]string{"main.wsp": tc.src})
+		var messages []string
+		for _, d := range p.diagnostics() {
+			if d.Severity == 1 {
+				messages = append(messages, d.Message)
+			}
+		}
+		if !slices.ContainsFunc(messages, func(m string) bool { return strings.Contains(m, tc.want) }) {
+			t.Errorf("%s: errors %q, want one with %q", tc.name, messages, tc.want)
+		}
+	}
+}
+
+func TestArrayFillErrors(t *testing.T) {
+	c := start(t)
+	cases := []struct{ name, src, want string }{
+		{"inferred size", "func main() {\n\t[_]int a = .{5...};\n}\n", "needs its size"},
+		{"inferred size named", "func main() {\n\tlet a = [_]int{5...};\n}\n", "needs its size"},
+		{"a slice", "func main() {\n\t[]int a = .{5...};\n}\n", "needs its size"},
+		{"two values", "func main() {\n\t[3]int a = .{1, 2...};\n}\n", "fills the whole array with one value"},
+		{"a struct", "struct P {\n\tint x;\n}\nfunc main() {\n\tP p = .{1...};\n}\n", "fills an array with one value"},
+		{"wrong type", "func main() {\n\t[3]int a = .{\"s\"...};\n}\n", "array element expects int"},
+	}
+	for _, tc := range cases {
+		p := c.open(map[string]string{"main.wsp": tc.src})
+		var messages []string
+		for _, d := range p.diagnostics() {
+			if d.Severity == 1 {
+				messages = append(messages, d.Message)
+			}
+		}
+		if !slices.ContainsFunc(messages, func(m string) bool { return strings.Contains(m, tc.want) }) {
+			t.Errorf("%s: errors %q, want one with %q", tc.name, messages, tc.want)
+		}
+	}
+}
+
+func TestStructFieldShorthandErrors(t *testing.T) {
+	c := start(t)
+	cases := []struct{ name, src, want string }{
+		{"a name that is not a field", "struct P {\n\tint x;\n}\nfunc main() {\n\tint z = 1;\n\tP p = .{z};\n}\n", "P has no field z: a name alone stands for name: name"},
+		{"a value beside pairs", "struct P {\n\tint x, y;\n}\nfunc main() {\n\tP p = .{3, x: 1};\n}\n", "only a bare name can sit beside the pairs"},
+		{"an array with a pair", "func main() {\n\tint x = 1;\n\t[2]int a = .{x, y: 2};\n}\n", "an array takes plain values, not name: value pairs"},
+		{"a value for a struct", "struct P {\n\tint x;\n}\nfunc main() {\n\tP p = .{3};\n}\n", "P is a struct: write name: value pairs"},
+		{"a variable that does not exist", "struct P {\n\tint x;\n}\nfunc main() {\n\tP p = .{x};\n}\n", "identifier x not declared in this scope"},
+	}
+	for _, tc := range cases {
+		p := c.open(map[string]string{"main.wsp": tc.src})
+		var messages []string
+		for _, d := range p.diagnostics() {
+			if d.Severity == 1 {
+				messages = append(messages, d.Message)
+			}
+		}
+		if !slices.ContainsFunc(messages, func(m string) bool { return strings.Contains(m, tc.want) }) {
+			t.Errorf("%s: errors %q, want one with %q", tc.name, messages, tc.want)
+		}
+	}
+}

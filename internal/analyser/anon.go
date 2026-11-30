@@ -73,7 +73,34 @@ func isPendingAnon(t Type) bool {
 	return ok
 }
 
+func isLiteralTemporary(expr ast.Expression) bool {
+	switch expr.(type) {
+	case *ast.StructLiteral, *ast.ArrayLiteral:
+		return true
+	}
+	return false
+}
+
+func (a *Analyser) resolveAnonAddress(unary *ast.UnaryExpr, to Type) (Type, bool) {
+	pointer, ok := underlying(to).(PointerType)
+	if !ok {
+		a.errorf(unary, "&.{...} builds a pointer, but %s is expected here", to.String())
+		delete(a.pendingAnon, unary.Value.(*ast.AnonLiteral))
+		return nil, false
+	}
+	if _, ok := a.resolveAnon(&unary.Value, pointer.Element); !ok {
+		return nil, false
+	}
+	a.info.Types[unary] = to
+	return to, true
+}
+
 func (a *Analyser) resolveAnon(slot *ast.Expression, to Type) (Type, bool) {
+	if unary, isUnary := (*slot).(*ast.UnaryExpr); isUnary && unary.Operator == "&" {
+		if _, anon := unary.Value.(*ast.AnonLiteral); anon {
+			return a.resolveAnonAddress(unary, to)
+		}
+	}
 	if ternary, isTernary := (*slot).(*ast.TernaryExpr); isTernary {
 		return a.resolveAnonTernary(ternary, to)
 	}
@@ -86,14 +113,30 @@ func (a *Analyser) resolveAnon(slot *ast.Expression, to Type) (Type, bool) {
 	target := anonTarget(to)
 	switch t := underlying(target).(type) {
 	case *StructType:
+		if lit.Fill {
+			a.errorf(lit, "%s is a struct: ... fills an array with one value", t.Name)
+			return nil, false
+		}
 		if t.Sum != nil {
 			a.errorf(lit, "%s has variants: write .Name{...} with the variant you want", t.Name)
 			return nil, false
 		}
-		if len(lit.Elements) > 0 {
-			a.errorf(lit, "%s is a struct: write name: value pairs", t.Name)
-			return nil, false
+		for _, element := range lit.Elements {
+			name, bare := element.(*ast.IdentLiteral)
+			if !bare {
+				a.errorf(element, "%s is a struct: write name: value pairs, or just a name when a variable has the name of the field", t.Name)
+				return nil, false
+			}
+			if _, isField := t.Fields[name.Value]; !isField {
+				a.suggest(a.errorf(element, "%s has no field %s: a name alone stands for name: name, so it must be a field", t.Name, name.Value), name.Value, fieldNames(t))
+				return nil, false
+			}
+			line, col := name.Position()
+			lit.Keys = append(lit.Keys, name.Value)
+			lit.KeyAt = append(lit.KeyAt, ast.Position{Line: line, Col: col, EndLine: line, EndCol: col + len(name.Value) - 1})
+			lit.Values = append(lit.Values, name)
 		}
+		lit.Elements = nil
 		node := &ast.StructLiteral{Name: t.Name, Keys: lit.Keys, KeyAt: lit.KeyAt, Values: lit.Values}
 		node.NodePos = lit.NodePos
 		a.checkFieldInits(node, t)
@@ -105,7 +148,7 @@ func (a *Analyser) resolveAnon(slot *ast.Expression, to Type) (Type, bool) {
 			a.errorf(lit, "an array takes plain values, not name: value pairs")
 			return nil, false
 		}
-		node := &ast.ArrayLiteral{Elements: lit.Elements}
+		node := &ast.ArrayLiteral{Elements: lit.Elements, Fill: lit.Fill}
 		node.NodePos = lit.NodePos
 		result, ok := a.fillArray(node, t)
 		if !ok {
@@ -119,7 +162,7 @@ func (a *Analyser) resolveAnon(slot *ast.Expression, to Type) (Type, bool) {
 			a.errorf(lit, "a slice takes plain values, not name: value pairs")
 			return nil, false
 		}
-		node := &ast.ArrayLiteral{Elements: lit.Elements}
+		node := &ast.ArrayLiteral{Elements: lit.Elements, Fill: lit.Fill}
 		node.NodePos = lit.NodePos
 		if len(lit.Elements) == 0 {
 			a.info.Types[node] = target
@@ -141,6 +184,22 @@ func (a *Analyser) resolveAnon(slot *ast.Expression, to Type) (Type, bool) {
 }
 
 func (a *Analyser) fillArray(node *ast.ArrayLiteral, at ArrayType) (ArrayType, bool) {
+	if node.Fill {
+		if at.Size < 0 {
+			a.errorf(node, "an array filled with ... needs its size: write [5]%s{value...}, the size cannot be inferred", at.Element.String())
+			return at, false
+		}
+		elementType := a.checkExpr(node.Elements[0])
+		if _, invalid := elementType.(InvalidType); invalid {
+			return at, true
+		}
+		if !a.coerce(&node.Elements[0], elementType, at.Element) {
+			a.helpMismatch(a.errorf(node.Elements[0], "array element expects %s, got %s", at.Element.String(), elementType.String()), elementType, at.Element)
+			return at, true
+		}
+		a.checkConstFits(node.Elements[0], at.Element)
+		return at, true
+	}
 	count := int64(len(node.Elements))
 	if at.Size < 0 {
 		at.Size = count

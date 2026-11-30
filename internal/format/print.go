@@ -90,7 +90,7 @@ func (p *printer) continuation(i int) int {
 	pr, nr := p.roles[i-1], p.roles[i]
 	nk := p.tokens[i].kind
 	switch {
-	case pr == roleBinary || pr == roleTernaryColon:
+	case pr == roleBinary || pr == roleTernaryColon || pr == roleStmtComma:
 		return 1
 	case nr == roleBinary && !isCloser(nk) && nk != lexer.TOKEN_ARROW:
 		return 1

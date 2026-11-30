@@ -19297,4 +19297,102 @@ func main() {
     check(odd(&a) == 0, "a matrix of 1025 bytes, with a tail after the rep copy, is copied through a pointer and by let");
 }
 `, expected: []string{"a matrix of 1024 bytes, a multiple of 8, is copied through a pointer and by let", "a matrix of 1025 bytes, with a tail after the rep copy, is copied through a pointer and by let"}},
+
+	{dir: "struct_field_shorthand", src: `struct Rect {
+    int x, y, w, h;
+}
+
+struct Pair {
+    int a;
+    string name;
+}
+
+func make(int x, y, w, h) Rect => .{x, y, w, h};
+
+func mixed(int x, y, width, height) Rect => .{x, y, w: width, h: height};
+
+func area(Rect r) int => r.w * r.h;
+
+func main() {
+    int x = 1;
+    int y = 2;
+    int w = 3;
+    int h = 4;
+    Rect a = .{x, y, w, h};
+    check(a.x == 1 && a.y == 2 && a.w == 3 && a.h == 4, "a name alone stands for name: name");
+    Rect b = Rect{x, y, w, h};
+    check(b.x == 1 && b.h == 4, "the shorthand works with the type named");
+    Rect c = .{x, h, w: 7};
+    check(c.x == 1 && c.y == 0 && c.w == 7 && c.h == 4, "the shorthand sits beside name: value pairs, and a field left out is zero");
+    check(make(1, 2, 3, 4).h == 4 && mixed(5, 6, 7, 8).w == 7 && area(.{w, h}) == 12, "the shorthand in a return, an argument and an arrow body");
+    string name = "pair";
+    Pair p = .{name, a: 9};
+    check(p.a == 9 && p.name == "pair", "a field of another type");
+}
+`, expected: []string{"a name alone stands for name: name", "the shorthand works with the type named", "the shorthand sits beside name: value pairs, and a field left out is zero", "the shorthand in a return, an argument and an arrow body", "a field of another type"}},
+
+	{dir: "array_fill", src: `const G = [4]int{7...};
+[3]byte gb = .{9...};
+
+struct Cell {
+    byte ch;
+    int n;
+}
+
+func next(*int c) int {
+    c@ += 1;
+    return c@;
+}
+
+func main() {
+    [5]int a = .{5...};
+    check(a[0] == 5 && a[4] == 5 && len(a) == 5, "an array filled with one value");
+    let b = [6]int{3...};
+    check(b[0] == 3 && b[5] == 3, "the type named");
+    [2][3]byte grid = .{.{'.'...}...};
+    check(grid[0][0] == '.' && grid[1][2] == '.' && grid[1][0] == '.', "a nested fill");
+    [3]Cell cells = .{Cell{ch: 'x', n: 2}...};
+    check(cells[0].n == 2 && cells[2].ch == 'x' && cells[1].n == 2, "a struct fill");
+    int calls = 0;
+    [4]int once = .{next(&calls)...};
+    check(calls == 1 && once[3] == 1, "the value is computed once");
+    [3000]int big = .{1...};
+    check(big[0] == 1 && big[2999] == 1 && big[1500] == 1, "a large fill");
+    [1]int one = .{8...};
+    check(one[0] == 8, "a fill of one");
+    check(G[3] == 7 && gb[2] == 9, "a fill in constants and globals");
+    [0]int none = .{1...};
+    check(len(none) == 0, "a fill of zero");
+}
+`, expected: []string{"an array filled with one value", "the type named", "a nested fill", "a struct fill", "the value is computed once", "a large fill", "a fill of one", "a fill in constants and globals", "a fill of zero"}},
+
+	{dir: "address_of_literal", src: `struct P {
+    int x, y;
+}
+
+func sum(*P p) int => p.x + p.y;
+
+func bump(*P p) {
+    p.x += 100;
+}
+
+func main() {
+    int x = 3;
+    int y = 4;
+    *P a = &.{x, y};
+    check(a.x == 3 && a.y == 4, "an address of an anonymous literal");
+    check(sum(&.{x: 10, y: 20}) == 30, "as an argument");
+    *P b = &P{x, y: 9};
+    bump(b);
+    check(b.x == 103 && b.y == 9, "the temporary can be written through the pointer");
+    *[3]int arr = &.{7...};
+    check(arr@[2] == 7, "a pointer to a filled array");
+    int total = 0;
+    for i in 0..3 {
+        *P q = &.{x: i, y: 1};
+        total += sum(q);
+    }
+    check(total == 6, "in a loop");
+}
+`, expected: []string{"an address of an anonymous literal", "as an argument", "the temporary can be written through the pointer", "a pointer to a filled array", "in a loop"}},
 }

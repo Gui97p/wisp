@@ -51,14 +51,34 @@ func structs() {
 	int endY = line.to.y;  // 3
 }
 
+// When a variable has the name of the field, the name alone is enough: `.{x, y}`
+// is `.{x: x, y: y}`. It works with the type named, `Point{x, y}`, and sits beside
+// the pairs: `.{x, y: 9}`. A name that is not a field is an error, so a typo does
+// not become a value.
+//
+// `&.{x, y}` takes the address of a literal: it is a temporary of the function, so
+// the pointer is good while the function runs and must not be returned.
+
+func shorthand() {
+	int x = 3;
+	int y = 4;
+	Point a = .{x, y};
+	Point b = Point{x, y: 9};
+	*Point c = &.{x, y};
+	int cSum = c.x + c.y;  // 7
+	int aSum = a.x + a.y;  // 7
+	int bY = b.y;  // 9
+}
+
 // ---------------------------------------------------------------------------
 // 2. Empty and partial literals
 // ---------------------------------------------------------------------------
 //
 // An empty literal is the zero value of the type that receives it. A field left
 // out of a struct literal is zero too, when zero makes sense for it. Values are
-// positional for arrays and `name: value` for structs, and fewer values than the
-// array holds leave the rest at zero.
+// positional for arrays and `name: value` for structs (or just the name, as above), and fewer values than the
+// array holds leave the rest at zero. To fill the whole array with one value, follow it with
+// `...`: `.{5...}` is five 5s. The size must be written, so `[_]int{5...}` is an error.
 
 func zeros() {
 	Point origin = .{};
@@ -71,6 +91,9 @@ func zeros() {
 	int first = some[0];  // 7
 	int second = some[1];  // 8
 	int third = some[2];  // 0
+
+	[5]int fives = .{5...};
+	int lastFive = fives[4];  // 5
 }
 
 // ---------------------------------------------------------------------------
@@ -136,6 +159,7 @@ func nested() {
 
 public func demo() {
 	structs();
+	shorthand();
 	zeros();
 	counting();
 	slices();

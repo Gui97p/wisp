@@ -628,15 +628,16 @@ func (p *Parser) parseArrayLiteral() ast.Expression {
 		p.advance()
 		return arr
 	}
-	elements, ok := p.parseLiteralElements()
+	elements, fill, ok := p.parseLiteralElements()
 	if !ok {
 		return nil
 	}
 	arr.Elements = elements
+	arr.Fill = fill
 	return arr
 }
 
-func (p *Parser) parseLiteralElements() ([]ast.Expression, bool) {
+func (p *Parser) parseLiteralElements() ([]ast.Expression, bool, bool) {
 	var elements []ast.Expression
 	for {
 		p.advance()
@@ -645,18 +646,29 @@ func (p *Parser) parseLiteralElements() ([]ast.Expression, bool) {
 		el := p.parseExpression()
 		p.allowStructLiteral = prev
 		if el == nil {
-			return nil, false
+			return nil, false, false
 		}
 		elements = append(elements, el)
+		if p.peek.Type == lexer.TOKEN_VARIADIC {
+			if len(elements) > 1 {
+				p.error("... fills the whole array with one value: write {value...}, with nothing else in the braces")
+				return nil, false, false
+			}
+			p.advance()
+			if !p.expect(lexer.TOKEN_RBRACE) {
+				return nil, false, false
+			}
+			return elements, true, true
+		}
 		if p.peek.Type != lexer.TOKEN_COMMA {
 			break
 		}
 		p.advance()
 	}
 	if !p.expect(lexer.TOKEN_RBRACE) {
-		return nil, false
+		return nil, false, false
 	}
-	return elements, true
+	return elements, false, true
 }
 
 func (p *Parser) parseAnonLiteral() ast.Expression {
@@ -676,10 +688,24 @@ func (p *Parser) parseAnonLiteral() ast.Expression {
 			return nil
 		}
 
+		if p.peek.Type == lexer.TOKEN_VARIADIC {
+			if len(lit.Elements) > 0 || len(lit.Keys) > 0 {
+				p.error("... fills the whole array with one value: write {value...}, with nothing else in the braces")
+				return nil
+			}
+			p.advance()
+			if !p.expect(lexer.TOKEN_RBRACE) {
+				return nil
+			}
+			lit.Elements = []ast.Expression{first}
+			lit.Fill = true
+			return lit
+		}
+
 		key, isKey := first.(*ast.IdentLiteral)
 		if isKey && p.peek.Type == lexer.TOKEN_COLON {
-			if len(lit.Elements) > 0 {
-				p.error("a literal is either values or name: value pairs, not both")
+			if !onlyNames(lit.Elements) {
+				p.error("a literal is either values or name: value pairs; only a bare name can sit beside the pairs, as shorthand for name: name")
 				return nil
 			}
 			line, col := key.Position()
@@ -693,8 +719,8 @@ func (p *Parser) parseAnonLiteral() ast.Expression {
 			lit.KeyAt = append(lit.KeyAt, ast.Position{Line: line, Col: col, EndLine: line, EndCol: col + len(key.Value) - 1})
 			lit.Values = append(lit.Values, value)
 		} else {
-			if len(lit.Keys) > 0 {
-				p.error("a literal is either values or name: value pairs, not both")
+			if _, bare := first.(*ast.IdentLiteral); len(lit.Keys) > 0 && !bare {
+				p.error("a literal is either values or name: value pairs; only a bare name can sit beside the pairs, as shorthand for name: name")
 				return nil
 			}
 			lit.Elements = append(lit.Elements, first)
@@ -709,6 +735,15 @@ func (p *Parser) parseAnonLiteral() ast.Expression {
 		return nil
 	}
 	return lit
+}
+
+func onlyNames(elements []ast.Expression) bool {
+	for _, element := range elements {
+		if _, bare := element.(*ast.IdentLiteral); !bare {
+			return false
+		}
+	}
+	return true
 }
 
 func (p *Parser) parseStructLiteral(left ast.Expression) ast.Expression {
@@ -782,13 +817,21 @@ func (p *Parser) parseStructLiteral(left ast.Expression) ast.Expression {
 		}
 		key := p.current.Literal
 		keyAt := p.currentPosition()
-		if !p.expect(lexer.TOKEN_COLON) {
-			return nil
-		}
-		p.advance()
-		value := p.parseExpression()
-		if value == nil {
-			return nil
+		var value ast.Expression
+		if p.peek.Type == lexer.TOKEN_COMMA || p.peek.Type == lexer.TOKEN_RBRACE {
+			name := &ast.IdentLiteral{Value: key}
+			name.SetPos(keyAt.Line, keyAt.Col)
+			name.SetEndPos(keyAt.EndLine, keyAt.EndCol)
+			value = name
+		} else {
+			if !p.expect(lexer.TOKEN_COLON) {
+				return nil
+			}
+			p.advance()
+			value = p.parseExpression()
+			if value == nil {
+				return nil
+			}
 		}
 		lit.Keys = append(lit.Keys, key)
 		lit.KeyAt = append(lit.KeyAt, keyAt)

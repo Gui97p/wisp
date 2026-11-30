@@ -184,6 +184,17 @@ func (t *X64Target) emitData(expr ast.Expression, tp analyser.Type) error {
 		if !ok {
 			return fmt.Errorf("x86-64: unsupported global initializer")
 		}
+		if lit.Fill {
+			if u.Size == 0 {
+				return nil
+			}
+			t.data.printft("%%rep %d\n", u.Size)
+			if err := t.emitData(lit.Elements[0], u.Element); err != nil {
+				return err
+			}
+			t.data.printlnt("%endrep")
+			return nil
+		}
 		for _, element := range lit.Elements {
 			if err := t.emitData(element, u.Element); err != nil {
 				return err

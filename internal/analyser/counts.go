@@ -48,3 +48,9 @@ func isSliceView(t Type) bool {
 	_, isSpan := underlyingOf(t).(SpanType)
 	return isSpan
 }
+
+func fieldNames(st *StructType) []string {
+	names := append([]string{}, st.Order...)
+	sort.Strings(names)
+	return names
+}

@@ -291,6 +291,14 @@ func (t *X64Target) compileAddressable(expr ast.Expression) (Mem, error) {
 		t.store(op, tmp)
 		t.freeOp(op)
 		return tmp, nil
+	case *ast.StructLiteral, *ast.ArrayLiteral:
+		tp := t.info.Types[expr]
+		size := sizeOf(tp)
+		tmp := slot(t.ctx.Reserve(size), size)
+		if err := t.compileInto(expr, tmp, tp); err != nil {
+			return Mem{}, err
+		}
+		return tmp, nil
 	}
 	return t.compileLValue(expr)
 }

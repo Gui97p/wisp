@@ -340,12 +340,14 @@ func (a *Analyser) checkUnaryExpr(expr *ast.UnaryExpr) Type {
 		a.errorf(expr, "expected bool for !, got %s", value.String())
 		return InvalidType{}
 	case "&":
+		if isPendingAnon(value) {
+			return AnonType{}
+		}
+		if isLiteralTemporary(expr.Value) {
+			return PointerType{Element: value}
+		}
 		if !isAddressable(expr.Value) {
-			if lit, ok := expr.Value.(*ast.StructLiteral); ok {
-				name := qualified(lit.Module, lit.Name)
-				a.errorf(expr, "cannot take the address of a %s literal", name).
-					WithHelp("name it first, as in `%s n = %s{...}; &n`, or allocate it with malloc when it must outlive this function", name, name)
-			} else if isSliceView(value) {
+			if isSliceView(value) {
 				a.error(expr, "cannot take the address of a temporary slice").
 					WithHelp("a slice already points at its memory: `&s[a..b][0]` is its first element, `for x in &s[a..b]` walks the elements by pointer, or keep the slice in a variable first")
 			} else {

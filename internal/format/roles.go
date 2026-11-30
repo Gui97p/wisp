@@ -34,6 +34,7 @@ const (
 	roleParamClose
 	roleRange
 	roleHash
+	roleStmtComma
 )
 
 func isTypeKeyword(k lexer.TokenType) bool {
@@ -91,6 +92,7 @@ type frame struct {
 	literal   bool
 	atTop     bool
 	opensDecl bool
+	declList  bool
 	sawIf     bool
 	elseColon int
 }
@@ -99,6 +101,8 @@ type stmtState struct {
 	header bool
 	fn     bool
 	arrow  bool
+	multi  bool
+	decl   bool
 }
 
 func headerKeyword(k lexer.TokenType) bool {
@@ -181,7 +185,7 @@ func classify(tokens []token) []role {
 			} else {
 				r = roleBlockOpen
 			}
-			stack = append(stack, frame{open: k, literal: literal})
+			stack = append(stack, frame{open: k, literal: literal, declList: !literal && stmt.decl})
 			if !literal {
 				stmt = stmtState{}
 			}
@@ -217,6 +221,8 @@ func classify(tokens []token) []role {
 					r = roleParamClose
 				}
 			}
+		case k == lexer.TOKEN_COMMA && atTop() && stmt.multi:
+			r = roleStmtComma
 		case k == lexer.TOKEN_SEMICOLON:
 			if atTop() {
 				stmt = stmtState{}
@@ -311,6 +317,12 @@ func classify(tokens []token) []role {
 			}
 			if k == lexer.TOKEN_ARROW {
 				stmt.arrow = true
+			}
+			switch k {
+			case lexer.TOKEN_RETURN, lexer.TOKEN_YIELD, lexer.TOKEN_LET, lexer.TOKEN_ARROW, lexer.TOKEN_ASSIGN:
+				stmt.multi = !top().declList
+			case lexer.TOKEN_ENUM, lexer.TOKEN_STRUCT, lexer.TOKEN_INTERFACE, lexer.TOKEN_TYPE:
+				stmt.decl = true
 			}
 		}
 

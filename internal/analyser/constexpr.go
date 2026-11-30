@@ -629,6 +629,17 @@ func (a *Analyser) evalArrayLiteral(e *ast.ArrayLiteral) (ConstValue, bool) {
 		}
 		out.Elems[i] = value
 	}
+	if e.Fill {
+		at, ok := underlying(out.Type).(ArrayType)
+		if !ok || at.Size > 1<<16 {
+			return ConstValue{}, false
+		}
+		first := out.Elems[0]
+		out.Elems = make([]ConstValue, at.Size)
+		for i := range out.Elems {
+			out.Elems[i] = first
+		}
+	}
 	return out, true
 }
 
