@@ -2859,7 +2859,7 @@ func TestNativeOperandErrors(t *testing.T) {
 	c := start(t)
 	cases := []struct{ name, src, want string }{
 		{"a register in an expression", "#target x64\nfunc main() {\n\tnative {\n\t\tmov rax, rbx + 1;\n\t}\n}\n", "takes only numbers and constants"},
-		{"a pointer field", "#target x64\nstruct P {\n\tint x;\n}\nfunc f(*P p) {\n\tnative {\n\t\tmov rax, p.x;\n\t}\n}\n", "is a pointer"},
+		{"a store through a pointer", "#target x64\nstruct P {\n\tint x;\n}\nfunc f(*P p) {\n\tnative {\n\t\tmov p.x, rax;\n\t}\n}\n", "goes through the pointer"},
 	}
 	for _, tc := range cases {
 		p := c.open(map[string]string{"main.wsp": tc.src})

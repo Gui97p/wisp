@@ -272,7 +272,7 @@ __wisp_fault:
 	xor eax, eax
 	ret
 .overflow:
-	lit {"panic: stack overflow", 10}
+	lit {"panic: stack overflow", 10, "  the stack is full: a recursion that does not end, or a very large local variable", 10}
 	jmp .exit
 .invalid:
 	lit {"panic: invalid memory access", 10}

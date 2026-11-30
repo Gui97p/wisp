@@ -1,6 +1,7 @@
 package analyser
 
 import (
+	"fmt"
 	"sort"
 	"strings"
 
@@ -21,12 +22,13 @@ const (
 )
 
 type NativeRef struct {
-	Kind NativeRefKind
-	Reg  arch.Register
-	Text string
-	Sym  *Symbol
-	Path []string
-	Type Type
+	Kind    NativeRefKind
+	Reg     arch.Register
+	Text    string
+	Sym     *Symbol
+	Path    []string
+	Type    Type
+	Through bool
 }
 
 type NativeTermInfo struct {
@@ -123,20 +125,25 @@ func (b *nativeBlock) instr(in ast.NativeInstr) NativeInstrInfo {
 		return out
 	}
 
-	for _, op := range in.Operands {
+	for n, op := range in.Operands {
 		info := b.operand(op)
-		if info.Addr && !strings.EqualFold(in.Mnemonic, "lea") {
-			b.a.errorRange(op.At, "%s stands for the memory of the variable, and only lea turns that into an address: lea rax, %s", op.String(), op.String())
+		mnemonic := strings.ToLower(in.Mnemonic)
+		destination := n == 1 && len(out.Operands) == 1 && !out.Operands[0].Mem && out.Operands[0].Ref.Kind == RefRegister && out.Operands[0].Ref.Reg.Class == arch.General
+		problem := ""
+		switch {
+		case info.Ref.Through && !info.Mem && (!destination || (mnemonic != "mov" && mnemonic != "lea")):
+			problem = fmt.Sprintf("%s goes through the pointer %s: only `mov reg, ...` and `lea reg, ...` can read it, since the register receives the pointer first", op.String(), info.Ref.Sym.Name)
+		case info.Ref.Through && !info.Mem && mnemonic == "lea" && !info.Addr:
+			problem = fmt.Sprintf("lea takes the address of the field: write lea reg, &%s", op.String())
+		case info.Addr && mnemonic != "lea":
+			problem = fmt.Sprintf("%s stands for the memory of the variable, and only lea turns that into an address: lea rax, %s", op.String(), op.String())
+		case info.Ref.Kind == RefFunction && !info.Mem && mnemonic != "call" && mnemonic != "jmp" && mnemonic != "lea":
+			problem = fmt.Sprintf("the name of a function is an address that only call, jmp and lea take: lea rax, %s", op.String())
+		case info.Ref.Kind == RefVariable && !info.Addr && !info.Mem && nativeWidth(info.Ref.Type) == 0:
+			problem = fmt.Sprintf("%s has type %s, which does not fit in one operand: name a field of it, or use &%s with lea", op.String(), info.Ref.Type.String(), op.String())
 		}
-		if info.Ref.Kind == RefFunction && !info.Mem {
-			switch strings.ToLower(in.Mnemonic) {
-			case "call", "jmp", "lea":
-			default:
-				b.a.errorRange(op.At, "the name of a function is an address that only call, jmp and lea take: lea rax, %s", op.String())
-			}
-		}
-		if info.Ref.Kind == RefVariable && !info.Addr && !info.Mem && nativeWidth(info.Ref.Type) == 0 {
-			b.a.errorRange(op.At, "%s has type %s, which does not fit in one operand: name a field of it, or use &%s with lea", op.String(), info.Ref.Type.String(), op.String())
+		if problem != "" {
+			b.a.errorRange(op.At, "%s", problem)
 		}
 		out.Operands = append(out.Operands, info)
 	}
@@ -302,14 +309,15 @@ func (b *nativeBlock) variable(sym *Symbol, rest []string, at ast.Position, inMe
 	}
 
 	t := sym.Type
-	for _, part := range rest {
+	through := false
+	for i, part := range rest {
+		if pointer, isPointer := underlying(t).(PointerType); isPointer && i == 0 {
+			t = pointer.Element
+			through = true
+		}
 		next, ok := nativeField(t, part)
 		if !ok {
-			if _, isPointer := underlying(t).(PointerType); isPointer {
-				a.errorRange(at, "%s is a pointer, so %s is not reachable by name: load the pointer into a register and use [reg + offset]", sym.Name, full)
-			} else {
-				a.errorRange(at, "%s has no field %s here", full, part)
-			}
+			a.errorRange(at, "%s has no field %s here", full, part)
 			break
 		}
 		t = next
@@ -319,7 +327,7 @@ func (b *nativeBlock) variable(sym *Symbol, rest []string, at ast.Position, inMe
 		b.seen[sym] = true
 		b.info.Vars = append(b.info.Vars, sym)
 	}
-	return NativeRef{Kind: RefVariable, Sym: sym, Path: rest, Type: t}
+	return NativeRef{Kind: RefVariable, Sym: sym, Path: rest, Type: t, Through: through}
 }
 
 func nativeField(t Type, part string) (Type, bool) {

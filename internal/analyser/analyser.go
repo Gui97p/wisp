@@ -1,6 +1,7 @@
 package analyser
 
 import (
+	"fmt"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -358,7 +359,41 @@ func (a *Analyser) enterScope() *Scope {
 	return a.scope
 }
 
+const largeLocalBytes = 1 << 20
+
+func humanBytes(n int) string {
+	switch {
+	case n >= 1000000000:
+		return fmt.Sprintf("%.1f GB", float64(n)/1e9)
+	case n >= 1000000:
+		return fmt.Sprintf("%.1f MB", float64(n)/1e6)
+	}
+	return fmt.Sprintf("%d KB", n/1000)
+}
+
+func (a *Analyser) warnLargeLocals(scope *Scope) {
+	if len(a.inlineStack) > 0 {
+		return
+	}
+	for _, sym := range scope.symbols {
+		if sym.Kind != VAR || sym.Line == 0 || sym.Type == nil || sym.Global {
+			continue
+		}
+		if _, invalid := sym.Type.(InvalidType); invalid {
+			continue
+		}
+		size := SizeOf(sym.Type)
+		if size < largeLocalBytes {
+			continue
+		}
+		a.errors.Warn(sym.File, sym.Line, sym.Col, sym.Line, sym.Col+len(sym.Name)-1, "variable %s takes %s, and a local variable lives on the stack, which is about 8 MB on Linux and 1 MB on Windows", sym.Name, humanBytes(size)).
+			WithHelp("allocate it from an allocator of std/mem and keep a pointer to it, or make it a global").
+			WithLint("large_locals")
+	}
+}
+
 func (a *Analyser) exitScope() {
+	a.warnLargeLocals(a.scope)
 	a.warnUnused(a.scope)
 	a.scope = a.scope.parent
 }

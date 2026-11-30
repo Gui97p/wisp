@@ -19412,6 +19412,24 @@ struct Out {
     [6]byte cells;
 }
 
+inline func (*Out p) wipe(byte value) {
+    native<x64> {
+        lea rdi, &p.cells;
+        mov al, value;
+        mov rcx, 6;
+        rep stosb;
+    }
+}
+
+func readK(*Out p) int {
+    int v;
+    native<x64> {
+        mov rax, p.inner.b;
+        mov v, rax;
+    }
+    return v;
+}
+
 func main() {
     Out o;
     native<x64> {
@@ -19425,6 +19443,9 @@ func main() {
     check(o.k == 12, "a product of constants as an operand");
     check(o.inner.b == 6, "a sum and a difference of constants, and a field of a field");
     check(o.cells[0] == 9, "the address of an array field");
+    o.wipe('z');
+    check(o.cells[0] == 'z' && o.cells[5] == 'z', "the address of a field through a pointer");
+    check(readK(&o) == 6, "a field read through a pointer");
 }
-`, expected: []string{"a product of constants as an operand", "a sum and a difference of constants, and a field of a field", "the address of an array field"}},
+`, expected: []string{"a product of constants as an operand", "a sum and a difference of constants, and a field of a field", "the address of an array field", "the address of a field through a pointer", "a field read through a pointer"}},
 }

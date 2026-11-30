@@ -9,6 +9,7 @@ import (
 
 	"github.com/Gui97p/wisp/internal/analyser"
 	"github.com/Gui97p/wisp/internal/ast"
+	x64context "github.com/Gui97p/wisp/internal/target/x64/context"
 )
 
 type nativeVar struct {
@@ -36,6 +37,15 @@ func isWordPair(tp analyser.Type) bool {
 		return isWordPair(v.Underlying)
 	}
 	return false
+}
+
+func registerNamed(name string) x64context.Register {
+	for r := x64context.AX; r <= x64context.R15; r++ {
+		if r.Name() == name {
+			return r
+		}
+	}
+	return x64context.NoReg
 }
 
 func (t *X64Target) nativeOperand(ref string, path []string, addr bool, v nativeVar) (string, error) {
@@ -130,6 +140,10 @@ func (t *X64Target) nativeVariable(ref analyser.NativeRef, at ast.Position) (nat
 }
 
 func (t *X64Target) nativeRef(ref analyser.NativeRef, addr bool, prefix string, at ast.Position) (string, error) {
+	return t.nativeRefVia(ref, addr, prefix, at, x64context.NoReg)
+}
+
+func (t *X64Target) nativeRefVia(ref analyser.NativeRef, addr bool, prefix string, at ast.Position, via x64context.Register) (string, error) {
 	switch ref.Kind {
 	case analyser.RefRegister:
 		return ref.Reg.Name, nil
@@ -154,6 +168,19 @@ func (t *X64Target) nativeRef(ref analyser.NativeRef, addr bool, prefix string, 
 	if err != nil {
 		return "", err
 	}
+	if ref.Through {
+		pointer, ok := variable.tp.(analyser.PointerType)
+		if !ok {
+			if named, isNamed := variable.tp.(analyser.NamedType); isNamed {
+				pointer, ok = named.Underlying.(analyser.PointerType)
+			}
+		}
+		if !ok || via == x64context.NoReg {
+			return "", nativeError(at, "%s cannot be read through its pointer here", ref.Sym.Name)
+		}
+		pointee := nativeVar{mem: deref(via, 0, sizeOf(pointer.Element)), tp: pointer.Element}
+		return t.nativeOperand(ref.Sym.Name, ref.Path, addr, pointee)
+	}
 	text, err := t.nativeOperand(ref.Sym.Name, ref.Path, addr, variable)
 	if err != nil {
 		return "", nativeError(at, "%s", err)
@@ -161,9 +188,9 @@ func (t *X64Target) nativeRef(ref analyser.NativeRef, addr bool, prefix string, 
 	return text, nil
 }
 
-func (t *X64Target) nativeOperandText(mnemonic string, op ast.NativeOperand, info analyser.NativeOperandInfo, prefix string) (string, error) {
+func (t *X64Target) nativeOperandText(mnemonic string, op ast.NativeOperand, info analyser.NativeOperandInfo, prefix string, via x64context.Register) (string, error) {
 	if !info.Mem {
-		text, err := t.nativeRef(info.Ref, info.Addr, prefix, op.At)
+		text, err := t.nativeRefVia(info.Ref, info.Addr, prefix, op.At, via)
 		if err == nil && info.Ref.Kind == analyser.RefFunction && strings.EqualFold(mnemonic, "lea") {
 			text = "[rel " + text + "]"
 		}
@@ -237,7 +264,17 @@ func (t *X64Target) compileNativeStmt(stmt *ast.NativeStmt) error {
 		}
 
 		for n, op := range instr.Operands {
-			text, err := t.nativeOperandText(instr.Mnemonic, op, info.Instrs[i].Operands[n], prefix)
+			operand := info.Instrs[i].Operands[n]
+			via := x64context.NoReg
+			if operand.Ref.Through && !operand.Mem && n == 1 {
+				via = registerNamed(info.Instrs[i].Operands[0].Ref.Reg.Canonical)
+				variable, err := t.nativeVariable(operand.Ref, op.At)
+				if err != nil {
+					return err
+				}
+				t.text.printft("mov %s, %s\n", via.Name(), t.memText(variable.mem))
+			}
+			text, err := t.nativeOperandText(instr.Mnemonic, op, operand, prefix, via)
 			if err != nil {
 				return err
 			}

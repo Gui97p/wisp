@@ -232,7 +232,7 @@ __wisp_segv:
 	add rcx, 16777216
 	cmp rax, rcx
 	jae .other
-	lit {"panic: stack overflow", 10}
+	lit {"panic: stack overflow", 10, "  the stack is full: a recursion that does not end, or a very large local variable", 10}
 	jmp .done
 .other:
 	lit {"panic: invalid memory access", 10}
