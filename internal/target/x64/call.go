@@ -470,7 +470,14 @@ func (t *X64Target) compileVariadicCall(sym string, extern bool, receiver ast.Ex
 	fixed := len(ft.Params) - 1
 	elem := ft.Params[fixed]
 	esize := sizeOf(elem)
-	extra := len(expr.Args) - fixed
+	variadicArgs := expr.Args[fixed:]
+	if expr.Spread {
+		variadicArgs = variadicArgs[:len(variadicArgs)-1]
+	}
+	extra := t.valueCount(variadicArgs)
+	if expr.Spread {
+		extra++
+	}
 
 	args := make([]ast.Expression, 0, fixed+1)
 	if receiver != nil {
@@ -526,16 +533,16 @@ func (t *X64Target) compileVariadicCall(sym string, extern bool, receiver ast.Ex
 		t.text.printft("sub rsp, %s\n", cStr)
 		t.ctx.FreeRegister(cReg)
 
-		for i := range extra {
-			op, err := t.compileExpr(expr.Args[fixed+i])
-			if err != nil {
-				return nil, err
-			}
-			if arg, boxed := t.info.Boxes[expr.Args[fixed+i]]; boxed {
-				t.boxArg(Mem{Base: x64context.SP, Disp: stride * i, Size: 24}, arg, op)
+		err = t.eachVariadicValue(variadicArgs, func(i int, op Operand, box analyser.Type) error {
+			if box != nil {
+				t.boxArg(Mem{Base: x64context.SP, Disp: stride * i, Size: 24}, box, op)
 			} else {
 				t.store(op, Mem{Base: x64context.SP, Disp: i * esize, Size: esize})
 			}
+			return nil
+		})
+		if err != nil {
+			return nil, err
 		}
 
 		t.push(x64context.SI)
@@ -563,16 +570,16 @@ func (t *X64Target) compileVariadicCall(sym string, extern bool, receiver ast.Ex
 	}
 
 	block := slot(t.ctx.Reserve((extra*esize+7)/8*8), extra*esize)
-	for i := range extra {
-		op, err := t.compileExpr(expr.Args[fixed+i])
-		if err != nil {
-			return nil, err
-		}
-		if arg, boxed := t.info.Boxes[expr.Args[fixed+i]]; boxed {
-			t.boxArg(block.at(i*24, 24), arg, op)
+	err := t.eachVariadicValue(variadicArgs, func(i int, op Operand, box analyser.Type) error {
+		if box != nil {
+			t.boxArg(block.at(i*24, 24), box, op)
 		} else {
 			t.store(op, block.at(i*esize, esize))
 		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 
 	var ptr Operand = Imm(0)
@@ -623,6 +630,19 @@ func (t *X64Target) compileCall(sym string, extern bool, args []ast.Expression, 
 	t.alignStack(-(stackBytes + 8*pad))
 	base := t.ctx.Pushed()
 
+	owner := make([]int, 0, len(types))
+	for n, arg := range args {
+		count := 1
+		if spread, ok := t.info.SpreadTypes[arg]; ok {
+			count = len(spread)
+		} else if call, ok := arg.(*ast.CallExpr); ok {
+			count = len(t.info.CallReturns[call])
+		}
+		for range count {
+			owner = append(owner, n)
+		}
+	}
+
 	err := t.eachValue(args, func(i int, op Operand) error {
 		size := sizeOf(types[i])
 		if size > 0 {
@@ -638,7 +658,7 @@ func (t *X64Target) compileCall(sym string, extern bool, args []ast.Expression, 
 					if _, ok := underlying(types[i]).(analyser.PrimitiveType); ok && size < 4 {
 						op = t.widen(op, types[i], 4)
 					}
-					if t.mustPush(op, args[i+1:]) {
+					if t.mustPush(op, args[owner[i]+1:]) {
 						t.pushValue(op)
 						pushedOrder = append(pushedOrder, i)
 					} else {
@@ -1025,6 +1045,10 @@ func hasCall(exprs []ast.Expression) bool {
 		switch e := expr.(type) {
 		case *ast.CallExpr, *ast.PropagateExpr, *ast.CoalesceExpr, *ast.SwitchExpr, *ast.BlockExpr:
 			return true
+		case *ast.SpreadPart:
+			if e.Index == 0 {
+				return true
+			}
 		case *ast.BinaryExpr:
 			if hasCall([]ast.Expression{e.Left, e.Right}) {
 				return true
@@ -1141,4 +1165,57 @@ func (t *X64Target) inlineNamedResult(body *ast.BlockStmt) *analyser.Symbol {
 		return nil
 	}
 	return named
+}
+
+func (t *X64Target) valueCount(args []ast.Expression) int {
+	count := 0
+	for _, arg := range args {
+		if types, ok := t.info.SpreadTypes[arg]; ok {
+			count += len(types)
+		} else {
+			count++
+		}
+	}
+	return count
+}
+
+func (t *X64Target) eachVariadicValue(args []ast.Expression, callback func(n int, op Operand, box analyser.Type) error) error {
+	n := 0
+	for _, arg := range args {
+		if types, spread := t.info.SpreadTypes[arg]; spread && len(types) != 1 {
+			var ops []Operand
+			var err error
+			switch e := arg.(type) {
+			case *ast.CallExpr:
+				ops, err = t.compileCallValues(e)
+			case *ast.PropagateExpr:
+				ops, err = t.compilePropagate(e)
+			}
+			if err != nil {
+				return err
+			}
+			boxes := t.info.SpreadBoxes[arg]
+			for k, op := range ops {
+				var box analyser.Type
+				if boxes != nil {
+					box = boxes[k]
+				}
+				if err := callback(n, op, box); err != nil {
+					return err
+				}
+				n++
+			}
+			continue
+		}
+		op, err := t.compileExpr(arg)
+		if err != nil {
+			return err
+		}
+		box := t.info.Boxes[arg]
+		if err := callback(n, op, box); err != nil {
+			return err
+		}
+		n++
+	}
+	return nil
 }

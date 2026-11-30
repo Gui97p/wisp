@@ -86,6 +86,37 @@ func (d *DerefExpr) Tree(indent string) string {
 	return sb.String()
 }
 
+type SpreadExpr struct {
+	Value Expression
+
+	NodePos
+}
+
+func (*SpreadExpr) expr() {}
+func (s *SpreadExpr) Tree(indent string) string {
+	var sb strings.Builder
+
+	fmt.Fprintf(&sb, "%sSpreadExpr\n", indent)
+	if s.Value != nil {
+		sb.WriteString(s.Value.Tree(indent + "└─ "))
+	}
+
+	return sb.String()
+}
+
+type SpreadPart struct {
+	Value Expression
+	Index int
+	Count int
+
+	NodePos
+}
+
+func (*SpreadPart) expr() {}
+func (s *SpreadPart) Tree(indent string) string {
+	return fmt.Sprintf("%sSpreadPart(%d of %d)\n", indent, s.Index+1, s.Count)
+}
+
 type FromEndExpr struct {
 	Value Expression
 

@@ -35,6 +35,7 @@ type Analyser struct {
 	pendingDots    map[*ast.DotIdent]bool
 	pendingDotLits map[*ast.StructLiteral]bool
 	pendingAnon    map[*ast.AnonLiteral]string
+	spreadArgs     map[ast.Expression]bool
 	inferSize      bool
 	voidCallOK     bool
 	quiet          bool
@@ -140,6 +141,7 @@ func NewAnalyser(program *ast.Program, modules map[string]*ModuleInfo, declFiles
 		pendingDots:          map[*ast.DotIdent]bool{},
 		pendingDotLits:       map[*ast.StructLiteral]bool{},
 		pendingAnon:          map[*ast.AnonLiteral]string{},
+		spreadArgs:           map[ast.Expression]bool{},
 	}
 	moduleScope.file = &a.currentFile
 	return a

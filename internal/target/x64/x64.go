@@ -100,6 +100,7 @@ type X64Target struct {
 	hidden       Mem
 	inlineFrames []inlineFrame
 	destCall     *ast.CallExpr
+	spreadSlots  map[ast.Expression][]Mem
 	destMem      Mem
 	sretDest     *Mem
 	sretDepth    int

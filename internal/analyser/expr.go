@@ -18,6 +18,10 @@ func (a *Analyser) checkExpr(expr ast.Expression) Type {
 	var t Type
 
 	switch e := expr.(type) {
+	case *ast.SpreadExpr:
+		a.spreadError(e)
+		a.callValues(e.Value)
+		t = InvalidType{}
 	case *ast.IntLiteral:
 		t = UntypedIntType{}
 	case *ast.FloatLiteral:
@@ -406,6 +410,7 @@ func (a *Analyser) checkCallExprValue(expr *ast.CallExpr) Type {
 }
 
 func (a *Analyser) checkCallExpr(expr *ast.CallExpr) []Type {
+	a.unwrapSpreads(expr.Args)
 	if a.isErrorConstructor(expr) {
 		returns := []Type{a.checkErrorConstructor(expr)}
 		a.info.CallReturns[expr] = returns
@@ -629,6 +634,24 @@ func (a *Analyser) checkCallArgsWith(expr *ast.CallExpr, ft *FuncType, argTypes 
 		return
 	}
 
+	if hasSpread(a, expr.Args) {
+		switch {
+		case ft.CVariadic:
+			a.error(expr, "a call cannot be spread into the arguments of a C variadic")
+			return
+		case ft.Inline || (ft.Decl != nil && ft.Decl.Inline):
+			a.flattenSpreads(expr)
+		}
+		if ft.Variadic && hasSpread(a, expr.Args) {
+			for i, arg := range expr.Args {
+				if i < len(ft.Params)-1 && a.spreadArgs[arg] {
+					a.error(arg, "a spread has to come after the fixed arguments of a variadic function")
+					return
+				}
+			}
+		}
+	}
+
 	if a.isBuiltinFunc(ft, "len") {
 		if len(argTypes) != 1 {
 			a.errorf(expr, "len expects 1 argument, got %d", len(argTypes))
@@ -808,11 +831,32 @@ func (a *Analyser) recordValues(expr ast.Expression, values []Type) {
 }
 
 func (a *Analyser) evalArgTypes(expr *ast.CallExpr) []Type {
-	types := make([]Type, len(expr.Args))
-	for i, arg := range expr.Args {
-		types[i] = a.checkExpr(arg)
+	if !hasSpread(a, expr.Args) {
+		types := make([]Type, len(expr.Args))
+		for i, arg := range expr.Args {
+			types[i] = a.checkExpr(arg)
+		}
+		return a.rejectFallible(expr.Args, types)
 	}
-	return a.rejectFallible(expr.Args, types)
+
+	var types []Type
+	for i, arg := range expr.Args {
+		if !a.spreadArgs[arg] {
+			t := a.checkExpr(arg)
+			types = append(types, a.rejectFallible([]ast.Expression{arg}, []Type{t})...)
+			continue
+		}
+		values := a.spreadValues(arg)
+		if i == len(expr.Args)-1 && len(values) == 1 {
+			if _, isSpan := values[0].(SpanType); isSpan {
+				expr.Spread = true
+				delete(a.spreadArgs, arg)
+				delete(a.info.SpreadTypes, arg)
+			}
+		}
+		types = append(types, values...)
+	}
+	return types
 }
 
 func (a *Analyser) checkMemberExpr(expr *ast.MemberExpr) Type {

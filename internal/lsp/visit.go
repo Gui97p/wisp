@@ -76,6 +76,12 @@ func walkExpr(expr ast.Expression, fn func(ast.Expression)) {
 		walkExprs([]ast.Expression{e.Left, e.Right}, fn)
 	case *ast.DerefExpr:
 		walkExpr(e.Value, fn)
+	case *ast.SpreadExpr:
+		walkExpr(e.Value, fn)
+	case *ast.SpreadPart:
+		if e.Index == 0 {
+			walkExpr(e.Value, fn)
+		}
 	case *ast.FromEndExpr:
 		walkExpr(e.Value, fn)
 	case *ast.UnaryExpr:

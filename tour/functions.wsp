@@ -128,9 +128,38 @@ func named() {
 	Pair pair = newPair(4);  // 4, 4
 }
 
+// ---------------------------------------------------------------------------
+// 5. Spreading several results
+// ---------------------------------------------------------------------------
+//
+// A call that gives several values can fill several arguments: `...` after it
+// spreads its values, in any position of the list. It works for the arguments of
+// a call (including a variadic, and the `{}` of fmt.println), for the elements
+// of an array literal, and `call()!...` spreads what a call that can fail gives
+// when it works. In a return, a let and an assignment the values of a call are
+// already spread, with or without the `...`. A call that gives a slice spreads
+// the slice into a variadic, as before. A spread can go into an inline
+// function too, but not into one of its `const` parameters. It cannot go into the
+// fixed part of a variadic function, or alongside the `{expressions}` of a
+// format string.
+
+func corner() (int, int) => 3, 4;
+
+func area(int w, h) int => w * h;
+
+func spreading() {
+	int a = area(corner()...);  // 12
+	int b = total(1, corner()..., 2);  // 10
+	[4]int cells = .{0, corner()..., 9};  // 0, 3, 4, 9
+	fmt.println("{}, {}", corner()...);  // 3, 4
+}
+
+func total(int ...ns) int sum => for n in ns => sum += n;
+
 public func demo() {
 	basics();
 	results();
 	forwarding();
 	named();
+	spreading();
 }

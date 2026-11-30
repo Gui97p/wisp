@@ -242,6 +242,12 @@ func exprAt(expr ast.Expression, line, col int) ast.Expression {
 		child = exprAt(e.Value, line, col)
 	case *ast.DerefExpr:
 		child = exprAt(e.Value, line, col)
+	case *ast.SpreadExpr:
+		child = exprAt(e.Value, line, col)
+	case *ast.SpreadPart:
+		if e.Index == 0 {
+			child = exprAt(e.Value, line, col)
+		}
 	case *ast.FromEndExpr:
 		child = exprAt(e.Value, line, col)
 	case *ast.CallExpr:

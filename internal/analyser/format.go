@@ -88,6 +88,11 @@ func (a *Analyser) expandFormat(expr *ast.CallExpr, ft *FuncType) {
 		return
 	}
 
+	if hasSpread(a, expr.Args[index+1:]) {
+		a.errorf(literal, "a format string with {expressions} cannot be combined with a spread: write the values in the string, or spread them with plain {} placeholders")
+		return
+	}
+
 	explicit := expr.Args[index+1:]
 	args := append([]ast.Expression{}, expr.Args[:index]...)
 	text := &ast.StringLiteral{Value: rewritten}

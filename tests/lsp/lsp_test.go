@@ -2855,6 +2855,32 @@ func TestAStatefulStructCannotBePassedByValueToAConstraint(t *testing.T) {
 	}
 }
 
+func TestSpreadErrors(t *testing.T) {
+	c := start(t)
+	head := "func pair() (int, int) => 1, 2;\nfunc one(int a) int => a;\nfunc more(int a, int ...rest) int => a;\ninline func inl(int a, b) int => a + b;\n"
+	cases := []struct{ name, src, want string }{
+		{"outside a list", head + "func main() {\n\tint x = pair()...;\n\tone(x);\n}\n", "expected 1 value, got 2"},
+		{"into a const parameter of an inline function", head + "inline func k(const int c, int a) int => c + a;\nfunc main() {\n\tk(pair()...);\n}\n", "must be a constant"},
+		{"over the fixed part of a variadic", head + "func main() {\n\tmore(pair()..., 3);\n}\n", "a spread has to come after the fixed arguments"},
+		{"too many values", head + "func main() {\n\tone(pair()...);\n}\n", "expects 1 arguments, got 2"},
+		{"a literal that is too small", head + "func main() {\n\t[1]int a = .{pair()...};\n}\n", "takes at most 1 values, got 2"},
+		{"the wrong type", head + "func main() {\n\t[2]byte a = .{pair()...};\n}\n", "array element 1 expects uint8, got int"},
+		{"a call with no value", head + "func nothing() {}\nfunc main() {\n\tone(nothing()...);\n}\n", "gives none"},
+	}
+	for _, tc := range cases {
+		p := c.open(map[string]string{"main.wsp": tc.src})
+		var messages []string
+		for _, d := range p.diagnostics() {
+			if d.Severity == 1 {
+				messages = append(messages, d.Message)
+			}
+		}
+		if !slices.ContainsFunc(messages, func(m string) bool { return strings.Contains(m, tc.want) }) {
+			t.Errorf("%s: errors %q, want one with %q", tc.name, messages, tc.want)
+		}
+	}
+}
+
 func TestFailStatementErrors(t *testing.T) {
 	c := start(t)
 	cases := []struct{ name, src, want string }{
@@ -2976,12 +3002,16 @@ func TestAddressOfLiteralErrors(t *testing.T) {
 func TestArrayFillErrors(t *testing.T) {
 	c := start(t)
 	cases := []struct{ name, src, want string }{
-		{"inferred size", "func main() {\n\t[_]int a = .{5...};\n}\n", "needs its size"},
-		{"inferred size named", "func main() {\n\tlet a = [_]int{5...};\n}\n", "needs its size"},
-		{"a slice", "func main() {\n\t[]int a = .{5...};\n}\n", "needs its size"},
-		{"two values", "func main() {\n\t[3]int a = .{1, 2...};\n}\n", "fills the whole array with one value"},
-		{"a struct", "struct P {\n\tint x;\n}\nfunc main() {\n\tP p = .{1...};\n}\n", "fills an array with one value"},
-		{"wrong type", "func main() {\n\t[3]int a = .{\"s\"...};\n}\n", "array element expects int"},
+		{"inferred size", "func main() {\n\t[_]int a = .{5; _};\n}\n", "takes the size of the type"},
+		{"inferred size named", "func main() {\n\tlet a = [_]int{5; _};\n}\n", "takes the size of the type"},
+		{"a slice", "func main() {\n\t[]int a = .{5; _};\n}\n", "takes the size of the type"},
+		{"a count that does not match", "func main() {\n\t[3]int a = .{5; 4};\n}\n", "does not match the size 3"},
+		{"a count that is not constant", "func main() {\n\tint n = 2;\n\t[3]int a = .{5; n};\n}\n", "must be a constant integer"},
+		{"a negative count", "func main() {\n\tlet a = [_]int{5; -1};\n}\n", "cannot be -1"},
+		{"two values", "func main() {\n\t[3]int a = .{1, 2; 3};\n}\n", "a fill is {value; count}"},
+		{"the old form", "func main() {\n\t[3]int a = .{5...};\n}\n", "to fill an array write {value; count}"},
+		{"a struct", "struct P {\n\tint x;\n}\nfunc main() {\n\tP p = .{1; _};\n}\n", "is a struct"},
+		{"wrong type", "func main() {\n\t[3]int a = .{\"s\"; _};\n}\n", "array element expects int"},
 	}
 	for _, tc := range cases {
 		p := c.open(map[string]string{"main.wsp": tc.src})

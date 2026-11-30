@@ -71,6 +71,8 @@ func (t *X64Target) compileExprNode(expr ast.Expression) (Operand, error) {
 			return nil, err
 		}
 		return memSlot, nil
+	case *ast.SpreadPart:
+		return t.compileSpreadPart(e)
 	case *ast.FuncLiteral:
 		return t.compileFuncLiteral(e)
 	case *ast.IdentLiteral:

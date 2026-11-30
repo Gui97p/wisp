@@ -19331,8 +19331,8 @@ func main() {
 }
 `, expected: []string{"a name alone stands for name: name", "the shorthand works with the type named", "the shorthand sits beside name: value pairs, and a field left out is zero", "the shorthand in a return, an argument and an arrow body", "a field of another type"}},
 
-	{dir: "array_fill", src: `const G = [4]int{7...};
-[3]byte gb = .{9...};
+	{dir: "array_fill", src: `const G = [4]int{7; _};
+[3]byte gb = .{9; _};
 
 struct Cell {
     byte ch;
@@ -19345,26 +19345,28 @@ func next(*int c) int {
 }
 
 func main() {
-    [5]int a = .{5...};
+    [5]int a = .{5; _};
     check(a[0] == 5 && a[4] == 5 && len(a) == 5, "an array filled with one value");
-    let b = [6]int{3...};
+    let b = [6]int{3; _};
     check(b[0] == 3 && b[5] == 3, "the type named");
-    [2][3]byte grid = .{.{'.'...}...};
+    [2][3]byte grid = .{.{'.'; _}; _};
     check(grid[0][0] == '.' && grid[1][2] == '.' && grid[1][0] == '.', "a nested fill");
-    [3]Cell cells = .{Cell{ch: 'x', n: 2}...};
+    [3]Cell cells = .{Cell{ch: 'x', n: 2}; _};
     check(cells[0].n == 2 && cells[2].ch == 'x' && cells[1].n == 2, "a struct fill");
     int calls = 0;
-    [4]int once = .{next(&calls)...};
-    check(calls == 1 && once[3] == 1, "the value is computed once");
-    [3000]int big = .{1...};
+    [4]int once = .{next(&calls); _};
+    check(calls == 1 && once[0] == 1 && once[3] == 1, "the value of a call is computed once");
+    [_]int counted = .{next(&calls); 3};
+    check(len(counted) == 3 && counted[2] == 2 && calls == 2, "the count gives the size of the array");
+    [3000]int big = .{1; _};
     check(big[0] == 1 && big[2999] == 1 && big[1500] == 1, "a large fill");
-    [1]int one = .{8...};
+    [1]int one = .{8; _};
     check(one[0] == 8, "a fill of one");
     check(G[3] == 7 && gb[2] == 9, "a fill in constants and globals");
-    [0]int none = .{1...};
+    [0]int none = .{1; _};
     check(len(none) == 0, "a fill of zero");
 }
-`, expected: []string{"an array filled with one value", "the type named", "a nested fill", "a struct fill", "the value is computed once", "a large fill", "a fill of one", "a fill in constants and globals", "a fill of zero"}},
+`, expected: []string{"an array filled with one value", "the type named", "a nested fill", "a struct fill", "the value of a call is computed once", "the count gives the size of the array", "a large fill", "a fill of one", "a fill in constants and globals", "a fill of zero"}},
 
 	{dir: "address_of_literal", src: `struct P {
     int x, y;
@@ -19385,7 +19387,7 @@ func main() {
     *P b = &P{x, y: 9};
     bump(b);
     check(b.x == 103 && b.y == 9, "the temporary can be written through the pointer");
-    *[3]int arr = &.{7...};
+    *[3]int arr = &.{7; _};
     check(arr@[2] == 7, "a pointer to a filled array");
     int total = 0;
     for i in 0..3 {
@@ -19742,4 +19744,65 @@ func main() {
     check(c == Problem.Bad, "fail in a match arm");
 }
 `, expected: []string{"fail leaves with an error built in place", "fail takes an error that already exists", "a return still gives the value", "fail in a function with no result", "fail in a handler passes the error up", "the handler does not run on success", "fail in a match arm"}},
+
+	{dir: "spread_calls", src: `struct P {
+    int x, y;
+}
+
+func (*P p) set(int a, b) {
+    p.x = a;
+    p.y = b;
+}
+
+[3]int store = .{1, 2, 3};
+
+func slice() []int => store[0..3];
+func pair() (int, int) => 5, 6;
+func triple() (int, string, int) => 7, "x", 9;
+func abc(int a, b, c) int => a * 100 + b * 10 + c;
+func total(int ...ns) int sum => for n in ns => sum += n;
+func okPair() !(int, int) => 3, 4;
+func viaBang() !int => abc(okPair()!..., 5);
+func forwarded() (int, int) => pair()...;
+inline func addInline(int a, b) int => a + b;
+inline func thirdInline(int a, b, c) int => a * 100 + b * 10 + c;
+inline func sumInline(int ...ns) int sum => for n in ns => sum += n;
+func counting(*int n) (int, int) {
+    n@ += 1;
+    return n@, n@ * 10;
+}
+func inlineBang() !int => addInline(okPair()!...);
+
+func main() {
+    check(abc(1, pair()...) == 156, "a spread fills the last arguments");
+    check(abc(pair()..., 9) == 569, "a spread fills the first arguments");
+    check(total(1, pair()..., 2) == 14, "a spread in the middle of a variadic");
+    check(total(pair()...) == 11, "a spread alone in a variadic");
+    check(total(slice()...) == 6, "a call that gives a slice still spreads it");
+    P p;
+    p.set(pair()...);
+    check(p.x == 5 && p.y == 6, "a spread in a method call");
+    let a, b = forwarded();
+    check(a == 5 && b == 6, "a spread in a return");
+    [4]int arr = .{1, pair()..., 2};
+    check(arr[0] == 1 && arr[1] == 5 && arr[2] == 6 && arr[3] == 2, "a spread in an array literal");
+    [2]int whole = .{pair()...};
+    check(whole[0] == 5 && whole[1] == 6, "a spread that is the whole literal");
+    [3]int filled = .{4; _};
+    check(filled[2] == 4, "a fill is still a fill");
+    [3]int partial = .{pair()...};
+    check(partial[0] == 5 && partial[1] == 6 && partial[2] == 0, "a spread that leaves elements out");
+    check((viaBang() ?? 0) == 345, "a spread of a call that can fail");
+    let x, y, z = 1, pair()...;
+    check(x == 1 && y == 5 && z == 6, "a spread in a let");
+    check(addInline(pair()...) == 11, "a spread into an inline function");
+    check(thirdInline(1, pair()...) == 156 && thirdInline(pair()..., 9) == 569, "a spread beside other arguments of an inline function");
+    check(sumInline(1, pair()..., 2) == 14, "a spread into the variadic of an inline function");
+    int calls = 0;
+    check(thirdInline(counting(&calls)..., calls) == 201 && calls == 1, "the call is made once, before the arguments after it");
+    check((inlineBang() ?? 0) == 7, "a spread of a call that can fail into an inline function");
+    let t1, t2, t3 = triple()...;
+    check(t1 == 7 && t2 == "x" && t3 == 9, "a spread of mixed types");
+}
+`, expected: []string{"a spread fills the last arguments", "a spread fills the first arguments", "a spread in the middle of a variadic", "a spread alone in a variadic", "a call that gives a slice still spreads it", "a spread in a method call", "a spread in a return", "a spread in an array literal", "a spread that is the whole literal", "a fill is still a fill", "a spread that leaves elements out", "a spread of a call that can fail", "a spread in a let", "a spread into an inline function", "a spread beside other arguments of an inline function", "a spread into the variadic of an inline function", "the call is made once, before the arguments after it", "a spread of a call that can fail into an inline function", "a spread of mixed types"}},
 }

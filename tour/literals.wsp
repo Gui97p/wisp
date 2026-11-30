@@ -77,8 +77,11 @@ func shorthand() {
 // An empty literal is the zero value of the type that receives it. A field left
 // out of a struct literal is zero too, when zero makes sense for it. Values are
 // positional for arrays and `name: value` for structs (or just the name, as above), and fewer values than the
-// array holds leave the rest at zero. To fill the whole array with one value, follow it with
-// `...`: `.{5...}` is five 5s. The size must be written, so `[_]int{5...}` is an error.
+// array holds leave the rest at zero. To fill the whole array with one value, write the value, a `;` and the count:
+// `.{5; 4}` is four 5s, and `.{5; _}` takes the size from the type that receives
+// it. With a count, the size can be left out of the type: `[_]int{5; 4}`. The
+// value is computed once, and `...` after a call is something else: it spreads
+// the values of the call (see functions.wsp).
 
 func zeros() {
 	Point origin = .{};
@@ -92,7 +95,7 @@ func zeros() {
 	int second = some[1];  // 8
 	int third = some[2];  // 0
 
-	[5]int fives = .{5...};
+	[5]int fives = .{5; _};
 	int lastFive = fives[4];  // 5
 }
 

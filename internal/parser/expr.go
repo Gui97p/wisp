@@ -290,7 +290,7 @@ func (p *Parser) parseFuncLiteral() ast.Expression {
 			if expr == nil {
 				return nil
 			}
-			stmt.Values = append(stmt.Values, expr)
+			stmt.Values = append(stmt.Values, p.implied(expr))
 
 			if len(stmt.Values) >= want || p.peek.Type != lexer.TOKEN_COMMA {
 				break
@@ -459,6 +459,36 @@ func (p *Parser) parseCallExpression(name ast.Expression) ast.Expression {
 	return call
 }
 
+func isCallValue(expr ast.Expression) bool {
+	switch e := expr.(type) {
+	case *ast.CallExpr:
+		return true
+	case *ast.PropagateExpr:
+		_, ok := e.Value.(*ast.CallExpr)
+		return ok
+	}
+	return false
+}
+
+func (p *Parser) implied(expr ast.Expression) ast.Expression {
+	if p.peek.Type == lexer.TOKEN_VARIADIC && isCallValue(expr) {
+		p.advance()
+	}
+	return expr
+}
+
+func (p *Parser) spreadIfCall(expr ast.Expression) ast.Expression {
+	if p.peek.Type != lexer.TOKEN_VARIADIC || !isCallValue(expr) {
+		return expr
+	}
+	line, col := expr.Position()
+	p.advance()
+	spread := &ast.SpreadExpr{Value: expr}
+	spread.SetPos(line, col)
+	spread.SetEndPos(p.currentEnd())
+	return spread
+}
+
 func (p *Parser) parseCallArgs() []ast.Expression {
 	args := []ast.Expression{}
 
@@ -475,7 +505,7 @@ func (p *Parser) parseCallArgs() []ast.Expression {
 	if arg == nil {
 		return nil
 	}
-	args = append(args, arg)
+	args = append(args, p.spreadIfCall(arg))
 
 	for p.peek.Type == lexer.TOKEN_COMMA {
 		p.advance()
@@ -487,7 +517,7 @@ func (p *Parser) parseCallArgs() []ast.Expression {
 		if arg == nil {
 			return nil
 		}
-		args = append(args, arg)
+		args = append(args, p.spreadIfCall(arg))
 	}
 
 	if p.peek.Type == lexer.TOKEN_VARIADIC {
@@ -628,16 +658,36 @@ func (p *Parser) parseArrayLiteral() ast.Expression {
 		p.advance()
 		return arr
 	}
-	elements, fill, ok := p.parseLiteralElements()
+	elements, count, ok := p.parseLiteralElements()
 	if !ok {
 		return nil
 	}
 	arr.Elements = elements
-	arr.Fill = fill
+	arr.Fill = count != nil
+	arr.Count = count
 	return arr
 }
 
-func (p *Parser) parseLiteralElements() ([]ast.Expression, bool, bool) {
+func (p *Parser) parseFillCount() (ast.Expression, bool) {
+	p.advance()
+	if p.peek.Type == lexer.TOKEN_IDENT && p.peek.Literal == "_" {
+		p.advance()
+		id := &ast.IdentLiteral{Value: "_"}
+		id.SetPos(p.current.Line, p.current.Column)
+		id.SetEndPos(p.currentEnd())
+		return id, true
+	}
+	p.advance()
+	count := p.parseExpression()
+	return count, count != nil
+}
+
+func (p *Parser) rejectFillDots() {
+	p.advance()
+	p.errorfNoSync("... spreads the values of a call: to fill an array write {value; count}, or {value; _} for the size of the type")
+}
+
+func (p *Parser) parseLiteralElements() ([]ast.Expression, ast.Expression, bool) {
 	var elements []ast.Expression
 	for {
 		p.advance()
@@ -646,19 +696,26 @@ func (p *Parser) parseLiteralElements() ([]ast.Expression, bool, bool) {
 		el := p.parseExpression()
 		p.allowStructLiteral = prev
 		if el == nil {
-			return nil, false, false
+			return nil, nil, false
+		}
+		if p.peek.Type == lexer.TOKEN_VARIADIC {
+			if !isCallValue(el) {
+				p.rejectFillDots()
+				return nil, nil, false
+			}
+			el = p.spreadIfCall(el)
 		}
 		elements = append(elements, el)
-		if p.peek.Type == lexer.TOKEN_VARIADIC {
+		if p.peek.Type == lexer.TOKEN_SEMICOLON {
 			if len(elements) > 1 {
-				p.error("... fills the whole array with one value: write {value...}, with nothing else in the braces")
-				return nil, false, false
+				p.error("a fill is {value; count} with nothing else in the braces")
+				return nil, nil, false
 			}
-			p.advance()
-			if !p.expect(lexer.TOKEN_RBRACE) {
-				return nil, false, false
+			count, ok := p.parseFillCount()
+			if !ok || !p.expect(lexer.TOKEN_RBRACE) {
+				return nil, nil, false
 			}
-			return elements, true, true
+			return elements, count, true
 		}
 		if p.peek.Type != lexer.TOKEN_COMMA {
 			break
@@ -666,9 +723,9 @@ func (p *Parser) parseLiteralElements() ([]ast.Expression, bool, bool) {
 		p.advance()
 	}
 	if !p.expect(lexer.TOKEN_RBRACE) {
-		return nil, false, false
+		return nil, nil, false
 	}
-	return elements, false, true
+	return elements, nil, true
 }
 
 func (p *Parser) parseAnonLiteral() ast.Expression {
@@ -689,16 +746,25 @@ func (p *Parser) parseAnonLiteral() ast.Expression {
 		}
 
 		if p.peek.Type == lexer.TOKEN_VARIADIC {
-			if len(lit.Elements) > 0 || len(lit.Keys) > 0 {
-				p.error("... fills the whole array with one value: write {value...}, with nothing else in the braces")
+			if !isCallValue(first) {
+				p.rejectFillDots()
 				return nil
 			}
-			p.advance()
-			if !p.expect(lexer.TOKEN_RBRACE) {
+			first = p.spreadIfCall(first)
+		}
+
+		if p.peek.Type == lexer.TOKEN_SEMICOLON {
+			if len(lit.Elements) > 0 || len(lit.Keys) > 0 {
+				p.error("a fill is {value; count} with nothing else in the braces")
+				return nil
+			}
+			count, ok := p.parseFillCount()
+			if !ok || !p.expect(lexer.TOKEN_RBRACE) {
 				return nil
 			}
 			lit.Elements = []ast.Expression{first}
 			lit.Fill = true
+			lit.Count = count
 			return lit
 		}
 
@@ -1033,7 +1099,7 @@ func (p *Parser) parseReturnHandler(expr *ast.CoalesceExpr) ast.Expression {
 		if value == nil {
 			return nil
 		}
-		ret.Values = append(ret.Values, value)
+		ret.Values = append(ret.Values, p.implied(value))
 
 		if p.peek.Type != lexer.TOKEN_COMMA {
 			break
@@ -1213,7 +1279,7 @@ func (p *Parser) parseReturnArm() ast.Statement {
 			if value == nil {
 				return nil
 			}
-			ret.Values = append(ret.Values, value)
+			ret.Values = append(ret.Values, p.implied(value))
 
 			if p.peek.Type != lexer.TOKEN_COMMA {
 				break

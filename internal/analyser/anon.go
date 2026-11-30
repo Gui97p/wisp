@@ -148,7 +148,7 @@ func (a *Analyser) resolveAnon(slot *ast.Expression, to Type) (Type, bool) {
 			a.errorf(lit, "an array takes plain values, not name: value pairs")
 			return nil, false
 		}
-		node := &ast.ArrayLiteral{Elements: lit.Elements, Fill: lit.Fill}
+		node := &ast.ArrayLiteral{Elements: lit.Elements, Fill: lit.Fill, Count: lit.Count}
 		node.NodePos = lit.NodePos
 		result, ok := a.fillArray(node, t)
 		if !ok {
@@ -162,7 +162,7 @@ func (a *Analyser) resolveAnon(slot *ast.Expression, to Type) (Type, bool) {
 			a.errorf(lit, "a slice takes plain values, not name: value pairs")
 			return nil, false
 		}
-		node := &ast.ArrayLiteral{Elements: lit.Elements, Fill: lit.Fill}
+		node := &ast.ArrayLiteral{Elements: lit.Elements, Fill: lit.Fill, Count: lit.Count}
 		node.NodePos = lit.NodePos
 		if len(lit.Elements) == 0 {
 			a.info.Types[node] = target
@@ -184,9 +184,10 @@ func (a *Analyser) resolveAnon(slot *ast.Expression, to Type) (Type, bool) {
 }
 
 func (a *Analyser) fillArray(node *ast.ArrayLiteral, at ArrayType) (ArrayType, bool) {
+	a.unwrapSpreads(node.Elements)
+
 	if node.Fill {
-		if at.Size < 0 {
-			a.errorf(node, "an array filled with ... needs its size: write [5]%s{value...}, the size cannot be inferred", at.Element.String())
+		if !a.fillCount(node, &at) {
 			return at, false
 		}
 		elementType := a.checkExpr(node.Elements[0])
@@ -200,7 +201,29 @@ func (a *Analyser) fillArray(node *ast.ArrayLiteral, at ArrayType) (ArrayType, b
 		a.checkConstFits(node.Elements[0], at.Element)
 		return at, true
 	}
-	count := int64(len(node.Elements))
+
+	type entry struct {
+		index  int
+		from   Type
+		spread bool
+	}
+	var entries []entry
+	for i := range node.Elements {
+		element := node.Elements[i]
+		if a.spreadArgs[element] {
+			values := a.info.SpreadTypes[element]
+			if values == nil {
+				values = a.spreadValues(element)
+			}
+			for _, value := range values {
+				entries = append(entries, entry{i, value, true})
+			}
+			continue
+		}
+		entries = append(entries, entry{i, a.checkExpr(element), false})
+	}
+
+	count := int64(len(entries))
 	if at.Size < 0 {
 		at.Size = count
 	}
@@ -208,16 +231,22 @@ func (a *Analyser) fillArray(node *ast.ArrayLiteral, at ArrayType) (ArrayType, b
 		a.errorf(node, "an array of %d takes at most %d values, got %d", at.Size, at.Size, count)
 		return at, false
 	}
-	for i := range node.Elements {
-		elementType := a.checkExpr(node.Elements[i])
-		if _, invalid := elementType.(InvalidType); invalid {
+	for n, e := range entries {
+		if _, invalid := e.from.(InvalidType); invalid {
 			continue
 		}
-		if !a.coerce(&node.Elements[i], elementType, at.Element) {
-			a.helpMismatch(a.errorf(node.Elements[i], "array element %d expects %s, got %s", i+1, at.Element.String(), elementType.String()), elementType, at.Element)
+		element := node.Elements[e.index]
+		if e.spread {
+			if !e.from.Equals(at.Element) {
+				a.errorf(element, "array element %d expects %s, got %s", n+1, at.Element.String(), e.from.String())
+			}
 			continue
 		}
-		a.checkConstFits(node.Elements[i], at.Element)
+		if !a.coerce(&node.Elements[e.index], e.from, at.Element) {
+			a.helpMismatch(a.errorf(node.Elements[e.index], "array element %d expects %s, got %s", n+1, at.Element.String(), e.from.String()), e.from, at.Element)
+			continue
+		}
+		a.checkConstFits(node.Elements[e.index], at.Element)
 	}
 	if count < at.Size {
 		a.requireZeroValue(node, "the elements left out", at.Element)
@@ -287,4 +316,31 @@ func (a *Analyser) inferredSize(declared, value Type) (Type, bool) {
 	}
 	at.Size = va.Size
 	return at, true
+}
+
+func (a *Analyser) fillCount(node *ast.ArrayLiteral, at *ArrayType) bool {
+	if isInferredSize(node.Count) {
+		if at.Size < 0 {
+			a.errorf(node.Count, "{value; _} takes the size of the type, and this type has none: write the count, as in [_]%s{value; 5}", at.Element.String())
+			return false
+		}
+		return true
+	}
+	a.checkExpr(node.Count)
+	value, ok := a.evalConst(node.Count)
+	if !ok || value.Kind != ConstInt {
+		a.error(node.Count, "the count of a fill must be a constant integer, or _ for the size of the type")
+		return false
+	}
+	if value.Int.Sign() < 0 || !value.Int.IsInt64() {
+		a.errorf(node.Count, "the count of a fill cannot be %s", value.Int)
+		return false
+	}
+	count := value.Int.Int64()
+	if at.Size >= 0 && at.Size != count {
+		a.errorf(node.Count, "the count %d does not match the size %d of the type: write _ to take the size of the type", count, at.Size)
+		return false
+	}
+	at.Size = count
+	return true
 }

@@ -314,7 +314,7 @@ func (p *Parser) parseVarNames(stmt *ast.VarStmt, currentType ast.TypeRef) ast.S
 	if value == nil {
 		return nil
 	}
-	stmt.Values = append(stmt.Values, value)
+	stmt.Values = append(stmt.Values, p.implied(value))
 
 	for p.peek.Type == lexer.TOKEN_COMMA {
 		p.advance()
@@ -323,7 +323,7 @@ func (p *Parser) parseVarNames(stmt *ast.VarStmt, currentType ast.TypeRef) ast.S
 		if value == nil {
 			return nil
 		}
-		stmt.Values = append(stmt.Values, value)
+		stmt.Values = append(stmt.Values, p.implied(value))
 	}
 
 	p.endStatement()
@@ -343,7 +343,7 @@ func (p *Parser) parseAssignStatement(targets []ast.Expression) ast.Statement {
 	if value == nil {
 		return nil
 	}
-	stmt.Values = append(stmt.Values, value)
+	stmt.Values = append(stmt.Values, p.implied(value))
 
 	for p.peek.Type == lexer.TOKEN_COMMA {
 		p.advance()
@@ -352,7 +352,7 @@ func (p *Parser) parseAssignStatement(targets []ast.Expression) ast.Statement {
 		if value == nil {
 			return nil
 		}
-		stmt.Values = append(stmt.Values, value)
+		stmt.Values = append(stmt.Values, p.implied(value))
 	}
 
 	if stmt.Op != "=" && len(stmt.Values) > 1 {
@@ -397,7 +397,7 @@ func (p *Parser) parseYieldStatement() ast.Statement {
 		if expr == nil {
 			return nil
 		}
-		stmt.Values = append(stmt.Values, expr)
+		stmt.Values = append(stmt.Values, p.implied(expr))
 
 		if p.peek.Type != lexer.TOKEN_COMMA {
 			break
@@ -496,7 +496,7 @@ func (p *Parser) parseReturnStatement() ast.Statement {
 		if expr == nil {
 			return nil
 		}
-		stmt.Values = append(stmt.Values, expr)
+		stmt.Values = append(stmt.Values, p.implied(expr))
 
 		if p.peek.Type != lexer.TOKEN_COMMA {
 			break

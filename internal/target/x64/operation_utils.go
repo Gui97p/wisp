@@ -377,6 +377,21 @@ func (t *X64Target) compileInto(expr ast.Expression, dst Mem, tp analyser.Type) 
 			return fmt.Errorf("x86-64: not an array")
 		}
 		size := sizeOf(ar.Element)
+		if t.valueCount(e.Elements) != len(e.Elements) {
+			stored := 0
+			err := t.eachValue(e.Elements, func(i int, op Operand) error {
+				t.store(op, dst.at(i*size, size))
+				stored++
+				return nil
+			})
+			if err != nil {
+				return err
+			}
+			for ; stored < int(ar.Size); stored++ {
+				t.zero(dst.at(stored*size, size))
+			}
+			return nil
+		}
 		if e.Fill {
 			if ar.Size == 0 || size == 0 {
 				return nil
@@ -463,6 +478,10 @@ func (t *X64Target) valueTypes(exprs []ast.Expression) []analyser.Type {
 	types := []analyser.Type{}
 
 	for _, expr := range exprs {
+		if spread, ok := t.info.SpreadTypes[expr]; ok {
+			types = append(types, spread...)
+			continue
+		}
 		switch e := expr.(type) {
 		case *ast.CallExpr:
 			types = append(types, t.info.CallReturns[e]...)

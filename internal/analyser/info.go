@@ -35,6 +35,8 @@ type Info struct {
 	InlinePropagates map[*ast.PropagateExpr]*InlineCall
 	ConstRefs        map[*ast.ConstRef]ConstRefInfo
 	Boxes            map[ast.Expression]Type
+	SpreadTypes      map[ast.Expression][]Type
+	SpreadBoxes      map[ast.Expression][]Type
 	DynamicImpls     []*IfaceConversion
 	TypeCases        map[*ast.BinaryExpr]*TypeCase
 	Narrowed         map[*Symbol]*Symbol
@@ -106,6 +108,8 @@ func NewInfo() *Info {
 		ScopeFiles:       make(map[ast.Node]string),
 		PartExports:      make(map[string][]string),
 		Boxes:            make(map[ast.Expression]Type),
+		SpreadTypes:      make(map[ast.Expression][]Type),
+		SpreadBoxes:      make(map[ast.Expression][]Type),
 		TypeCases:        make(map[*ast.BinaryExpr]*TypeCase),
 		Narrowed:         make(map[*Symbol]*Symbol),
 		SwitchValues:     make(map[*ast.SwitchExpr][]Type),

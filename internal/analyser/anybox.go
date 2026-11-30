@@ -120,14 +120,16 @@ func (ft *FuncType) acceptsBoxes() bool {
 }
 
 func (a *Analyser) checkBoxedArgs(expr *ast.CallExpr, argTypes []Type, fixed int) {
-	if len(argTypes) != len(expr.Args) {
-		a.error(expr, "a call with several results cannot be passed to an untyped variadic")
+	if !hasSpread(a, expr.Args) && len(argTypes) != len(expr.Args) {
+		a.error(expr, "a call with several results cannot be passed to an untyped variadic: spread it with ...")
 		return
 	}
 
 	boxedEnd := len(argTypes)
+	argEnd := len(expr.Args)
 	if expr.Spread {
 		boxedEnd--
+		argEnd--
 		span, isSpan := argTypes[boxedEnd].(SpanType)
 		if boxedEnd < fixed || !isSpan {
 			a.error(expr, "... passes on the untyped variadic of the calling function, and has to be the last argument")
@@ -139,9 +141,47 @@ func (a *Analyser) checkBoxedArgs(expr *ast.CallExpr, argTypes []Type, fixed int
 		}
 	}
 
-	for i := fixed; i < boxedEnd; i++ {
-		arg := expr.Args[i]
-		t := argTypes[i]
+	box := func(node ast.Node, t Type) bool {
+		if _, invalid := t.(InvalidType); invalid {
+			return false
+		}
+		ok, hint := boxable(t)
+		if !ok {
+			d := a.errorf(node, "cannot pass %s as an untyped variadic argument", t.String())
+			if hint != "" {
+				d.WithHelp("%s", hint)
+			}
+			return false
+		}
+		return true
+	}
+
+	f := fixed
+	for j := fixed; j < argEnd; j++ {
+		arg := expr.Args[j]
+		if a.spreadArgs[arg] {
+			values := a.info.SpreadTypes[arg]
+			boxes := make([]Type, len(values))
+			allowed := true
+			for k, value := range values {
+				boxes[k] = value
+				if !box(arg, value) {
+					allowed = false
+				}
+			}
+			if allowed {
+				if len(values) == 1 {
+					a.info.Boxes[arg] = values[0]
+				} else {
+					a.info.SpreadBoxes[arg] = boxes
+				}
+			}
+			f += len(values)
+			continue
+		}
+
+		t := argTypes[f]
+		f++
 		if _, invalid := t.(InvalidType); invalid {
 			continue
 		}
@@ -160,16 +200,11 @@ func (a *Analyser) checkBoxedArgs(expr *ast.CallExpr, argTypes []Type, fixed int
 			a.at(arg, address)
 			t = PointerType{Element: t}
 			a.info.Types[address] = t
-			expr.Args[i] = address
+			expr.Args[j] = address
 			arg = address
 		}
 
-		ok, hint := boxable(t)
-		if !ok {
-			d := a.errorf(arg, "cannot pass %s as an untyped variadic argument", t.String())
-			if hint != "" {
-				d.WithHelp("%s", hint)
-			}
+		if !box(arg, t) {
 			continue
 		}
 		a.info.Boxes[arg] = t

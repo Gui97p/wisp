@@ -22,6 +22,7 @@ type ArrayLiteral struct {
 	Type     *TypeRef
 	Elements []Expression
 	Fill     bool
+	Count    Expression
 
 	NodePos
 }
@@ -46,6 +47,7 @@ func (a *ArrayLiteral) Tree(indent string) string {
 type AnonLiteral struct {
 	Elements []Expression
 	Fill     bool
+	Count    Expression
 	Keys     []string
 	KeyAt    []Position
 	Values   []Expression
