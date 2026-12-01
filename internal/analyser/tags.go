@@ -170,7 +170,7 @@ func (a *Analyser) checkTags() {
 				}
 				continue
 			}
-			if seen[tag.Name] {
+			if seen[tag.Name] && tag.Name != "fails" {
 				a.errorRange(tag.At, "#%s is given twice", tag.Name)
 				continue
 			}
@@ -235,28 +235,9 @@ func (a *Analyser) checkTagArgs(spec TagSpec, tag *ast.Tag, decl ast.Declaration
 			}
 		}
 	case "fails":
-		if fd, ok := decl.(*ast.FuncDecl); ok {
-			tags := failTags(fd)
-			switch {
-			case len(tag.Args) != 2:
-				a.errorRange(tag.At, "#fails needs the condition and the error kind: #fails(code < 0, errors.Kind.Invalid)")
-			case !fd.Fallible || len(fd.ReturnTypes) != 1:
-				a.errorRange(tag.At, "#fails tests the result of the call: declare %s with a result that can fail, as in !c_int code", fd.Name)
-			case fd.CVariadic:
-				a.errorRange(tag.At, "#fails cannot be used on a C variadic function yet")
-			case fd.ResultName == "":
-				a.errorRange(tag.At, "#fails tests the result by its name: write a name after the type of %s, as in !c_int code", fd.Name)
-			default:
-				if _, literal := tag.Args[0].(*ast.NullLiteral); literal {
-					a.errorRange(tag.At, "write the condition with the name of the result: #fails(%s == null, ...)", fd.ResultName)
-				} else if isNullCheck(tag.Args[0], fd.ResultName) {
-					switch {
-					case !pointerRef(fd.ReturnTypes[0]):
-						a.errorRange(tag.At, "a null result is for a function that returns a pointer, and %s does not", fd.Name)
-					case len(tags) > 1:
-						a.errorRange(tag.At, "a #fails on null cannot be combined with others: a pointer has no other values to tell apart")
-					}
-				}
+		if fd, ok := decl.(*ast.FuncDecl); ok && !failingShape(fd) {
+			if message := failsProblem(fd, tag); message != "" {
+				a.errorRange(tag.At, "%s", message)
 			}
 		}
 	case "dynamic":
@@ -517,4 +498,30 @@ func (a *Analyser) checkNoReturn(fd *ast.FuncDecl) {
 
 func pointerRef(ref ast.TypeRef) bool {
 	return len(ref.Layers) > 0 && ref.Layers[0].Pointer
+}
+
+func failsProblem(fd *ast.FuncDecl, tag *ast.Tag) string {
+	tags := failTags(fd)
+	switch {
+	case len(tag.Args) != 2:
+		return "#fails needs the condition and the error kind: #fails(code < 0, errors.Kind.Invalid)"
+	case !fd.Fallible || len(fd.ReturnTypes) != 1:
+		return fmt.Sprintf("#fails tests the result of the call: declare %s with a result that can fail, as in !c_int code", fd.Name)
+	case fd.CVariadic:
+		return "#fails cannot be used on a C variadic function yet"
+	case fd.ResultName == "":
+		return fmt.Sprintf("#fails tests the result by its name: write a name after the type of %s, as in !c_int code", fd.Name)
+	}
+	if _, literal := tag.Args[0].(*ast.NullLiteral); literal {
+		return fmt.Sprintf("write the condition with the name of the result: #fails(%s == null, ...)", fd.ResultName)
+	}
+	if isNullCheck(tag.Args[0], fd.ResultName) {
+		switch {
+		case !pointerRef(fd.ReturnTypes[0]):
+			return fmt.Sprintf("a null result is for a function that returns a pointer, and %s does not", fd.Name)
+		case len(tags) > 1:
+			return "a #fails on null cannot be combined with others: a pointer has no other values to tell apart"
+		}
+	}
+	return ""
 }

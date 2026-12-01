@@ -103,6 +103,7 @@ type FuncDecl struct {
 	CExport     string
 	CVariadic   bool
 	Generated   bool
+	Synthesized bool
 	Instance    string
 	MethodOf    string
 	Inline      bool

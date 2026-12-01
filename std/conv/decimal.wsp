@@ -48,52 +48,87 @@ func (*Decimal dec) setUint(uint m) {
 	dec.trim();
 }
 
-func (*Decimal dec) shiftLeft() {
+const MAX_SHIFT = 59;
+
+func (*Decimal dec) shiftLeftBy(int k) {
+	int extra = (k * 30103) / 100000 + 2;
 	uint carry;
 	for i in (dec.n - 1..=0).step(-1) {
-		uint cur = dec.d[i] * 2 + carry;
-		dec.d[i] = cur % 10;
+		uint cur = (dec.d[i] << k) + carry;
+		dec.d[i + extra] = cur % 10;
 		carry = cur / 10;
 	}
-
-	if carry != 0 {
-		for i in (dec.n - 1..=0).step(-1) => dec.d[i + 1] = dec.d[i];
-		dec.n++;
-		dec.dp++;
-		dec.d[0] = carry;
+	for j in (extra - 1..=0).step(-1) {
+		dec.d[j] = carry % 10;
+		carry /= 10;
 	}
 
+	int lead;
+	loop lead < extra && dec.d[lead] == 0 => lead++;
+	if lead > 0 {
+		for i in 0..dec.n + extra - lead => dec.d[i] = dec.d[i + lead];
+	}
+	dec.n += extra - lead;
+	dec.dp += extra - lead;
 	dec.trim();
 }
 
-func (*Decimal dec) shiftRight() {
-	uint carry;
+func (*Decimal dec) shiftRightBy(int k) {
+	int read;
 	int write;
+	uint n;
+	loop n >> k == 0 {
+		if read >= dec.n {
+			if n == 0 {
+				dec.n = 0;
+				dec.dp = 0;
+				return;
+			}
+			loop n >> k == 0 {
+				n *= 10;
+				read++;
+			}
+			break;
+		}
+		n = n * 10 + dec.d[read];
+		read++;
+	}
+	dec.dp -= read - 1;
 
-	for i in 0..dec.n {
-		uint cur = carry * 10 + dec.d[i];
-		dec.d[i] = cur / 2;
-		carry = cur % 2;
+	uint mask = (1 << k) - 1;
+	loop read < dec.n {
+		uint next = dec.d[read];
+		dec.d[write] = n >> k;
 		write++;
+		n &= mask;
+		n = n * 10 + next;
+		read++;
+	}
+	loop n > 0 {
+		if write < len(dec.d) {
+			dec.d[write] = n >> k;
+			write++;
+		}
+		n &= mask;
+		n *= 10;
 	}
 
 	dec.n = write;
-	if carry != 0 => dec.load(5);
-
-	if dec.d[0] == 0 && dec.n > 1 {
-		for i in 1..dec.n => dec.d[i - 1] = dec.d[i];
-
-		dec.n--;
-		dec.dp--;
-	}
-
 	dec.trim();
 }
 
 func (*Decimal dec) assign(uint m, int e) {
 	dec.setUint(m);
-	for e => dec.shiftLeft();
-	for -e => dec.shiftRight();
+	loop e > 0 {
+		int step = math.min(e, MAX_SHIFT);
+		dec.shiftLeftBy(step);
+		e -= step;
+	}
+	loop e < 0 {
+		int step = math.min(-e, MAX_SHIFT);
+		dec.shiftRightBy(step);
+		e += step;
+	}
 }
 
 func (*Decimal dec) shouldRoundUp(int nd) bool {
@@ -240,13 +275,17 @@ func (*Decimal dec) limit() {
 }
 
 func (*Decimal dec) shift(int k) {
-	for k {
-		dec.shiftLeft();
+	loop k > 0 {
+		int step = math.min(k, MAX_SHIFT);
+		dec.shiftLeftBy(step);
 		dec.limit();
+		k -= step;
 	}
-	for -k {
-		dec.shiftRight();
+	loop k < 0 {
+		int step = math.min(-k, MAX_SHIFT);
+		dec.shiftRightBy(step);
 		dec.limit();
+		k += step;
 	}
 }
 

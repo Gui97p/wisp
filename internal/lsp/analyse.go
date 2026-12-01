@@ -273,8 +273,13 @@ func declarationsOf(program *ast.Program, files map[ast.Declaration]string, path
 func withoutGenerated(decls []ast.Declaration) []ast.Declaration {
 	kept := make([]ast.Declaration, 0, len(decls))
 	for _, d := range decls {
-		if fd, ok := d.(*ast.FuncDecl); ok && fd.Generated {
-			continue
+		if fd, ok := d.(*ast.FuncDecl); ok {
+			if fd.Generated {
+				continue
+			}
+			if fd.Synthesized {
+				fd.Body = nil
+			}
 		}
 		kept = append(kept, d)
 	}

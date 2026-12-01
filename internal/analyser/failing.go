@@ -20,6 +20,10 @@ func (a *Analyser) expandFailing() {
 			out = append(out, d)
 			continue
 		}
+		if a.reportFailsProblems(d, fd) {
+			out = append(out, d)
+			continue
+		}
 		raw, wrapper := a.splitExtern(fd)
 		if wrapper == nil {
 			out = append(out, d)
@@ -35,6 +39,23 @@ func (a *Analyser) expandFailing() {
 	if changed {
 		a.program.Declarations = out
 	}
+}
+
+func (a *Analyser) reportFailsProblems(d ast.Declaration, fd *ast.FuncDecl) bool {
+	if !failingShape(fd) {
+		return false
+	}
+	found := false
+	saved := a.currentFile
+	a.currentFile = a.declFiles[d]
+	for _, tag := range failTags(fd) {
+		if message := failsProblem(fd, tag); message != "" {
+			a.errorRange(tag.At, "%s", message)
+			found = true
+		}
+	}
+	a.currentFile = saved
+	return found
 }
 
 func hasSliceParam(fd *ast.FuncDecl) bool {
@@ -108,6 +129,7 @@ func (a *Analyser) splitExtern(fd *ast.FuncDecl) (*ast.FuncDecl, *ast.FuncDecl) 
 	raw.Reach = ast.ReachNone
 	raw.Doc = ""
 	raw.Tags = nil
+	raw.Generated = true
 	raw.ResultName = ""
 	raw.Params = nil
 	pointer := fails && pointerRef(fd.ReturnTypes[0])
@@ -201,6 +223,7 @@ func (a *Analyser) splitExtern(fd *ast.FuncDecl) (*ast.FuncDecl, *ast.FuncDecl) 
 		}
 		return nil, false
 	}})
+	wrapper.Synthesized = true
 	wrapper.Doc = fd.Doc
 	wrapper.Exported = fd.Exported
 	wrapper.Reach = fd.Reach

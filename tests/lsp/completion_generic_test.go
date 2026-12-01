@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -46,5 +47,68 @@ func TestMissingImportDoesNotSuggestAWrongName(t *testing.T) {
 	}
 	if !imported {
 		t.Error("no quick fix to add the import")
+	}
+}
+
+func TestFailsDiagnostics(t *testing.T) {
+	c := start(t)
+	cases := []struct{ decl, want string }{
+		{"#fails(code < 0, errors.Kind.Invalid)\n\tfunc a(c_int x) !c_int;", "write a name after the type of a"},
+		{"func b(c_int x) c_int code;", "only #fails uses"},
+		{"#fails(null, errors.Kind.NotFound)\n\tfunc c(c_int x) !*c_char found;", "#fails(found == null, ...)"},
+		{"#fails(found == null, errors.Kind.NotFound)\n\t#fails(found == found, errors.Kind.Invalid)\n\tfunc d(c_int x) !*c_char found;", "cannot be combined"},
+		{"#fails(n == null, errors.Kind.NotFound)\n\tfunc e(c_int x) !c_int n;", "returns a pointer"},
+	}
+	for _, tc := range cases {
+		src := "import \"std/errors\";\nextern \"lib_\" {\n\t" + tc.decl + "\n}\nfunc main() {}\n"
+		found := false
+		for _, d := range c.open(map[string]string{"main.wsp": src}).diagnostics() {
+			if d.Severity == 1 && strings.Contains(d.Message, tc.want) {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("no error with %q for:\n%s", tc.want, tc.decl)
+		}
+	}
+
+	valid := "import \"std/errors\";\nextern \"lib_\" {\n\t#fails(code == -1, errors.Kind.NotFound)\n\t#fails(code < -1, errors.Kind.Invalid)\n\tfunc look(c_int x) !c_int code;\n\t#fails(found == null, errors.Kind.NotFound)\n\tfunc find(c_int x) !*c_char found;\n}\nfunc main() {}\n"
+	for _, d := range c.open(map[string]string{"main.wsp": valid}).diagnostics() {
+		if d.Severity == 1 {
+			t.Errorf("a valid declaration reported: %s", d.Message)
+		}
+	}
+}
+
+func TestHoverInsideAnExternFunctionMarksEachField(t *testing.T) {
+	c := start(t)
+	base := "import \"std/errors\";\nextern \"lib_\" {\n\t#fails(code < 0, errors.Kind.Invalid)\n\tfunc checked(c_int value, *c_char name) !c_int code;\n\tfunc sum([]c_int values) c_int;\n}\nfunc main() {}\n"
+	for _, mark := range []string{"c_i¦nt value", "va¦lue", "*c_c¦har", "na¦me", "!c_i¦nt code", "co¦de;", "[]c_i¦nt values", "val¦ues)"} {
+		plain := strings.Replace(mark, "¦", "", 1)
+		at := strings.Index(base, plain)
+		if at < 0 {
+			t.Fatalf("no %q", plain)
+		}
+		src := base[:at] + strings.Replace(mark, "¦", "¦", 1) + base[at+len(plain):]
+		p := c.open(map[string]string{"main.wsp": src})
+		raw := p.c.call("textDocument/hover", p.at())
+		var h struct {
+			Range *struct {
+				Start, End struct{ Line, Character int }
+			} `json:"range"`
+		}
+		json.Unmarshal(raw, &h)
+		if h.Range == nil {
+			t.Errorf("%s: no range", mark)
+			continue
+		}
+		if h.Range.Start.Line != h.Range.End.Line || h.Range.End.Character-h.Range.Start.Character > 8 {
+			t.Errorf("%s: the hover marks %+v, more than the field", mark, h.Range)
+		}
+	}
+
+	name := c.open(map[string]string{"main.wsp": strings.Replace(base, "func checked", "func che¦cked", 1)}).hover()
+	if !strings.Contains(name, "func checked(") || strings.Contains(name, "__wisp") {
+		t.Errorf("the name shows %q", name)
 	}
 }
