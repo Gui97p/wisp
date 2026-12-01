@@ -174,6 +174,9 @@ func (a *Analyser) checkFuncBodyOf(fd *ast.FuncDecl, ft *FuncType, recvType Type
 		a.nakedParams = nakedRegisters(ft, fd)
 		defer func() { a.nakedParams = nil }()
 	}
+	if body == nil {
+		return
+	}
 	a.checkBlock(body)
 	if naked {
 		a.checkNaked(fd)

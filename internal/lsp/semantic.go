@@ -96,8 +96,12 @@ func collectTokens(program *ast.Program, info *analyser.Info, src []byte, path s
 		}
 	}
 
+	sourceLines := splitLines(src)
 	walkTypeRefs(reflect.ValueOf(program), func(ref ast.TypeRef) {
 		if ref.Name == "" || ref.IsFunc || ref.Line == 0 {
+			return
+		}
+		if !textAt(sourceLines, ref.Line, ref.Col+len(ref.Module)+boolInt(ref.Module != ""), ref.Name) {
 			return
 		}
 		if primitiveType(ref.Name) && ref.Module == "" {
@@ -413,4 +417,19 @@ func startsWithDot(src []byte, line, col int) bool {
 		return false
 	}
 	return lines[line-1][col-1] == '.'
+}
+
+func textAt(lines []string, line, col int, text string) bool {
+	if line < 1 || line > len(lines) || col < 1 {
+		return false
+	}
+	l := lines[line-1]
+	return col-1+len(text) <= len(l) && l[col-1:col-1+len(text)] == text
+}
+
+func boolInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }

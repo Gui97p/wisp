@@ -31,6 +31,7 @@ type Parser struct {
 	labelKinds         []labelKind
 	elseColon          bool
 	nameResults        bool
+	externHeader       bool
 	resultNames        []ast.Param
 	results            []ast.Param
 }

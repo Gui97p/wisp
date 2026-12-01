@@ -1,0 +1,13 @@
+#standalone
+
+public enum Ordering int8 {
+	Less = -1;
+	Equal;
+	Greater;
+}
+
+public inline func compare<Orderable T>(T a, b) Ordering => if a < b => .Less : if a > b => .Greater : .Equal;
+public inline func (Ordering o) reverse() Ordering => Ordering(-int(o));
+public inline func (Ordering o) then(Ordering other) Ordering => if o == .Equal => other : o;
+
+public inline func less<Orderable T>(T a, b) bool => a < b;

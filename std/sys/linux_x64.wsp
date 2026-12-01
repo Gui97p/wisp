@@ -433,7 +433,7 @@ internal func getcwd([]byte buf) int {
 	return if r < 0 => r : r - 1;
 }
 
-internal func getenv(string name) ?string {
+internal func getenv(string name) ?string _ {
 	if environ() |env| {
 		for i in 0..=1000000 {
 			if env[i] |entry| {
@@ -446,12 +446,11 @@ internal func getenv(string name) ?string {
 			}
 		}
 	}
-	return null;
 }
 
 internal inline func envOpen(*Env e) => e.index = 0;
 
-internal func envNext(*Env e) ?string {
+internal func envNext(*Env e) ?string _ {
 	if environ() |env| {
 		if env[e.index] |entry| {
 			e.index++;
@@ -460,7 +459,6 @@ internal func envNext(*Env e) ?string {
 			return string(entry[..n]);
 		}
 	}
-	return null;
 }
 
 internal inline func envClose(*Env _e) {}

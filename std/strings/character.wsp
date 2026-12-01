@@ -35,13 +35,13 @@ public inline func lowerByte(byte c) byte => if c in 'A'..='Z' => c + 32 : c;
 /// Returns the value of `c` as a digit in `base`, where `0` to `9` are 0 to 9 and
 /// letters of either case are 10 to 35. The result is null when `c` is not a
 /// digit, when its value is not below `base`, or when `base` is outside 2 to 36.
-public func digitValue(byte c, int base) ?int {
-	if !(base in 2..=36) => return null;
+public func digitValue(byte c, int base) ?int _ {
+	if !(base in 2..=36) => return;
 
 	if c in '0'..='9' {
 		int v = c - '0';
 		if v < base => return v;
-		return null;
+		return;
 	}
 
 	if c in 'a'..='z' => c -= 32;
@@ -50,6 +50,4 @@ public func digitValue(byte c, int base) ?int {
 		int v = c - 'A' + 10;
 		if v < base => return v;
 	}
-
-	return null;
 }

@@ -11,7 +11,7 @@ import (
 var (
 	leadingDot     = regexp.MustCompile(`(^|[^\w)\]"'.!])\.\w*$`)
 	declaredBefore = regexp.MustCompile(`([A-Za-z_][\w.]*)\s+[A-Za-z_]\w*\s*=\s*$`)
-	comparedBefore = regexp.MustCompile(`([A-Za-z_][\w.]*)\s*(==|!=)\s*$`)
+	comparedBefore = regexp.MustCompile(`([A-Za-z_][\w.]*(?:\((?:[^()]|\([^()]*\))*\))?)\s*(==|!=)\s*$`)
 	assignedBefore = regexp.MustCompile(`(^|[^=!<>])\b([A-Za-z_][\w.]*)\s*=\s*$`)
 	armBefore      = regexp.MustCompile(`=>\s*$`)
 	yieldBefore    = regexp.MustCompile(`\byield(?:\s+:\w+)?\s*$`)
@@ -19,6 +19,9 @@ var (
 	returnBefore   = regexp.MustCompile(`\breturn\b[^;]*$`)
 	coalesceBefore = regexp.MustCompile(`([A-Za-z_][\w.]*\s*\((?:[^()]|\([^()]*\))*\))\s*\?\?\s*(?:\|\w+\|\s*)?$`)
 	functionHeader = regexp.MustCompile(`^\s*(?:(?:public|internal|private)\s+)*func\b`)
+	functionArrow  = regexp.MustCompile(`\bfunc\b.*\)\s*!?\s*(?:\(?[\w.*\[\]?, ]+\)?)\s*=>\s*$`)
+	branchEnd      = regexp.MustCompile(`(?:=>|:)\s*$`)
+	ifWord         = regexp.MustCompile(`\bif\b`)
 )
 
 func implicitDotItems(path string, pos protocol.Position, info *analyser.Info) ([]protocol.CompletionItem, bool) {
@@ -80,6 +83,11 @@ func expectedEnum(before, text string, scope *analyser.Scope) analyser.Type {
 		if _, prefix, _, ok := switchHeader(text); ok {
 			tp = contextType(prefix, text, scope)
 		}
+		if tp == nil {
+			tp = ifBranchType(before, text, scope)
+		}
+	case branchEnd.MatchString(before) && ifWord.MatchString(before):
+		tp = ifBranchType(before, text, scope)
 	default:
 		if subject, _, since, ok := switchHeader(text); ok && !strings.Contains(since, "=>") {
 			if subject != "" {
@@ -122,7 +130,28 @@ func yieldType(text string, scope *analyser.Scope) analyser.Type {
 	return nil
 }
 
+func ifBranchType(before, text string, scope *analyser.Scope) analyser.Type {
+	rest := strings.TrimRight(before, " \t")
+	rest = strings.TrimSuffix(rest, "=>")
+	rest = strings.TrimSuffix(rest, ":")
+	found := ifWord.FindAllStringIndex(rest, -1)
+	if len(found) == 0 {
+		return nil
+	}
+	outer := rest[:found[len(found)-1][0]]
+	if tp := contextType(outer, text, scope); tp != nil {
+		return tp
+	}
+	if branchEnd.MatchString(outer) {
+		return ifBranchType(outer, text, scope)
+	}
+	return nil
+}
+
 func contextType(before, text string, scope *analyser.Scope) analyser.Type {
+	if functionArrow.MatchString(before) {
+		return returnType(text, before, scope)
+	}
 	if m := coalesceBefore.FindStringSubmatch(before); m != nil {
 		return exprType(scope, m[1])
 	}
@@ -167,7 +196,7 @@ func exprType(scope *analyser.Scope, text string) analyser.Type {
 		if ft := calleeType(scope, text[:open]); ft != nil && len(ft.Returns) > 0 {
 			return ft.Returns[0]
 		}
-		return nil
+		return genericReturnType(calleeGeneric(scope, text[:open]))
 	}
 	sym, ok := resolveChain(scope, text)
 	if !ok || sym.Kind == analyser.TYPE || sym.Kind == analyser.STRUCT || sym.Kind == analyser.MODULE {
@@ -219,6 +248,17 @@ func calleeGeneric(scope *analyser.Scope, callee string) *analyser.Symbol {
 		return nil
 	}
 	return sym
+}
+
+func genericReturnType(sym *analyser.Symbol) analyser.Type {
+	if sym == nil || sym.Generic == nil || sym.Generic.Func == nil || sym.Generic.Scope == nil {
+		return nil
+	}
+	returns := sym.Generic.Func.ReturnTypes
+	if len(returns) == 0 {
+		return nil
+	}
+	return typeFromText(sym.Generic.Scope, refText(returns[0]))
 }
 
 func genericParamType(sym *analyser.Symbol, arg int) analyser.Type {

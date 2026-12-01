@@ -66,7 +66,7 @@ func (t *X64Target) storeWord(dst Mem, w Operand) {
 		}
 		t.text.printft("mov %s, %d\n", t.memText(dst), o)
 	case Reg:
-		t.text.printft("%s %s, %s\n", mov(o.Reg, o.Size), t.memText(dst), t.ctx.GetRegister(o.Reg, dst.Size))
+		t.text.printft("%s %s, %s\n", mov(o.Reg, dst.Size), t.memText(dst), t.ctx.GetRegister(o.Reg, dst.Size))
 	case Mem:
 		reg := t.ctx.AllocFreeRegister()
 		if reg == x64context.NoReg {

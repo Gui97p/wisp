@@ -8,7 +8,7 @@ inline func<!windows> isSep(byte c) bool => c == '/';
 
 inline func<windows> isLetter(byte c) bool => (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
 
-func<windows> volumeLen(string p) int {
+func<windows> volumeLen(string p) int _ {
 	int l = len(p);
 	if l >= 2 && p[1] == ':' && isLetter(p[0]) => return 2;
 	if l >= 5 && isSep(p[0]) && isSep(p[1]) && !isSep(p[2]) && p[2] != '.' {
@@ -26,7 +26,6 @@ func<windows> volumeLen(string p) int {
 			n++;
 		}
 	}
-	return 0;
 }
 
 inline func<!windows> volumeLen(string _p) int => 0;

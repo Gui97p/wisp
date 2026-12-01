@@ -92,7 +92,7 @@ public func abs<SignedNumber T>(T x) T {
 
 /// Returns the smallest of the arguments. For floats it is NaN when any argument
 /// is NaN, and -0 is smaller than +0.
-public func min<Comparable T>(T first, T ...rest) T {
+public func min<Orderable T>(T first, T ...rest) T {
 	for n in rest {
 		match type first {
 			float, float32, float64 => first = T(minCore(float(first), float(n)));
@@ -104,7 +104,7 @@ public func min<Comparable T>(T first, T ...rest) T {
 
 /// Returns the largest of the arguments. For floats it is NaN when any argument is
 /// NaN, and +0 is larger than -0.
-public func max<Comparable T>(T first, T ...rest) T {
+public func max<Orderable T>(T first, T ...rest) T {
 	for n in rest {
 		match type first {
 			float, float32, float64 => first = T(maxCore(float(first), float(n)));
@@ -118,7 +118,7 @@ public func max<Comparable T>(T first, T ...rest) T {
 /// is below it and `high` when `x` is above it; when `low` is greater than `high`
 /// the result is `high` for every `x` that is not below `low`. For floats it is
 /// NaN when any argument is NaN.
-public func clamp<Number T>(T x, low, high) T {
+public func clamp<Orderable T>(T x, low, high) T {
 	match type x {
 		float, float32, float64 => return T(minCore(maxCore(float(x), float(low)), float(high)));
 		_ => return if x < low => low : (if x > high => high : x);

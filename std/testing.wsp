@@ -66,10 +66,8 @@ public func isClose(float want, float got, float tolerance) bool _ {
 	warn("expected {}, got {}: the difference {} is more than {}\n", want, got, diff, tolerance);
 }
 
-func firstDifference(string a, string b) int {
-	int n = math.min(len(a), len(b));
+func firstDifference(string a, string b) int n = math.min(len(a), len(b)) {
 	for i in 0..n => if a[i] != b[i] => return i;
-	return n;
 }
 
 /// Reports whether the two strings are equal, and prints both and the position
@@ -89,18 +87,17 @@ public func sameValue<Comparable T>(T want, T got) bool _ {
 
 /// Reports whether the two slices have the same items, and prints the lengths, or
 /// the first item that differs, if not.
-public func sameSlice<Comparable T>([]T want, []T got) bool _ {
+public func sameSlice<Comparable T>([]T want, []T got) bool _ = true {
 	if len(want) != len(got) {
 		warn("slices differ in length: expected {}, got {}\n", len(want), len(got));
-		return;
+		return false;
 	}
 	for i in 0..len(want) {
 		if want[i] != got[i] {
 			warn("slices differ at item {}: expected {}, got {}\n", i, want[i], got[i]);
-			return;
+			return false;
 		}
 	}
-	return true;
 }
 
 /// Fails the test if `ok` is false, printing the message given by `args` as
@@ -161,12 +158,11 @@ public func skip(...args) {
 
 /// Returns the allocator a test should use. It tracks every block so `finish`
 /// can find leaks, and it takes its memory from an arena that `finish` releases.
-public func allocator() mem.Allocator {
+public func allocator() mem.Allocator _ = &tracker {
 	if !tracking {
 		tracker.parent = &store;
 		tracking = true;
 	}
-	return &tracker;
 }
 
 /// Checks the allocator of `allocator` at the end of a test. Prints a report and

@@ -59,10 +59,9 @@ public func copy<T>([]T dst, src) int {
 
 /// Whether the two slices have the same length and equal elements, compared
 /// with ==.
-public func equal<Comparable T>([]T a, b) bool {
+public func equal<Comparable T>([]T a, b) bool _ = true {
 	if len(a) != len(b) => return false;
 	for i in 0..len(a) => if a[i] != b[i] => return false;
-	return true;
 }
 
 /// The position of an element equal to `want` in a slice that is already in
@@ -97,4 +96,8 @@ public func max<Orderable T>([]T items) ?T {
 	T m = items[0];
 	for v in items[1..] => if v > m => m = v;
 	return m;
+}
+
+public func isSorted<Orderable T>([]T items) bool _ = true {
+	for i in 1..len(items) => if items[i - 1] > items[i] => return false;
 }

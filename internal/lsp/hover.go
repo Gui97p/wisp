@@ -856,7 +856,25 @@ func variableHover(sym *analyser.Symbol) string {
 		doc = "An error value, or `null` when there is no error."
 	}
 
-	return renderDoc(fmt.Sprintf("%s %s", analyser.TypeText(sym.Type), sym.Name), joinDocs(sym.Doc, doc))
+	name := sym.Name
+	if loweredResultName(name) {
+		name = "_"
+		doc = "The result of the function, which has no name."
+	}
+	return renderDoc(fmt.Sprintf("%s %s", analyser.TypeText(sym.Type), name), joinDocs(sym.Doc, doc))
+}
+
+func loweredResultName(name string) bool {
+	rest, found := strings.CutPrefix(name, "_result")
+	if !found || rest == "" {
+		return false
+	}
+	for _, c := range rest {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 func refText(ref ast.TypeRef) string {

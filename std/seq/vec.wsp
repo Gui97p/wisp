@@ -82,9 +82,8 @@ public func (*Vec<T> l) pop() ?T {
 	int count = len(l.items);
 	if count == 0 => return null;
 
-	T v = l.items[count - 1];
-	l.setLen(count - 1);
-	return v;
+	defer l.setLen(count - 1);
+	return l.items[count - 1];
 }
 
 /// Takes the element at position i out, keeping the order of the others, or
@@ -93,10 +92,11 @@ public func (*Vec<T> l) remove(int i) ?T {
 	int count = len(l.items);
 	if i < 0 || i >= count => return null;
 
-	T v = l.items[i];
-	if i < count - 1 => mem.move(&l.items[i], &l.items[i + 1], (count - i - 1) * int(sizeof(T)));
-	l.setLen(count - 1);
-	return v;
+	defer {
+		if i < count - 1 => mem.move(&l.items[i], &l.items[i + 1], (count - i - 1) * int(sizeof(T)));
+		l.setLen(count - 1);
+	}
+	return l.items[i];
 }
 
 /// The element at position i, or null when there is none there.
@@ -117,10 +117,8 @@ public inline func (*Vec<T> l) len() int => len(l.items);
 public inline func (*Vec<T> l) clone() !Vec<T> => l.cloneIn(l.source())!;
 
 /// Like clone, with the memory taken from another allocator.
-public func (*Vec<T> l) cloneIn(mem.Allocator a) !Vec<T> {
-	Vec<T> copy = .{parent: a};
+public func (*Vec<T> l) cloneIn(mem.Allocator a) !Vec<T> copy = .{parent: a} {
 	copy.extend(l.items)!;
-	return copy;
 }
 
 /// Gives the memory back. The list is empty afterwards, and can be used again.
@@ -152,9 +150,8 @@ public struct VecIter<T> {
 /// Gives the next element, copied, or null after the last one.
 public func (*VecIter<T> it) next() ?T {
 	if it.at >= len(it.items) => return null;
-	T v = it.items[it.at];
-	it.at++;
-	return v;
+	defer it.at++;
+	return it.items[it.at];
 }
 
 /// Starts a walk over the elements, so `for x in list` and `for i, x in list` go

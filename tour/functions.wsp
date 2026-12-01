@@ -102,6 +102,24 @@ func forwarding() {
 // have run, so a defer can change a result, while `return a + 1;` fixes its
 // value before them. After `=>`, a call that gives nothing is a statement and the function
 // then gives back its variables; anything else is the value to return.
+//
+// A result starts at zero, or at the value written after `=`: `bool ok = true`.
+// The value is worked out when the function starts and can use the parameters. It
+// is the way to write a check that holds unless something shows otherwise, such
+// as `isSorted`, whose result stays true and only a `return false;` changes it.
+// A result named `_` can have one too, and an extern function cannot, since its
+// result comes from C. The body of such a function is a block, never `=>`: after
+// `=>` the value is what follows, so a result that already has a value written
+// would read as if the body were it. A struct literal as the value goes in
+// parentheses, as in the condition of an `if`.
+
+func allBelow([]int items, int limit) bool _ = true {
+	for item in items => if item >= limit => return false;
+}
+
+func lastIndex([]int items, int want) int found = -1 {
+	for i, item in items => if item == want => found = i;
+}
 
 func divmod(int a, b) (int quotient, int rest) {
 	quotient = a / b;
@@ -125,6 +143,11 @@ func filled(*Pair p, int v) {
 func newPair(int v) Pair p => filled(&p, v);
 
 func named() {
+	[3]int numbers = .{4, 9, 4};
+	bool small = allBelow(numbers[..], 10);  // true
+	bool tiny = allBelow(numbers[..], 5);  // false
+	int last = lastIndex(numbers[..], 4);  // 2
+	int none = lastIndex(numbers[..], 7);  // -1
 	let q, r = divmod(17, 5);  // 3, 2
 	let one, rest = firstOnly(9);  // 1, 9
 	let skipped, tenfold = firstOnly(2);  // 0, 20

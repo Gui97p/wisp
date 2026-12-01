@@ -1,6 +1,8 @@
 package lsp
 
 import (
+	"bytes"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -30,6 +32,9 @@ func TestFuzzTruncatedRealFiles(t *testing.T) {
 	if len(paths) == 0 {
 		t.Skip("no files")
 	}
+	var logged bytes.Buffer
+	log.SetOutput(&logged)
+	defer log.SetOutput(os.Stderr)
 	c := start(t)
 	for _, path := range paths {
 		raw, err := os.ReadFile(path)
@@ -48,6 +53,9 @@ func TestFuzzTruncatedRealFiles(t *testing.T) {
 				pr.completion()
 				pr.definition()
 				pr.semanticTokens()
+			}
+			if strings.Contains(logged.String(), "analyser panic") {
+				t.Fatalf("%s: the analyser panicked on a cut of %d bytes:\n%s", name, len(text), logged.String())
 			}
 			if t.Failed() {
 				t.Fatalf("%s: cut %d of %d bytes", name, i, len(text))

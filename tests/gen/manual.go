@@ -13850,6 +13850,160 @@ func main() {
     check(uint64(Wide.Big) == 9223372036854775807, "an unsigned 64 bit enum");
 }
 `, expected: []string{"the size follows the integer type", "a small enum packs next to other fields", "fields of a small enum keep their values", "members count up from the last value", "match over an enum with an integer type", "name works with an integer type", "an array of a small enum is one byte per item", "conversion from and to the integer type", "an unsigned 64 bit enum"}},
+	{dir: "named_result_start", src: `func sorted(int ...xs) bool _ = true {
+    for i in 1..len(xs) => if xs[i - 1] > xs[i] => return false;
+}
+
+func find([]int items, int want) int index = -1 {
+    for i, item in items {
+        if item == want {
+            return i;
+        }
+    }
+}
+
+func stats([]int items) (int total = 0, int best = -1) {
+    for item in items {
+        total += item;
+        if item > best {
+            best = item;
+        }
+    }
+}
+
+func scaled(int base) int result = base * 2 {
+    result += 1;
+}
+
+struct Pair {
+    int a;
+    int b;
+}
+
+func pair(int n) Pair p = (Pair{a: n, b: n + 1}) {
+    p.b *= 10;
+}
+
+interface Shape {
+    func area() int;
+}
+
+struct Square implements Shape {
+    int side;
+}
+
+func (*Square s) area() int => s.side * s.side;
+
+Square unit = Square{side: 4};
+
+func shape() Shape _ = &unit {
+}
+
+func shapeOr(int n) Shape chosen = &unit {
+    if n > 0 {
+        return &unit;
+    }
+}
+
+func main() {
+    check(shape().area() == 16 && shapeOr(0).area() == 16 && shapeOr(1).area() == 16, "a result with no zero value needs its starting value");
+    check(sorted(1, 2, 3) && !sorted(1, 3, 2) && sorted(), "a result that starts true, left as it is when nothing returns");
+    [3]int items = .{4, 5, 6};
+    check(find(items[..], 5) == 1 && find(items[..], 9) == -1, "a result that starts at -1");
+    [3]int more = .{3, 9, 2};
+    let total, best = stats(more[..]);
+    check(total == 14 && best == 9, "several results with their own starting values");
+    [0]int empty;
+    let none, low = stats(empty[..]);
+    check(none == 0 && low == -1, "nothing changes the starting values");
+    check(scaled(5) == 11, "the starting value can use a parameter");
+    Pair made = pair(4);
+    check(made.a == 4 && made.b == 50, "a struct result with a starting value");
+}
+`, expected: []string{"a result with no zero value needs its starting value", "a result that starts true, left as it is when nothing returns", "a result that starts at -1", "several results with their own starting values", "nothing changes the starting values", "the starting value can use a parameter", "a struct result with a starting value"}},
+	{dir: "struct_float32_by_value", src: `struct Vec2 {
+    float32 x, y;
+}
+
+struct Vec3 {
+    float32 x, y, z;
+}
+
+struct Vec4 {
+    float32 x, y, z, w;
+}
+
+struct Mixed {
+    float32 a;
+    int32 n;
+    float32 b;
+}
+
+struct Pair {
+    int32 n;
+    float32 f;
+}
+
+struct Wide3 {
+    float x, y, z;
+}
+
+struct Holder {
+    Vec3 v;
+    int tag;
+}
+
+func vec2(float32 a, float32 b) Vec2 => Vec2{x: a, y: b};
+func vec3(float32 a, float32 b, float32 c) Vec3 => Vec3{x: a, y: b, z: c};
+func vec4(float32 a, float32 b, float32 c, float32 d) Vec4 => Vec4{x: a, y: b, z: c, w: d};
+func mixed(float32 a, int32 n, float32 b) Mixed => Mixed{a: a, n: n, b: b};
+func pair(int32 n, float32 f) Pair => Pair{n: n, f: f};
+func wide3(float a, float b, float c) Wide3 => Wide3{x: a, y: b, z: c};
+func holder(Vec3 v, int tag) Holder => Holder{v: v, tag: tag};
+
+func add3(Vec3 a, Vec3 b) Vec3 => Vec3{x: a.x + b.x, y: a.y + b.y, z: a.z + b.z};
+func scale3(Vec3 a, float32 k) Vec3 {
+    Vec3 r = Vec3{x: a.x * k, y: a.y * k, z: a.z * k};
+    return r;
+}
+func sum4(Vec4 a) float32 => a.x + a.y + a.z + a.w;
+
+func main() {
+    Vec2 p = vec2(1.5, 2.5);
+    check(p.x == 1.5 && p.y == 2.5, "two float32 come back in one register");
+
+    Vec3 v = vec3(1.0, 2.0, 3.0);
+    check(v.x == 1.0 && v.y == 2.0 && v.z == 3.0, "three float32 come back in two registers");
+
+    Vec4 q = vec4(1.0, 2.0, 3.0, 4.0);
+    check(q.x == 1.0 && q.w == 4.0 && sum4(q) == 10.0, "four float32 come back in two registers");
+
+    Mixed m = mixed(0.5, 7, 1.5);
+    check(m.a == 0.5 && m.n == 7 && m.b == 1.5, "float32 and int32 mixed in a struct");
+
+    Pair pr = pair(9, 2.25);
+    check(pr.n == 9 && pr.f == 2.25, "an int32 and a float32 share one register class");
+
+    Wide3 w = wide3(1.0, 2.0, 3.0);
+    check(w.x == 1.0 && w.y == 2.0 && w.z == 3.0, "three float64 come back through memory");
+
+    Vec3 s = add3(v, vec3(10.0, 20.0, 30.0));
+    check(s.x == 11.0 && s.y == 22.0 && s.z == 33.0, "a Vec3 goes in and comes out");
+
+    Vec3 k = scale3(s, 2.0);
+    check(k.x == 22.0 && k.y == 44.0 && k.z == 66.0, "a Vec3 built in a local and returned");
+
+    Holder h = holder(v, 5);
+    check(h.v.z == 3.0 && h.tag == 5, "a Vec3 inside a larger struct");
+
+    Vec3 chained = add3(scale3(v, 2.0), scale3(v, 3.0));
+    check(chained.x == 5.0 && chained.y == 10.0 && chained.z == 15.0, "calls that return a Vec3 nest");
+
+    Vec3 again = v;
+    again = vec3(7.0, 8.0, 9.0);
+    check(again.z == 9.0 && v.z == 3.0, "assigning a returned Vec3 to an existing one");
+}
+`, expected: []string{"two float32 come back in one register", "three float32 come back in two registers", "four float32 come back in two registers", "float32 and int32 mixed in a struct", "an int32 and a float32 share one register class", "three float64 come back through memory", "a Vec3 goes in and comes out", "a Vec3 built in a local and returned", "a Vec3 inside a larger struct", "calls that return a Vec3 nest", "assigning a returned Vec3 to an existing one"}},
 	{dir: "variadic_spread", src: `func total(int base, int ...rest) int {
     int sum = base;
     for _i, v in rest {

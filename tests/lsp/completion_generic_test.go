@@ -1,7 +1,10 @@
 package lsp
 
 import (
+	"bytes"
 	"encoding/json"
+	"log"
+	"os"
 	"strings"
 	"testing"
 )
@@ -137,6 +140,77 @@ func TestEnumIntegerTypeDiagnostics(t *testing.T) {
 	for _, d := range c.open(map[string]string{"main.wsp": "enum Flag uint8 {\n\tOff;\n\tOn = 200;\n}\nenum Level int8 {\n\tLow = -3;\n\tHigh;\n}\nfunc main() {\n\tFlag f = .On;\n\tLevel l = .Low;\n\tint n = int(f) + int(l);\n}\n"}).diagnostics() {
 		if d.Severity == 1 {
 			t.Errorf("a valid enum reported: %s", d.Message)
+		}
+	}
+}
+
+func TestDotCompletionInsideConditionalValues(t *testing.T) {
+	var logged bytes.Buffer
+	log.SetOutput(&logged)
+	defer log.SetOutput(os.Stderr)
+	c := start(t)
+	pre := "enum Ordering {\n\tLess = -1;\n\tEqual;\n\tGreater;\n}\n"
+	bodies := []string{
+		"public func compare<Orderable T>(T a, b) Ordering => if a < b => .¦\n",
+		"func a(int x, int y) Ordering => if x < y => .Less : .¦\n",
+		"func b(int x, int y) Ordering => if x < y => .Less : if x == y => .Equal : .¦\n",
+		"func c(int x, int y) Ordering {\n\treturn if x < y => .¦\n}\n",
+		"func d(int x, int y) Ordering {\n\tOrdering o = if x < y => .¦\n\treturn o;\n}\n",
+		"func e(int x) Ordering => match x {\n\t1 => .¦\n\t_ => .Equal;\n}\n",
+	}
+	for _, body := range bodies {
+		got := c.open(map[string]string{"main.wsp": pre + body + "func main() {}\n"}).completion()
+		if strings.Join(got, ",") != "Less,Equal,Greater" {
+			t.Errorf("%q gave %v", body, got)
+		}
+	}
+	if strings.Contains(logged.String(), "analyser panic") {
+		t.Errorf("the analyser panicked on an unfinished generic function:\n%s", logged.String())
+	}
+	notEnum := c.open(map[string]string{"main.wsp": pre + "func f(int x) int => if x < 1 => .¦\n"}).completion()
+	if len(notEnum) != 0 {
+		t.Errorf("an int branch offered %v", notEnum)
+	}
+}
+
+func TestDotCompletionAfterAGenericCall(t *testing.T) {
+	c := start(t)
+	pre := "enum Ordering {\n\tLess = -1;\n\tEqual;\n\tGreater;\n}\nfunc compare<Orderable T>(T a, b) Ordering => if a < b => .Less : if a > b => .Greater : .Equal;\n"
+	bodies := []string{
+		"func main() {\n\tmatch compare(5, 2) {\n\t\t.Greater => return;\n\t\t.¦\n\t}\n}\n",
+		"func main() {\n\tmatch compare(5, 2) {\n\t\t.¦\n\t}\n}\n",
+		"func main() {\n\tif compare(1, 2) == .¦\n}\n",
+		"func main() {\n\tif compare(1, 2) != .¦\n}\n",
+	}
+	for _, body := range bodies {
+		got := c.open(map[string]string{"main.wsp": pre + body}).completion()
+		if strings.Join(got, ",") != "Less,Equal,Greater" {
+			t.Errorf("%q gave %v", body, got)
+		}
+	}
+	std := "import \"std/cmp\";\nfunc main() {\n\tmatch cmp.compare(5, 2) {\n\t\t.¦\n\t}\n}\n"
+	if got := c.open(map[string]string{"main.wsp": std}).completion(); strings.Join(got, ",") != "Less,Equal,Greater" {
+		t.Errorf("a generic function of another module gave %v", got)
+	}
+}
+
+func TestResultWithAStartingValueNeedsABlock(t *testing.T) {
+	c := start(t)
+	arrow := "func a(int n) int r = n * 2 => r += 1;\nfunc main() {}\n"
+	found := false
+	for _, d := range c.open(map[string]string{"main.wsp": arrow}).diagnostics() {
+		if d.Severity == 1 && strings.Contains(d.Message, "needs a block") {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("a result with a starting value and => was accepted")
+	}
+
+	valid := "func a(int n) int r = n * 2 {\n\tr += 1;\n}\nfunc b(int n) int => n + 1;\nfunc c(int n) int plain => n + 1;\nfunc main() {}\n"
+	for _, d := range c.open(map[string]string{"main.wsp": valid}).diagnostics() {
+		if d.Severity == 1 {
+			t.Errorf("a valid declaration reported: %s", d.Message)
 		}
 	}
 }

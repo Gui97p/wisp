@@ -18,9 +18,8 @@ public inline func builder(mem.Allocator parent) Builder => .{bytes: seq.vec<byt
 /// Adds all of `data` at the end and returns its length. When the memory cannot
 /// grow it fails with the error of the allocator and the builder is left as it
 /// was.
-public func (*Builder b) write([]byte data) !int {
+public func (*Builder b) write([]byte data) !int _ = len(data) {
 	b.bytes.extend(data)!;
-	return len(data);
 }
 
 /// Makes room for `n` more bytes, so that the next writes up to that size cannot

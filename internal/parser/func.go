@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"github.com/Gui97p/wisp/internal/ast"
 	"github.com/Gui97p/wisp/internal/lexer"
+	"slices"
 )
 
 func (p *Parser) parseFuncDeclaration() *ast.FuncDecl {
@@ -278,6 +279,13 @@ func (p *Parser) parseFunc(extern bool) *ast.FuncDecl {
 	p.results = lowered
 	defer func() { p.results = previous }()
 
+	if p.peek.Type == lexer.TOKEN_ARROW && slices.ContainsFunc(lowered, func(r ast.Param) bool { return r.Init != nil }) {
+		p.advance()
+		p.error("a result with a starting value needs a block: after `=>` the reader takes what follows as the value of the result, and here it is only what the function does")
+		p.skipDeclaration()
+		return nil
+	}
+
 	if p.peek.Type == lexer.TOKEN_ARROW {
 		p.advance()
 		line, col := p.current.Line, p.current.Column
@@ -470,7 +478,23 @@ func (p *Parser) parseResultName(ref *ast.TypeRef, named bool) bool {
 	if name != "_" && !p.checkReservedName(name) {
 		return false
 	}
-	p.resultNames = append(p.resultNames, ast.Param{Name: name, Type: *ref, Line: line, Col: col, EndLine: endLine, EndCol: endCol})
+	result := ast.Param{Name: name, Type: *ref, Line: line, Col: col, EndLine: endLine, EndCol: endCol}
+	if p.peek.Type == lexer.TOKEN_ASSIGN {
+		if p.externHeader {
+			p.error("the result of an extern function has no starting value: C gives it")
+			return false
+		}
+		p.advance()
+		p.advance()
+		prevStruct := p.allowStructLiteral
+		p.allowStructLiteral = false
+		result.Init = p.parseExpression()
+		p.allowStructLiteral = prevStruct
+		if result.Init == nil {
+			return false
+		}
+	}
+	p.resultNames = append(p.resultNames, result)
 	return true
 }
 
@@ -479,6 +503,8 @@ func (p *Parser) parseReturnTypes(header, extern bool) []ast.TypeRef {
 	named := p.nameResults
 	p.nameResults = false
 	p.resultNames = nil
+	p.externHeader = extern
+	defer func() { p.externHeader = false }()
 
 	if p.current.Type == lexer.TOKEN_LPAREN {
 		if p.looksLikeFuncTypeReturn(header, extern) {
@@ -647,7 +673,12 @@ func (p *Parser) resultIdents(results []ast.Param, line, col int) []ast.Expressi
 func (p *Parser) lowerResults(body *ast.BlockStmt, results []ast.Param) {
 	var prelude []ast.Statement
 	for _, result := range results {
+		init := result.Init
+		result.Init = nil
 		decl := &ast.VarStmt{Vars: []ast.Param{result}, Result: true, Named: true}
+		if init != nil {
+			decl.Values = []ast.Expression{init}
+		}
 		decl.SetPos(result.Line, result.Col)
 		decl.SetEndPos(result.EndLine, result.EndCol)
 		prelude = append(prelude, decl)

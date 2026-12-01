@@ -3,39 +3,33 @@ import "std/math";
 /// Returns the byte index of the first occurrence of `sub` in `s`, or null when
 /// there is none. An empty `sub` is found at index 0.
 #must_use
-public func indexOf(string s, sub) ?int {
+public func indexOf(string s, sub) ?int _ {
 	if sub == "" => return 0;
-	if len(sub) > len(s) => return null;
+	if len(sub) > len(s) => return;
 
 	int subLen = len(sub);
 	int limit = len(s) - subLen;
 
 	for i in 0..=limit => if s[i..i + len(sub)] == sub => return i;
-	return null;
 }
 
 /// Returns the byte index of the last occurrence of `sub` in `s`, or null when
 /// there is none. An empty `sub` is found at `len(s)`.
 #must_use
-public func lastIndexOf(string s, sub) ?int {
+public func lastIndexOf(string s, sub) ?int last {
 	if sub == "" => return len(s);
-	if len(sub) > len(s) => return null;
+	if len(sub) > len(s) => return;
 
 	int subLen = len(sub);
 	int limit = len(s) - subLen;
 
-	?int last = null;
 	for i in 0..=limit => if s[i..i + len(sub)] == sub => last = i;
-	return last;
 }
 
 /// Returns the index of the first byte equal to `c` in `s`, or null when there is
 /// none.
 #must_use
-public func indexOfByte(string s, byte c) ?int {
-	for i, ch in s => if c == ch => return i;
-	return null;
-}
+public func indexOfByte(string s, byte c) ?int _ => for i, ch in s => if c == ch => return i;
 /// Returns the index of the last byte equal to `c` in `s`, or null when there is
 /// none.
 #must_use
@@ -75,7 +69,7 @@ public inline func endsWith(string s, suffix) bool {
 /// equal to or greater than `b`. A string that is a prefix of another is the
 /// smaller one.
 #must_use
-public func compare(string a, b) int {
+public func compare(string a, b) int _ {
 	int lenA = len(a);
 	int lenB = len(b);
 	int n = math.min(lenA, lenB);
@@ -87,8 +81,6 @@ public func compare(string a, b) int {
 
 	if lenA < lenB => return -1;
 	if lenA > lenB => return 1;
-
-	return 0;
 }
 
 /// Reports whether `a` and `b` are equal when ASCII letters are compared without

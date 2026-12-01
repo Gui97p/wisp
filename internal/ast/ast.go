@@ -232,6 +232,7 @@ type Param struct {
 	Variadic bool
 	Any      bool
 	Const    bool
+	Init     Expression
 	Doc      string
 	Reach    int
 

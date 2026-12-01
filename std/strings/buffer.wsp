@@ -2,9 +2,8 @@ import "std/mem";
 
 /// Copies `p` to the start of `buf` and returns how many bytes that is. The room
 /// is the caller's business: the producers below always allocate enough.
-internal inline func copy([]byte buf, string p) int {
+internal inline func copy([]byte buf, string p) int _ = len(p) {
 	mem.copy(buf, (*byte)(p), len(p));
-	return len(p);
 }
 
 /// Joins `parts` one after another into a new string, allocated from `a`. The
@@ -18,10 +17,7 @@ public func concat(mem.Allocator a, string ...parts) !string {
 	}
 	if total == 0 => return "";
 	[]byte buf = mem.makeDirty<byte>(a, total)!;
-	total = 0;
-	for part in parts {
-		total += copy(buf[total..], part);
-	}
+	total = 0; for part in parts => total += copy(buf[total..], part);
 	return string(buf);
 }
 
@@ -54,11 +50,7 @@ public func rep(mem.Allocator a, string s, int n) !string {
 	if n <= 0 => return "";
 	[]byte buf = mem.makeDirty<byte>(a, len(s) * n)!;
 
-	int total;
-	for n {
-		total += copy(buf[total..], s);
-	}
-
+	int total; for n => total += copy(buf[total..], s);
 	return string(buf);
 }
 
@@ -99,18 +91,13 @@ public func replace(mem.Allocator a, string s, old, new, int n) !string {
 /// allocator.
 public func upper(mem.Allocator a, string s) !string {
 	[]byte buf = mem.makeDirty<byte>(a, len(s))!;
-	for i, c in s {
-		buf[i] = upperByte(c);
-	}
+	for i, c in s => buf[i] = upperByte(c);
 	return string(buf);
 }
 /// Makes the ASCII lowercase letters in `buf` uppercase, in place, and returns
 /// the bytes as a string that shares memory with `buf`.
-public inline func toUpper([]byte buf) string {
-	for i, c in buf {
-		buf[i] = upperByte(c);
-	}
-	return string(buf);
+public inline func toUpper([]byte buf) string _ = string(buf) {
+	for i, c in buf => buf[i] = upperByte(c);
 }
 
 /// Makes a new string from `s` with the ASCII uppercase letters made lowercase,
@@ -119,18 +106,13 @@ public inline func toUpper([]byte buf) string {
 /// allocator.
 public func lower(mem.Allocator a, string s) !string {
 	[]byte buf = mem.makeDirty<byte>(a, len(s))!;
-	for i, c in s {
-		buf[i] = lowerByte(c);
-	}
+	for i, c in s => buf[i] = lowerByte(c);
 	return string(buf[..len(s)]);
 }
 /// Makes the ASCII uppercase letters in `buf` lowercase, in place, and returns
 /// the bytes as a string that shares memory with `buf`.
-public inline func toLower([]byte buf) string {
-	for i, c in buf {
-		buf[i] = lowerByte(c);
-	}
-	return string(buf);
+public inline func toLower([]byte buf) string _ = string(buf) {
+	for i, c in buf => buf[i] = lowerByte(c);
 }
 
 /// Splits `s` at every occurrence of `sep` into a new slice of pieces, allocated
