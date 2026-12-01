@@ -20056,10 +20056,18 @@ func main() {
     check(math.isClose(1.0, 1.0000001, 1e-3, 0.0) && !math.isClose(1.0, 1.1, 1e-3, 0.0) && math.isClose(1000000.0, 1000001.0, 0.0, 1e-5), "isClose with absolute and relative tolerance");
     check(math.isClose(math.inf(1), math.inf(1), 0.0, 0.0) && !math.isClose(math.inf(1), math.inf(-1), 1.0, 1.0) && !math.isClose(math.nan(), math.nan(), 1.0, 1.0), "isClose with infinities and NaN");
     check(math.isClose(float32(0.1), float32(0.1) + 1e-9, 1e-6, 0.0), "isClose on float32");
+    check(math.expDecay(10.0, 0.0, 1.0, 0.0) == 10.0 && math.expDecay(10.0, 0.0, 0.0, 5.0) == 10.0, "expDecay without time or decay stays");
+    check(math.isClose(math.expDecay(10.0, 0.0, 1.0, 1.0), 10.0 * math.exp(-1.0), 1e-12, 0.0), "expDecay goes toward the target");
+    check(math.isClose(math.expDecay(math.expDecay(8.0, 2.0, 0.7, 1.0), 2.0, 0.7, 1.0), math.expDecay(8.0, 2.0, 0.7, 2.0), 1e-12, 0.0), "expDecay does not depend on the frame rate");
+    check(math.expDecay(float32(1.0), float32(3.0), float32(0.0), float32(1.0)) == float32(1.0), "expDecay on float32");
 }
-`, expected: []string{"fract is never negative", "step", "smoothstep ends and middle", "smoothstep inside a range", "floorDiv rounds down", "floorDiv on narrow and unsigned types", "floorDiv goes with mod", "wrap of floats", "wrap of floats in another range and float32", "wrap of integers", "pingPong", "moveTowards", "radians and degrees", "wrapAngle at the seam", "wrapAngle inside the range", "angleDelta takes the short way round", "lerpAngle does not go the long way", "isClose with absolute and relative tolerance", "isClose with infinities and NaN", "isClose on float32"}},
+`, expected: []string{"fract is never negative", "step", "smoothstep ends and middle", "smoothstep inside a range", "floorDiv rounds down", "floorDiv on narrow and unsigned types", "floorDiv goes with mod", "wrap of floats", "wrap of floats in another range and float32", "wrap of integers", "pingPong", "moveTowards", "radians and degrees", "wrapAngle at the seam", "wrapAngle inside the range", "angleDelta takes the short way round", "lerpAngle does not go the long way", "isClose with absolute and relative tolerance", "isClose with infinities and NaN", "isClose on float32", "expDecay without time or decay stays", "expDecay goes toward the target", "expDecay does not depend on the frame rate", "expDecay on float32"}},
 
 	{dir: "errors_more", src: `import "std/errors";
+
+enum Problem {
+    Bad = 1;
+}
 
 func range3(int i) ! {
     errors.ensureIndex(i, 3)!;
@@ -20102,7 +20110,97 @@ func main() {
     check(errors.first() == null && errors.first(nothing, nothing) == null, "first of no errors");
     check(errors.first(nothing, one, two) == one && errors.first(two, one) == two, "first is the first that is not null");
     check(errors.invalidInput(errors.range("r")) && errors.invalidInput(errors.overflow("o")) && !errors.invalidInput(errors.notFound("n")) && !errors.invalidInput(nothing), "invalidInput");
+    Error enumFail = error(Problem.Bad);
+    check(errors.kindName(errors.notFound("x")) == "NotFound" && errors.kindName(nothing) == "" && errors.kindName(enumFail) == "main.Problem", "kindName");
     check(errors.exhausted(errors.noSpace("s")) && errors.exhausted(errors.busy("b")) && !errors.exhausted(errors.invalid("i")) && !errors.exhausted(nothing), "exhausted");
 }
-`, expected: []string{"ensureIndex", "ensureRange is open at the top", "required gives the value or fails", "ensuref keeps the kind and writes the message", "ensuref with a plain message", "first of no errors", "first is the first that is not null", "invalidInput", "exhausted"}},
+`, expected: []string{"ensureIndex", "ensureRange is open at the top", "required gives the value or fails", "ensuref keeps the kind and writes the message", "ensuref with a plain message", "first of no errors", "first is the first that is not null", "invalidInput", "kindName", "exhausted"}},
+
+	{dir: "result_alias_callee", src: `struct Big {
+    [500000]int v;
+}
+
+struct Pair {
+    int a;
+    int b;
+    [4]int rest;
+}
+
+func fill(*Big b, int x) {
+    b.v[0] = x;
+    b.v[499999] = x + 1;
+}
+
+func make(int x) Big b {
+    fill(&b, x);
+    b.v[1] = x * 2;
+}
+
+func early(int x) Big b {
+    b.v[0] = x;
+    if x > 5 => return;
+    b.v[2] = 7;
+}
+
+func plain(int x) Pair p {
+    p.a = x;
+    p.rest[3] = x + 1;
+    if x == 0 => return p;
+    p.b = x * 3;
+}
+
+func nested(int x) Pair p {
+    p = plain(x + 1);
+    p.a += 100;
+}
+
+func caseAssign() bool {
+    Pair p = plain(1);
+    p = plain(7);
+    Pair q;
+    q = plain(2);
+    q = plain(q.a + 5);
+    return p.a == 7 && p.b == 21 && q.a == 7 && q.b == 21 && q.rest[3] == 8;
+}
+
+func take(*Pair p) int => p.a;
+
+func caseEscaping() bool {
+    Pair p = plain(3);
+    int seen = take(&p);
+    p = plain(seen + 1);
+    return p.a == 4 && p.b == 12;
+}
+
+func caseBigAssign() bool {
+    Big a = make(1);
+    a = make(2);
+    return a.v[0] == 2 && a.v[1] == 4 && a.v[499999] == 3;
+}
+
+func caseBig() bool {
+    Big a = make(5);
+    return a.v[0] == 5 && a.v[1] == 10 && a.v[499999] == 6;
+}
+
+func caseEarly() bool {
+    Big a = early(9);
+    Big b = early(2);
+    return a.v[0] == 9 && a.v[2] == 0 && b.v[0] == 2 && b.v[2] == 7;
+}
+
+func main() {
+    check(caseBig(), "a named result of a function that is not inline is written where the caller wants it");
+    check(caseEarly(), "a bare return in the middle of such a function");
+    Pair p = plain(4);
+    check(p.a == 4 && p.b == 12 && p.rest[3] == 5, "a small struct result");
+    Pair z = plain(0);
+    check(z.a == 0 && z.b == 0 && z.rest[3] == 1, "a result returned by its name");
+    check(caseAssign(), "an assignment of a call to a variable writes the result in place");
+    check(caseEscaping(), "an assignment to a variable whose address was taken keeps a temporary");
+    check(caseBigAssign(), "an assignment of a big result in place");
+    Pair n = nested(1);
+    check(n.a == 102 && n.b == 6 && n.rest[3] == 3, "a result assigned from another call");
+}
+`, expected: []string{"a named result of a function that is not inline is written where the caller wants it", "a bare return in the middle of such a function", "a small struct result", "a result returned by its name", "an assignment of a call to a variable writes the result in place", "an assignment to a variable whose address was taken keeps a temporary", "an assignment of a big result in place", "a result assigned from another call"}},
 }

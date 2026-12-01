@@ -17,6 +17,9 @@ import "std/fmt";
 //
 // The type of a parameter comes first, and `a, b` share the type written before
 // them. A function made of a single expression can use `=>` instead of a block.
+// A function with no result takes a statement after `=>`, and a value that the
+// statement gives is dropped: `func clear() => count = 0;`, or
+// `func log(string text) => out.write(text)!;`.
 
 func add(int a, b) int {
 	return a + b;

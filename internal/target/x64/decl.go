@@ -369,6 +369,16 @@ func (t *X64Target) compileFuncBody(name, display string, entry, cabi bool, para
 		t.text.printft("mov %s, rdi\n", t.memText(t.hidden))
 	}
 
+	t.funcBody = body
+	t.escapes = nil
+	t.resultAlias = nil
+	if sret && !fallible && !cabi && !entry && len(returns) == 1 {
+		if named := t.aliasableResult(body, returns[0]); named != nil {
+			t.resultAlias = named
+			t.ctx.Alias(named, 0)
+		}
+	}
+
 	t.collectVariables(body)
 	taken := t.nativeRegisters(body)
 	if t.optimize {

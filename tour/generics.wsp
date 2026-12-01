@@ -233,6 +233,30 @@ func types() {
 	int missingValue = missing.orElse(-1);  // -1
 }
 
+// ---------------------------------------------------------------------------
+// 7. A type that only the result mentions
+// ---------------------------------------------------------------------------
+//
+// The type arguments of a call come from the arguments. When a type parameter
+// appears only in the result, as in `zero<T>()`, the call has nothing to read it
+// from, so it takes the type of what receives the value: a variable with a type,
+// a `return` of a function with a known result, or a default after `??`. Where
+// nothing says it, write the type: `zero<int>()`.
+
+func zero<T>() T {
+	T value;
+	return value;
+}
+
+func zeroFloat() float => zero();
+
+func results() {
+	int count = zero();  // 0
+	float ratio = zero();  // 0
+	float again = zeroFloat();  // 0
+	bool flag = zero<bool>();  // false
+}
+
 public func demo() {
 	functions();
 	lists();
@@ -240,4 +264,5 @@ public func demo() {
 	rings();
 	choosing();
 	types();
+	results();
 }

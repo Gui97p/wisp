@@ -9,6 +9,7 @@
 // the value that line gives.
 
 import "std/fmt";
+import "std/math";
 
 // ---------------------------------------------------------------------------
 // 1. Literals and arithmetic
@@ -127,6 +128,42 @@ func using() {
 	float product = dot(a, b);  // 11
 }
 
+// ---------------------------------------------------------------------------
+// 7. std/math
+// ---------------------------------------------------------------------------
+//
+// Most functions of std/math are generic: `abs`, `min`, `max` and `clamp` take
+// any number, `sin`, `sqrt`, `floor`, `pow` and the others take a float32 or a
+// float64 and answer with the same type, so there is no `sinf` or `fabs`. `abs`
+// of a float clears the sign bit. For integers there are `isqrt` and `checkedPow`
+// (null when the result does not fit), and `checkedAdd`, `checkedSub` and
+// `checkedMul` for every integer type.
+//
+// The helpers of games and graphics are there too: `lerp`, `inverseLerp`,
+// `remap`, `fract`, `smoothstep`, `wrap` (a value brought into a range, as an
+// angle round a circle), `pingPong`, `moveTowards`, `radians` and `degrees`,
+// `wrapAngle`, `angleDelta` and `lerpAngle`, and `isClose` to compare floats with
+// a tolerance. `floorDiv` is the integer division that rounds down.
+
+func library() {
+	float32 single = -2.5;
+	float32 absolute = math.abs(single);  // 2.5
+	int smallest = math.min(4, 2, 9);  // 2
+	float limited = math.clamp(1.7, 0.0, 1.0);  // 1
+	float root = math.sqrt(2.0);  // 1.4142135623730951
+	int whole = math.isqrt(17);  // 4
+
+	float halfway = math.lerp(10.0, 20.0, 0.5);  // 15
+	float wrapped = math.wrap(370.0, 0.0, 360.0);  // 10
+	float bounce = math.pingPong(1.5, 1.0);  // 0.5
+	float turn = math.angleDelta(0.1, 2 * math.PI - 0.1);  // -0.2
+	bool close = math.isClose(0.1 + 0.2, 0.3, 1e-9, 0.0);  // true
+	int floored = math.floorDiv(-7, 2);  // -4
+
+	?int fits = math.checkedAdd(math.MAX_INT, 1);
+	bool overflowed = fits == null;  // true
+}
+
 public func demo() {
 	arithmetic();
 	conversions();
@@ -134,4 +171,5 @@ public func demo() {
 	specials();
 	printing();
 	using();
+	library();
 }

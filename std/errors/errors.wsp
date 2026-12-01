@@ -59,3 +59,13 @@ public inline func exhausted(Error e) bool => if e == null => false : match e.co
 	Kind.NoSpace, Kind.OutOfMemory, Kind.Busy => true;
 	_ => false;
 };
+
+/// Returns the name of the kind of `e`, as in `NotFound`, for an error of `Kind`.
+/// For an error of another enum it returns the name of that enum with its module,
+/// as in `main.Fail`, since the member is kept only as a number. A null error
+/// gives an empty string.
+public func kindName(Error e) string {
+	if e == null => return "";
+	if e.domain != "std/errors.Kind" => return e.domain;
+	return Kind(e.code).name();
+}

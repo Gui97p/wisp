@@ -128,6 +128,12 @@ func expressions() {
 		11..=20 => 11, 20;
 		_ => return;
 	};  // 11, 20
+
+	// A call that never returns, such as `panic`, is an arm that leaves too.
+	int checked = match limit {
+		12 => 1;
+		_ => panic("limit is not 12");
+	};  // 1
 }
 
 // ---------------------------------------------------------------------------

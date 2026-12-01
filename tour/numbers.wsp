@@ -16,13 +16,19 @@ import "std/strings";
 // 1. Reading integers
 // ---------------------------------------------------------------------------
 //
-// Reading takes a `string`. `parseInt` and `parseUint` take a base from 2 to 36,
-// and `atoi` and `atou` are the base 10 forms.
+// Reading takes a `string`. `parseInt` takes a base from 2 to 36, and it reads
+// any integer type: the type comes from the variable that receives the number,
+// as in `int8 small = conv.parseInt("100", 10)!!;`, and a value that does not fit
+// the type is `Overflow`. Where nothing says the type, write it:
+// `conv.parseInt<uint>(text, 10)`. `atoi` is the base 10 form for an `int`.
 
 func integers() {
 	int plain = conv.atoi("1234")!!;  // 1234
 	int hex = conv.parseInt("ff", 16)!!;  // 255
 	int binary = conv.parseInt("-101", 2)!!;  // -5
+	int8 small = conv.parseInt("-100", 10)!!;  // -100
+	let _, wide = conv.parseInt<int8>("300", 10);
+	bool doesNotFit = wide == errors.Kind.Overflow;  // true
 
 	let _, notNumber = conv.atoi("12x");
 	let _, tooBig = conv.atoi("99999999999999999999");
@@ -36,13 +42,17 @@ func integers() {
 //
 // `parseFloat` reads a decimal number with a point and an exponent, or `inf` and
 // `nan`. The result is the float nearest to the text, so what a float prints as
-// reads back as the same number.
+// reads back as the same number. Like `parseInt`, it takes its type from the
+// variable (`float32 f = conv.parseFloat(text)!!;`), or from a default after
+// `??`, or from `<float>` when nothing else says it.
 
 func floats() {
 	float tenth = conv.parseFloat("0.1")!!;  // 0.1
 	float thousands = conv.parseFloat("-2.5e3")!!;  // -2500
 	float tiny = conv.parseFloat("1e-7")!!;  // 1e-07
 	float infinite = conv.parseFloat("inf")!!;  // inf
+	float32 single = conv.parseFloat("0.1")!!;  // 0.1
+	float fallback = conv.parseFloat("oops") ?? 1.5;  // 1.5
 
 	let _, hexFloat = conv.parseFloat<float>("0x10");
 	let _, huge = conv.parseFloat<float>("1e309");

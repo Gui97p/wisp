@@ -115,8 +115,21 @@ func (t *X64Target) zero(dst Operand) {
 	}
 }
 
+func (t *X64Target) aliasMem(size int) Mem {
+	reg := t.ctx.AllocFreeRegisterAmong(x64context.R8, x64context.R9, x64context.R10, x64context.R11)
+	if reg == x64context.NoReg {
+		t.fail("x86-64: no available registers")
+		return Mem{}
+	}
+	t.loadWord(reg, t.hidden)
+	return deref(reg, 0, size)
+}
+
 func (t *X64Target) local(sym *analyser.Symbol) Operand {
 	size := sizeOf(sym.Type)
+	if sym == t.resultAlias {
+		return t.aliasMem(size)
+	}
 	if reg, ok := t.ctx.Register(sym); ok {
 		return Reg{reg, size}
 	}
@@ -145,6 +158,9 @@ func (t *X64Target) inlineLocal(sym *analyser.Symbol) Operand {
 
 func (t *X64Target) localMem(sym *analyser.Symbol) Mem {
 	size := sizeOf(sym.Type)
+	if sym == t.resultAlias {
+		return t.aliasMem(size)
+	}
 	off, _ := t.ctx.Get(sym)
 	return slot(off, size)
 }

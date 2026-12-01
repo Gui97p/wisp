@@ -254,7 +254,14 @@ func runtime() {
 // A function with no result hands its error to `let`, which holds null when it
 // worked. `temporary` and `missing` tell families of kinds apart: a temporary
 // failure (Busy, Interrupted, WouldBlock) is worth trying again, and a missing
-// one is NotFound. Both answer false for null.
+// one is NotFound. Both answer false for null, and so do `invalidInput` (Invalid,
+// Range, Overflow, Unsupported) and `exhausted` (NoSpace, OutOfMemory, Busy).
+//
+// `ensureIndex(i, length)` and `ensureRange(x, low, high)` fail with Range, the
+// second one with the range open at its top. `required(value, kind)` gives the
+// value of an optional or fails with the kind when there is none, and
+// `first(a, b, ...)` gives the first error that is not null, for a cleanup in
+// which several steps can fail.
 
 func store(int used, int size) ! {
 	errors.ensure(used <= size, errors.Kind.NoSpace)!;
@@ -262,6 +269,31 @@ func store(int used, int size) ! {
 
 func storeNamed(int used, int size) ! {
 	errors.ensuref(used <= size, errors.Kind.NoSpace, "the buffer is full")!;
+}
+
+func pick(int i) ! {
+	errors.ensureIndex(i, 3)!;
+}
+
+func need(?int value) !int {
+	return errors.required(value, errors.Kind.NotFound)!;
+}
+
+func helpers() {
+	let inside = pick(2);
+	let outside = pick(3);
+	bool indexFails = outside == errors.Kind.Range;  // true
+	bool indexWorks = inside == null;  // true
+
+	?int none;
+	let _, missingValue = need(none);
+	bool notFound = missingValue == errors.Kind.NotFound;  // true
+
+	Error nothing;
+	Error one = errors.notFound("one");
+	bool firstOne = errors.first(nothing, one, nothing) == one;  // true
+	bool invalid = errors.invalidInput(errors.range("too far"));  // true
+	bool exhausted = errors.exhausted(errors.busy("in use"));  // true
 }
 
 func shared() {
@@ -305,4 +337,5 @@ public func demo() {
 	plain();
 	runtime();
 	shared();
+	helpers();
 }

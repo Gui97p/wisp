@@ -27,6 +27,11 @@ struct Pair {
 // for anything, so it works anywhere there is an array, and when the buffer is
 // full it fails with errors.Kind.NoSpace instead of growing. `reset` forgets every
 // block at once and starts over from the beginning.
+//
+// A local variable lives on the stack, which is about 8 MB on Linux and 1 MB on
+// Windows. A local of 1 MB or more gets a `large_locals` warning, and one that is
+// bigger than the stack stops the program with a stack overflow: keep a big array
+// in an allocator, or make it a global.
 
 func buffers() ! {
 	[128]byte storage;

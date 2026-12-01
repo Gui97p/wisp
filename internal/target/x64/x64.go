@@ -100,6 +100,9 @@ type X64Target struct {
 	hidden       Mem
 	inlineFrames []inlineFrame
 	destCall     *ast.CallExpr
+	resultAlias  *analyser.Symbol
+	funcBody     *ast.BlockStmt
+	escapes      map[*analyser.Symbol]bool
 	spreadSlots  map[ast.Expression][]Mem
 	destMem      Mem
 	sretDest     *Mem

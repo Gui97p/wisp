@@ -96,6 +96,17 @@ func captures() {
 	}
 }
 
+// A capture also works in an `if` that gives a value: `if source |name| => a : b`
+// gives `a`, where `name` has the plain type, or `b` when there is no value. The
+// source can be any expression, and it is evaluated once.
+
+func wordLength(string text) int => if firstWord(text) | word | => len(word) : -1;
+
+func valueCaptures() {
+	int hello = wordLength("hello world");  // 5
+	int alone = wordLength("single");  // -1
+}
+
 // ---------------------------------------------------------------------------
 // 4. Walking until null
 // ---------------------------------------------------------------------------
@@ -149,6 +160,7 @@ public func demo() {
 	missing();
 	defaults();
 	captures();
+	valueCaptures();
 	lists();
 	functions();
 }

@@ -310,3 +310,10 @@ public func isClose<Float T>(T a, b, absTol, relTol) bool {
 	if isInf(a, 0) || isInf(b, 0) => return false;
 	return abs(a - b) <= max(absTol, relTol * max(abs(a), abs(b)));
 }
+
+/// Moves `a` toward `b` the way something that slows down as it arrives does, over
+/// `dt` of time: after a time of `1 / decay` it has gone about two thirds of the
+/// way. Unlike a `lerp` with a fixed `t`, the result does not depend on the frame
+/// rate: `expDecay(expDecay(a, b, d, 1), b, d, 1)` equals `expDecay(a, b, d, 2)`.
+/// With a `decay` of 0 or a `dt` of 0 it gives `a`.
+public inline func expDecay<Float T>(T a, b, decay, dt) T => b + (a - b) * exp(-decay * dt);

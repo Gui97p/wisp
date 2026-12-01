@@ -109,7 +109,9 @@ func (t *X64Target) compileVarStmt(stmt *ast.VarStmt) error {
 			if _, ok := t.ctx.Get(sym); !ok {
 				return fmt.Errorf("x86-64: undeclared variable %s", sym.Name)
 			}
-			t.zero(t.local(sym))
+			dst := t.local(sym)
+			t.zero(dst)
+			t.freeOp(dst)
 		}
 		return nil
 	}
@@ -127,7 +129,9 @@ func (t *X64Target) compileVarStmt(stmt *ast.VarStmt) error {
 				return nil
 			}
 		}
-		t.store(op, t.local(sym))
+		dst := t.local(sym)
+		t.store(op, dst)
+		t.freeOp(dst)
 		return nil
 	})
 }
@@ -143,7 +147,7 @@ func (t *X64Target) directResult(stmt *ast.VarStmt) *Mem {
 	}
 	rets := t.info.CallReturns[call]
 	sym := t.info.VarSymbols[stmt][0]
-	if len(rets) != 1 || !usesSret(rets) || !rets[0].Equals(sym.Type) {
+	if sym == t.resultAlias || len(rets) != 1 || !usesSret(rets) || !rets[0].Equals(sym.Type) {
 		return nil
 	}
 	if _, ok := t.info.MethodCalls[call]; ok && t.info.MethodCalls[call].Iface != nil {
@@ -214,6 +218,16 @@ func (t *X64Target) compileReturnStmt(stmt *ast.ReturnStmt) error {
 		return t.compileInlineReturn(stmt)
 	}
 
+	if t.resultAlias != nil && t.returnsAlias(stmt) {
+		t.loadWord(x64context.AX, t.hidden)
+		if t.frameless {
+			t.text.printlnt("ret")
+		} else if stmt != t.lastReturn {
+			t.text.printlnt("jmp .return")
+		}
+		return nil
+	}
+
 	if t.info.ErrorReturns[stmt] {
 		op, err := t.compileExpr(stmt.Values[0])
 		if err != nil {
@@ -281,6 +295,18 @@ func (t *X64Target) compileReturnStmt(stmt *ast.ReturnStmt) error {
 }
 
 func (t *X64Target) compileAssignStmt(stmt *ast.AssignStmt) error {
+	if direct := t.directAssign(stmt); direct != nil {
+		op, err := t.compileExpr(stmt.Values[0])
+		if err != nil {
+			return err
+		}
+		if m, ok := op.(Mem); ok && sameMemory(m, *direct) {
+			return nil
+		}
+		t.destCall = nil
+		t.store(op, *direct)
+		return nil
+	}
 	if len(stmt.Targets) == 1 {
 		dst, err := t.compileAssignable(stmt.Targets[0])
 		if err != nil {
