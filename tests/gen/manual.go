@@ -13765,6 +13765,91 @@ func main() {
     check(a.area() == 16 && b.scale(2) == 14, "a direct call is still expanded in place");
 }
 `, expected: []string{"an inline method with a pointer receiver works behind an interface", "an inline method with a value receiver works behind an interface", "an inline method of a generic struct works behind an interface", "a direct call is still expanded in place"}},
+	{dir: "enum_negative_values", src: `enum Ordering {
+    Less = -1;
+    Equal;
+    Greater;
+}
+
+enum Signs {
+    Down = -5;
+    Mid = 0;
+    Up = 5;
+}
+
+func order(int a, int b) Ordering {
+    if a < b {
+        return .Less;
+    }
+    if a == b {
+        return .Equal;
+    }
+    return .Greater;
+}
+
+func main() {
+    check(int(Ordering.Less) == -1 && int(Ordering.Equal) == 0 && int(Ordering.Greater) == 1, "a negative first value, and the next ones count up from it");
+    check(int(Signs.Down) == -5 && int(Signs.Mid) == 0 && int(Signs.Up) == 5, "negative, zero and positive values together");
+    check(order(1, 2) == Ordering.Less && order(2, 2) == Ordering.Equal && order(3, 2) == Ordering.Greater, "a negative member compares like any other");
+    check(Ordering.Less.name() == "Less" && Signs.Down.name() == "Down", "name works for a negative value");
+    string seen = match order(0, 1) {
+        .Less => "less";
+        .Equal, .Greater => "other";
+    };
+    check(seen == "less", "match on an enum with a negative member");
+}
+`, expected: []string{"a negative first value, and the next ones count up from it", "negative, zero and positive values together", "a negative member compares like any other", "name works for a negative value", "match on an enum with a negative member"}},
+	{dir: "enum_integer_types", src: `enum Flag uint8 {
+    Off;
+    On = 200;
+    Max = 255;
+}
+
+enum Level int8 {
+    Low = -3;
+    Mid;
+    High = 100;
+}
+
+enum Wide uint64 {
+    Small = 1;
+    Big = 9223372036854775807;
+}
+
+struct Pair {
+    Flag flag;
+    Level level;
+    int tail;
+}
+
+func describe(Flag f) int {
+    return match f {
+        .Off => 0;
+        .On => 1;
+        .Max => 2;
+    };
+}
+
+func main() {
+    check(sizeof(Flag) == 1 && sizeof(Level) == 1 && sizeof(Wide) == 8, "the size follows the integer type");
+    check(sizeof(Pair) == 16 && alignof(Flag) == 1, "a small enum packs next to other fields");
+    Pair p = Pair{flag: .On, level: .Low, tail: 7};
+    check(int(p.flag) == 200 && int(p.level) == -3 && p.tail == 7, "fields of a small enum keep their values");
+    check(int(Level.Mid) == -2 && int(Level.High) == 100, "members count up from the last value");
+    check(describe(p.flag) == 1 && describe(.Max) == 2, "match over an enum with an integer type");
+    check(Flag.On.name() == "On" && Level.Low.name() == "Low", "name works with an integer type");
+    [3]Flag flags = .{.Off, .On, .Max};
+    int total = 0;
+    for f in flags {
+        total += int(f);
+    }
+    check(total == 455, "an array of a small enum is one byte per item");
+    byte raw = byte(p.flag);
+    Flag back = Flag(raw);
+    check(raw == 200 && back == .On && back != .Off, "conversion from and to the integer type");
+    check(uint64(Wide.Big) == 9223372036854775807, "an unsigned 64 bit enum");
+}
+`, expected: []string{"the size follows the integer type", "a small enum packs next to other fields", "fields of a small enum keep their values", "members count up from the last value", "match over an enum with an integer type", "name works with an integer type", "an array of a small enum is one byte per item", "conversion from and to the integer type", "an unsigned 64 bit enum"}},
 	{dir: "variadic_spread", src: `func total(int base, int ...rest) int {
     int sum = base;
     for _i, v in rest {

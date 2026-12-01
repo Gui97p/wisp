@@ -48,6 +48,13 @@ func named() {
 // Every enum also has a `name()` method that returns the member name of a value,
 // or "?" when it holds none. Writing your own `name` method on the enum replaces
 // it.
+//
+// The number is an `int` unless the enum says otherwise: `enum Level int8 { ... }`
+// holds any integer type, signed or unsigned, and takes only as much room, which
+// matters in a struct or an array, and where a C enum is 32 bits. A value that
+// does not fit is an error, and values can be negative (`Less = -1`), as long as
+// each is greater than the one before. An enum whose members carry data has no
+// integer type, since the compiler chooses its tag.
 
 enum Color {
 	Red;
@@ -57,7 +64,15 @@ enum Color {
 	Beta;
 }
 
+enum Level int8 {
+	Low = -3;
+	Mid;
+	High = 100;
+}
+
 func enums() {
+	int small = int(Level.Mid);  // -2
+	int bytes = sizeof(Level);  // 1
 	Color favorite = .Green;
 	string name = favorite.name();  // "Green"
 	int number = int(favorite);  // 1

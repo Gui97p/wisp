@@ -112,3 +112,31 @@ func TestHoverInsideAnExternFunctionMarksEachField(t *testing.T) {
 		t.Errorf("the name shows %q", name)
 	}
 }
+
+func TestEnumIntegerTypeDiagnostics(t *testing.T) {
+	c := start(t)
+	cases := map[string]string{
+		"enum A uint8 {\n\tX = 256;\n}\n":            "does not fit uint8",
+		"enum A uint8 {\n\tX = -1;\n}\n":             "does not fit uint8",
+		"enum A float {\n\tX;\n}\n":                  "is not one",
+		"enum A string {\n\tX;\n}\n":                 "is not one",
+		"enum A uint8 {\n\tX { int v; };\n\tY;\n}\n": "has no integer type",
+		"enum A {\n\tX = 18446744073709551615;\n}\n": "has to fit in 63 bits",
+	}
+	for decl, want := range cases {
+		found := false
+		for _, d := range c.open(map[string]string{"main.wsp": decl + "func main() {}\n"}).diagnostics() {
+			if d.Severity == 1 && strings.Contains(d.Message, want) {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("no error with %q for:\n%s", want, decl)
+		}
+	}
+	for _, d := range c.open(map[string]string{"main.wsp": "enum Flag uint8 {\n\tOff;\n\tOn = 200;\n}\nenum Level int8 {\n\tLow = -3;\n\tHigh;\n}\nfunc main() {\n\tFlag f = .On;\n\tLevel l = .Low;\n\tint n = int(f) + int(l);\n}\n"}).diagnostics() {
+		if d.Severity == 1 {
+			t.Errorf("a valid enum reported: %s", d.Message)
+		}
+	}
+}

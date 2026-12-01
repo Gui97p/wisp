@@ -30,6 +30,7 @@ func (a *Analyser) registerTypeAliases() {
 			Exported:   td.Exported,
 		}
 		if td.IsEnum {
+			a.checkEnumUnderlying(td, underlyingType)
 			nt.Members = make(map[string]int64, len(td.Members))
 			nt.MemberDocs = make(map[string]string, len(td.Members))
 			for _, m := range td.Members {
@@ -471,4 +472,30 @@ func hasHintable(values []ast.Expression) bool {
 		}
 	}
 	return false
+}
+
+func (a *Analyser) checkEnumUnderlying(td *ast.TypeDecl, underlying Type) {
+	if td.Underlying.Line == 0 {
+		return
+	}
+	at := ast.Position{Line: td.Underlying.Line, Col: td.Underlying.Col, EndLine: td.Underlying.EndLine, EndCol: td.Underlying.EndCol}
+	bits, signed, ok := integerRange(underlying)
+	if !ok || isFloat(underlying) {
+		a.errorRange(at, "an enum holds an integer, and %s is not one", underlying.String())
+		return
+	}
+	if td.Data {
+		a.errorRange(at, "an enum with data has no integer type: its members carry fields, and the tag is chosen by the compiler")
+		return
+	}
+	for _, m := range td.Members {
+		neg := m.Value < 0
+		mag := uint64(m.Value)
+		if neg {
+			mag = uint64(-m.Value)
+		}
+		if !fitsInteger(neg, mag, bits, signed) {
+			a.errorRange(ast.Position{Line: m.Line, Col: m.Col, EndLine: m.EndLine, EndCol: m.EndCol}, "%s = %d does not fit %s", m.Name, m.Value, underlying.String())
+		}
+	}
 }

@@ -574,12 +574,22 @@ func (p *Parser) parseEnumDeclaration() []ast.Declaration {
 		return nil
 	}
 
+	underlying := ast.TypeRef{Name: "int"}
+	if p.peek.Type != lexer.TOKEN_LBRACE && p.peek.Type != lexer.TOKEN_IMPLEMENTS {
+		p.advance()
+		ref := p.parseTypeDefinitionPrefix()
+		if ref == nil {
+			return nil
+		}
+		underlying = *ref
+	}
+
 	implements, ok := p.optionalImplements()
 	if !ok {
 		return nil
 	}
 
-	enum := &ast.TypeDecl{Name: name, TypeParams: typeParams, Implements: implements, Underlying: ast.TypeRef{Name: "int"}, IsEnum: true, Selector: selector, SelectorAt: selectorAt}
+	enum := &ast.TypeDecl{Name: name, TypeParams: typeParams, Implements: implements, Underlying: underlying, IsEnum: true, Selector: selector, SelectorAt: selectorAt}
 	decls = append(decls, enum)
 
 	if !p.expect(lexer.TOKEN_LBRACE) {
@@ -621,15 +631,23 @@ func (p *Parser) parseEnumDeclaration() []ast.Declaration {
 		if p.peek.Type == lexer.TOKEN_ASSIGN {
 			numbered = true
 			p.advance()
+			negative := false
+			if p.peek.Type == lexer.TOKEN_MINUS {
+				negative = true
+				p.advance()
+			}
 			if !p.expect(lexer.TOKEN_INT_LITERAL) {
 				return nil
 			}
 			num, err := p.parseIntLiteral(p.current.Literal)
 			if err != nil {
-				p.errorf("error converting int literal %s", err.Error())
+				p.errorf("an enum value has to fit in 63 bits, as in 9223372036854775807 at most: %s is too large", p.current.Literal)
 				return nil
 			}
-			if num < current {
+			if negative {
+				num = -num
+			}
+			if len(enum.Members) > 0 && num < current {
 				p.errorf("enum expected a value greater than %d, got %d", current-1, num)
 			}
 			current = num
@@ -669,6 +687,11 @@ func (p *Parser) parseEnumDeclaration() []ast.Declaration {
 
 	if len(enum.TypeParams) > 0 && !enum.Data {
 		p.errorf("%s takes type parameters, so some variant has to carry data that uses them", name)
+		return nil
+	}
+
+	if enum.Data && underlying.Line != 0 {
+		p.errorAt(ast.Position{Line: underlying.Line, Col: underlying.Col, EndLine: underlying.EndLine, EndCol: underlying.EndCol}, "%s has variants with data, so it has no integer type: the compiler chooses the tag", name)
 		return nil
 	}
 
