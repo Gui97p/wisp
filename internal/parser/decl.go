@@ -648,10 +648,18 @@ func (p *Parser) parseEnumDeclaration() []ast.Declaration {
 		})
 		current++
 
-		if p.peek.Type != lexer.TOKEN_RBRACE {
-			if !p.expect(lexer.TOKEN_COMMA) {
-				return nil
-			}
+		if p.peek.Type == lexer.TOKEN_COMMA {
+			p.advance()
+			p.errorfNoSync("every enum member ends with ;, as in `enum Dir { Up; Down; }`")
+			return nil
+		}
+		if p.peek.Type == lexer.TOKEN_RBRACE {
+			p.advance()
+			p.errorfNoSync("every enum member ends with ;, the last one too: `enum Dir { Up; Down; }`")
+			return nil
+		}
+		if !p.expect(lexer.TOKEN_SEMICOLON) {
+			return nil
 		}
 	}
 

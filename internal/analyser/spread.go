@@ -3,10 +3,9 @@ package analyser
 import "github.com/Gui97p/wisp/internal/ast"
 
 func (a *Analyser) unwrapSpreads(list []ast.Expression) {
-	for i, item := range list {
+	for _, item := range list {
 		if spread, ok := item.(*ast.SpreadExpr); ok {
-			list[i] = spread.Value
-			a.spreadArgs[spread.Value] = true
+			a.spreadArgs[spread] = true
 		}
 	}
 }
@@ -37,7 +36,11 @@ func (a *Analyser) callValues(expr ast.Expression) []Type {
 }
 
 func (a *Analyser) spreadValues(expr ast.Expression) []Type {
-	values := a.callValues(expr)
+	inner := expr
+	if spread, ok := expr.(*ast.SpreadExpr); ok {
+		inner = spread.Value
+	}
+	values := a.callValues(inner)
 	if len(values) == 0 {
 		a.error(expr, "... spreads the values of a call, and this call gives none")
 		return []Type{InvalidType{}}
@@ -63,6 +66,7 @@ func isCallValue(expr ast.Expression) bool {
 }
 
 func (a *Analyser) flattenSpreads(expr *ast.CallExpr) {
+	a.unspread[expr] = append([]ast.Expression{}, expr.Args...)
 	var flat []ast.Expression
 	for _, arg := range expr.Args {
 		if !a.spreadArgs[arg] {

@@ -163,9 +163,9 @@ func conditions() {
 // find the places to update. Writing `_` opts out of that check on purpose.
 
 enum Light {
-	Red,
-	Yellow,
-	Green
+	Red;
+	Yellow;
+	Green;
 }
 
 func advice(Light light) string {

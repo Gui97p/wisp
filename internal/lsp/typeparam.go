@@ -259,6 +259,7 @@ func genericHover(sym *analyser.Symbol) string {
 			if m.Payload {
 				fmt.Fprintf(&b, " { %s }", paramsText(m.Fields))
 			}
+			b.WriteString(";")
 		}
 		b.WriteString("\n}")
 		return renderDoc(b.String(), joinDocs(sym.Doc, "Generic enum: each use picks its types."))

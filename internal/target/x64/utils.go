@@ -88,6 +88,8 @@ func regsNeeded(expr ast.Expression) int {
 		return max(regsNeeded(e.Value), 2)
 	case *ast.SpreadPart:
 		return max(regsNeeded(e.Value), 2)
+	case *ast.SpreadExpr:
+		return max(regsNeeded(e.Value), 2)
 	}
 	return 0
 }

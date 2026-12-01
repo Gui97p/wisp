@@ -393,19 +393,26 @@ func (t *X64Target) compileInto(expr ast.Expression, dst Mem, tp analyser.Type) 
 			return nil
 		}
 		if e.Fill {
-			if ar.Size == 0 || size == 0 {
+			filled := int(e.Filled)
+			if ar.Size == 0 || size == 0 || filled == 0 {
+				for n := range ar.Size {
+					t.zero(dst.at(int(n)*size, size))
+				}
 				return nil
 			}
 			if err := t.compileInto(e.Elements[0], dst.at(0, size), ar.Element); err != nil {
 				return err
 			}
-			if ar.Size > 1 {
+			if filled > 1 {
 				regs := t.pushRep()
 				t.text.printft("lea rsi, %s\n", t.memText(dst.at(0, size)))
 				t.text.printft("lea rdi, [rsi+%d]\n", size)
-				t.text.printft("mov rcx, %d\n", (int(ar.Size)-1)*size)
+				t.text.printft("mov rcx, %d\n", (filled-1)*size)
 				t.text.printlnt("rep movsb")
 				t.popRep(regs)
+			}
+			for n := filled; n < int(ar.Size); n++ {
+				t.zero(dst.at(n*size, size))
 			}
 			return nil
 		}
@@ -498,6 +505,9 @@ func (t *X64Target) eachValue(exprs []ast.Expression, callback func(i int, op Op
 	for _, expr := range exprs {
 		var ops []Operand
 		var err error
+		if spread, ok := expr.(*ast.SpreadExpr); ok {
+			expr = spread.Value
+		}
 		switch e := expr.(type) {
 		case *ast.CallExpr:
 			ops, err = t.compileCallValues(e)

@@ -67,6 +67,7 @@ func loadProject(root string, cfg *module.Config) (*project, error) {
 	var compiled []compiledModule
 
 	failed := map[string]bool{}
+	unparsed := map[string]bool{}
 	totalErrors, totalWarnings := 0, 0
 
 	for _, mod := range modules {
@@ -92,7 +93,7 @@ func loadProject(root string, cfg *module.Config) (*project, error) {
 
 		for _, mod := range group {
 			for _, imp := range mod.Imports {
-				if failed[imp.Path] {
+				if unparsed[imp.Path] {
 					mod.FailImport(imp.Path, fmt.Sprintf("module %q has errors", imp.Path))
 				}
 			}
@@ -111,6 +112,7 @@ func loadProject(root string, cfg *module.Config) (*project, error) {
 		if groupFailed {
 			for _, mod := range group {
 				failed[mod.Path] = true
+				unparsed[mod.Path] = true
 			}
 			continue
 		}
@@ -144,6 +146,7 @@ func loadProject(root string, cfg *module.Config) (*project, error) {
 			if a.HasErrors() {
 				hadErrors = true
 				failed[mod.Path] = true
+				analyser.SetExports(exports, mod.Path, a.Exports())
 				continue
 			}
 

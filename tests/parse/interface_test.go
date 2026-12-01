@@ -103,8 +103,8 @@ struct List<T> implements Iterator<T>, mod.Sized {
 type Meters int implements Printable;
 
 enum Color implements Printable {
-	Red,
-	Green
+	Red;
+	Green;
 }
 `)
 	if len(errors) > 0 {

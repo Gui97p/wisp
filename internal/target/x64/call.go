@@ -1043,7 +1043,7 @@ func hasCall(exprs []ast.Expression) bool {
 			return hasCall([]ast.Expression{lowered})
 		}
 		switch e := expr.(type) {
-		case *ast.CallExpr, *ast.PropagateExpr, *ast.CoalesceExpr, *ast.SwitchExpr, *ast.BlockExpr:
+		case *ast.CallExpr, *ast.PropagateExpr, *ast.CoalesceExpr, *ast.SwitchExpr, *ast.BlockExpr, *ast.SpreadExpr:
 			return true
 		case *ast.SpreadPart:
 			if e.Index == 0 {
@@ -1185,7 +1185,11 @@ func (t *X64Target) eachVariadicValue(args []ast.Expression, callback func(n int
 		if types, spread := t.info.SpreadTypes[arg]; spread && len(types) != 1 {
 			var ops []Operand
 			var err error
-			switch e := arg.(type) {
+			inner := arg
+			if spread, isSpread := arg.(*ast.SpreadExpr); isSpread {
+				inner = spread.Value
+			}
+			switch e := inner.(type) {
 			case *ast.CallExpr:
 				ops, err = t.compileCallValues(e)
 			case *ast.PropagateExpr:

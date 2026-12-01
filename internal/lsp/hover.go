@@ -123,6 +123,12 @@ func hover(uri protocol.DocumentUri, pos protocol.Position) *protocol.Hover {
 		if noHoverHere(expr) {
 			return nil
 		}
+		switch expr.(type) {
+		case *ast.BinaryExpr, *ast.UnaryExpr:
+			if inGenericTemplate(local, line) {
+				return nil
+			}
+		}
 		if prop, isPropagate := expr.(*ast.PropagateExpr); isPropagate {
 			at, onOperator := propagateOperatorAt(prop, line, col)
 			if !onOperator {
@@ -211,8 +217,23 @@ func noHoverHere(expr ast.Expression) bool {
 		return true
 	case *ast.CallExpr:
 		return !e.Range
-	case *ast.IndexExpr, *ast.SliceExpr:
+	case *ast.IndexExpr, *ast.SliceExpr, *ast.TernaryExpr:
 		return true
+	}
+	return false
+}
+
+func inGenericTemplate(program *ast.Program, line int) bool {
+	for _, decl := range program.Declarations {
+		fd, ok := decl.(*ast.FuncDecl)
+		if !ok || (len(fd.TypeParams) == 0 && (fd.Receiver == nil || len(fd.Receiver.Type.Args) == 0)) {
+			continue
+		}
+		start, _ := fd.Position()
+		end, _ := fd.EndPosition()
+		if line >= start && line <= end {
+			return true
+		}
 	}
 	return false
 }

@@ -115,7 +115,7 @@ func EnumText(t NamedType) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "enum %s {\n", t.Name)
 	for _, name := range t.MemberOrder {
-		fmt.Fprintf(&b, "  %s = %d,\n", name, t.Members[name])
+		fmt.Fprintf(&b, "  %s = %d;\n", name, t.Members[name])
 	}
 	b.WriteString("}")
 	return b.String()
@@ -143,12 +143,8 @@ func StructText(st *StructType) string {
 	}
 	if st.Sum != nil {
 		fmt.Fprintf(&b, "enum %s {\n", st.Name)
-		for i, variant := range st.Sum.Variants {
-			comma := ","
-			if i == len(st.Sum.Variants)-1 {
-				comma = ""
-			}
-			fmt.Fprintf(&b, "  %s%s%s\n", variant.Name, variantFields(variant), comma)
+		for _, variant := range st.Sum.Variants {
+			fmt.Fprintf(&b, "  %s%s;\n", variant.Name, variantFields(variant))
 		}
 		b.WriteString("}")
 	} else {

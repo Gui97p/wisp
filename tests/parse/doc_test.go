@@ -35,9 +35,9 @@ struct Point {
 /// Colors.
 enum Color {
 	/// The warm one.
-	Red,
+	Red;
 	// Not a doc.
-	Green
+	Green;
 }
 
 /// Writes things.

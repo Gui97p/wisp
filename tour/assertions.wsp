@@ -15,8 +15,8 @@
 // the value that line gives when the call works.
 
 enum Fail {
-	Ok,
-	Bad
+	Ok;
+	Bad;
 }
 
 func risky(int n) !int {

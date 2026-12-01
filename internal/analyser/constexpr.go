@@ -631,7 +631,7 @@ func (a *Analyser) evalArrayLiteral(e *ast.ArrayLiteral) (ConstValue, bool) {
 	}
 	if e.Fill {
 		at, ok := underlying(out.Type).(ArrayType)
-		if !ok || at.Size > 1<<16 {
+		if !ok || at.Size > 1<<16 || e.Filled != at.Size {
 			return ConstValue{}, false
 		}
 		first := out.Elems[0]

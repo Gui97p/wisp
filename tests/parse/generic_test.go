@@ -183,8 +183,8 @@ func TestGenericTypeAfterAComma(t *testing.T) {
 
 func TestGenericEnumsAndVariantLiterals(t *testing.T) {
 	program, errors := parse(t, `enum Maybe<T> {
-	Nothing,
-	Just { T value; }
+	Nothing;
+	Just { T value; };
 }
 
 func f() {
@@ -213,7 +213,7 @@ func f() {
 }
 
 func TestGenericEnumNeedsData(t *testing.T) {
-	_, errors := parse(t, "enum Plain<T> { A, B }\n")
+	_, errors := parse(t, "enum Plain<T> { A; B; }\n")
 	if len(errors) == 0 || !strings.Contains(errors[0], "carry data") {
 		t.Errorf("errors: %v", errors)
 	}

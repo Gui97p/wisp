@@ -50,11 +50,11 @@ func named() {
 // it.
 
 enum Color {
-	Red,
-	Green,
-	Blue,
-	Alpha = 10,
-	Beta
+	Red;
+	Green;
+	Blue;
+	Alpha = 10;
+	Beta;
 }
 
 func enums() {

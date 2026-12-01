@@ -23,6 +23,7 @@ type ArrayLiteral struct {
 	Elements []Expression
 	Fill     bool
 	Count    Expression
+	Filled   int64
 
 	NodePos
 }

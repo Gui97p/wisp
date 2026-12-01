@@ -209,8 +209,8 @@ func twice<T>(T value, Step<T> step) T {
 func increment(int x) int => x + 1;
 
 enum Maybe<T> {
-	Nothing,
-	Just{T value;}
+	Nothing;
+	Just{T value;};
 }
 
 func (*Maybe<T> m) orElse(T fallback) T {

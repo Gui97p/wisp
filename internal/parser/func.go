@@ -279,7 +279,10 @@ func (p *Parser) parseFunc(extern bool) *ast.FuncDecl {
 		line, col := p.current.Line, p.current.Column
 
 		var stmt ast.Statement
-		if lowered != nil || len(decl.ReturnTypes) == 0 {
+		if len(decl.ReturnTypes) == 0 {
+			p.advance()
+			stmt = p.parseStatement()
+		} else if lowered != nil {
 			stmt = p.parseNamedArrow()
 		} else {
 			stmt = p.parseReturnStatement()

@@ -951,7 +951,7 @@ func main() {
 
 func TestGenericTypeDeclarationsInLSP(t *testing.T) {
 	c := start(t)
-	src := "enum Maybe<T> {\n\tNothing,\n\tJust { T value; }\n}\n\ntype Op<T> (T, T) => T;\n\nfunc (*Maybe<T> m) get(T fallback) T {\n\treturn fallback;\n}\n\nfunc add(int a, int b) int {\n\treturn a + b;\n}\n\nfunc main() {\n\tMaybe<int> a = Maybe<int>.Just{value: 1};\n\tOp<int> f = add;\n}\n"
+	src := "enum Maybe<T> {\n\tNothing;\n\tJust { T value; };\n}\n\ntype Op<T> (T, T) => T;\n\nfunc (*Maybe<T> m) get(T fallback) T {\n\treturn fallback;\n}\n\nfunc add(int a, int b) int {\n\treturn a + b;\n}\n\nfunc main() {\n\tMaybe<int> a = Maybe<int>.Just{value: 1};\n\tOp<int> f = add;\n}\n"
 	cases := []struct{ probe, want string }{
 		{"Just { ¦T value; }", "type parameter T"},
 		{"type Op<T> (¦T, T) => T;", "type parameter T"},
@@ -981,8 +981,8 @@ func TestGenericDeclarationNamesHover(t *testing.T) {
 }
 
 enum Maybe<T> {
-	Nothing,
-	Just { T value; }
+	Nothing;
+	Just { T value; };
 }
 
 type Op<T> (T, T) => T;
@@ -1000,7 +1000,7 @@ func main() {
 `
 	cases := []struct{ probe, want string }{
 		{"struct B¦ox<T>", "struct Box<T> {\n  T value\n}"},
-		{"enum Ma¦ybe<T>", "enum Maybe<T> {\n  Nothing\n  Just { T value }\n}"},
+		{"enum Ma¦ybe<T>", "enum Maybe<T> {\n  Nothing;\n  Just { T value };\n}"},
 		{"type O¦p<T>", "type Op<T> (T, T) => T"},
 		{"func i¦d<T", "func id<T, const int N>(T v, ...rest) (T, T)"},
 		{"func (*Box<T> b) g¦et()", "func (*Box<T> b) get() T"},
@@ -1016,7 +1016,7 @@ func main() {
 
 func TestGenericTypeArgumentsHoverAndLiteralDefinition(t *testing.T) {
 	c := start(t)
-	src := "struct Box<T> {\n\tT value;\n}\n\nstruct Plain {\n\tint value;\n}\n\nenum Maybe<T> {\n\tNothing,\n\tJust { T value; }\n}\n\nfunc main() {\n\tBox<Maybe<int>> nested;\n\tBox<int> b = Box<int>{value: 1};\n\tPlain p = Plain{value: 2};\n}\n"
+	src := "struct Box<T> {\n\tT value;\n}\n\nstruct Plain {\n\tint value;\n}\n\nenum Maybe<T> {\n\tNothing;\n\tJust { T value; };\n}\n\nfunc main() {\n\tBox<Maybe<int>> nested;\n\tBox<int> b = Box<int>{value: 1};\n\tPlain p = Plain{value: 2};\n}\n"
 	hovers := []struct{ probe, want string }{
 		{"\tBox<May¦be<int>> nested", "enum Maybe<T>"},
 		{"\tBox<Maybe<i¦nt>> nested", "int"},
@@ -1353,7 +1353,7 @@ func TestOnlyTripleSlashIsDocumentation(t *testing.T) {
 
 func TestCompletionInTypedContexts(t *testing.T) {
 	c := start(t)
-	head := "enum Token { Number, Plus, Minus }\ninterface Node { func node(); }\nstruct Lit implements Node { float value; }\nfunc (*Lit l) node() {}\nenum AST {\n\tUndefined,\n\tLiteral{float value;}\n}\n"
+	head := "enum Token { Number; Plus; Minus; }\ninterface Node { func node(); }\nstruct Lit implements Node { float value; }\nfunc (*Lit l) node() {}\nenum AST {\n\tUndefined;\n\tLiteral{float value;};\n}\n"
 	tokens := []string{"Number", "Plus", "Minus"}
 	cases := []struct {
 		name string
@@ -1662,13 +1662,13 @@ func TestDefinitionOfInlineMethodOfGenericStruct(t *testing.T) {
 
 func TestEnumCompletionInGenericCalls(t *testing.T) {
 	c := start(t)
-	pre := "enum Mode { Fast, Slow }\nstruct Thing { int x; }\nfunc make<T>(int a, int b, int c, Mode m) !?T { return null; }\n"
+	pre := "enum Mode { Fast; Slow; }\nstruct Thing { int x; }\nfunc make<T>(int a, int b, int c, Mode m) !?T { return null; }\n"
 	for name, files := range map[string]map[string]string{
 		"explicit arguments": {"main.wsp": pre + "func main() ! {\n\tThing t = make<Thing>(1, 2, 3, .¦);\n}\n"},
 		"unfinished call":    {"main.wsp": pre + "func main() ! {\n\t?Thing t = make<Thing>(1, 2, 3, .¦\n}\n"},
 		"from a module": {
 			"main.wsp":    "import \"geo\";\nfunc main() ! {\n\tgeo.Thing t = geo.make<geo.Thing>(1, 2, 3, .¦);\n}\n",
-			"geo/geo.wsp": "public enum Mode { Fast, Slow }\npublic struct Thing { int x; }\npublic func make<T>(int a, int b, int c, Mode m) !?T { return null; }\n",
+			"geo/geo.wsp": "public enum Mode { Fast; Slow; }\npublic struct Thing { int x; }\npublic func make<T>(int a, int b, int c, Mode m) !?T { return null; }\n",
 		},
 	} {
 		got := c.open(files).completion()
@@ -1944,8 +1944,8 @@ func TestMessagesNeverShowTheInternalNameOfARepeatedPrivateName(t *testing.T) {
 	p := c.openAs("a.wsp", map[string]string{
 		"wisp.toml": "",
 		"main.wsp":  "func main() {}\n",
-		"a.wsp":     "private struct P { int x; }\nprivate enum Color { Red }\nfunc fromA() int {\n\tP p = P{x: 1};\n\tstring s = p;\n\treturn 1;\n}\n",
-		"b.wsp":     "private struct P { int y; }\nprivate enum Color { Blue }\nfunc fromB() int {\n\tP p = P{y: 1};\n\treturn p.y;\n}\n",
+		"a.wsp":     "private struct P { int x; }\nprivate enum Color { Red; }\nfunc fromA() int {\n\tP p = P{x: 1};\n\tstring s = p;\n\treturn 1;\n}\n",
+		"b.wsp":     "private struct P { int y; }\nprivate enum Color { Blue; }\nfunc fromB() int {\n\tP p = P{y: 1};\n\treturn p.y;\n}\n",
 	})
 	found := false
 	for _, d := range p.diagnostics() {
@@ -2517,7 +2517,7 @@ func TestMatchAndEachErrors(t *testing.T) {
 		{"the old default word", "func main() {\n\tint n = 3;\n\tmatch n {\n\t\tdefault => n++;\n\t}\n}\n", "`default` is gone"},
 		{"an arm after the last one", "func main() {\n\tint n = 3;\n\tmatch n {\n\t\t_ => n--;\n\t\t2 => n++;\n\t}\n}\n", "nothing can come after it"},
 		{"an each arm after the last one", "func main() {\n\tint n = 3;\n\teach {\n\t\t_ => n--;\n\t\tn > 2 => n++;\n\t}\n}\n", "nothing can come after it"},
-		{"a match that does not cover an enum", "enum Color { Red, Green }\nfunc main() {\n\tColor c = .Red;\n\tmatch c {\n\t\t.Red => return;\n\t}\n}\n", "this match does not cover .Green"},
+		{"a match that does not cover an enum", "enum Color { Red; Green; }\nfunc main() {\n\tColor c = .Red;\n\tmatch c {\n\t\t.Red => return;\n\t}\n}\n", "this match does not cover .Green"},
 	}
 	for _, tc := range cases {
 		p := c.open(map[string]string{"main.wsp": tc.src})
@@ -2603,7 +2603,7 @@ func TestMemberAndCountMessages(t *testing.T) {
 		want      []string
 		not       []string
 	}{
-		{"a missing method on an enum", "enum Dir { Up, Down }\nfunc main() {\n\tDir d = .Up;\n\tDir o = d.opposite();\n}\n", []string{"enum Dir has no method opposite"}, []string{"is not a struct"}},
+		{"a missing method on an enum", "enum Dir { Up; Down; }\nfunc main() {\n\tDir d = .Up;\n\tDir o = d.opposite();\n}\n", []string{"enum Dir has no method opposite"}, []string{"is not a struct"}},
 		{"a missing method on an int", "func main() {\n\tint n = 5;\n\tn.foo();\n}\n", []string{"int has no method foo"}, nil},
 		{"a field on an int", "func main() {\n\tint n = 5;\n\tint m = n.size;\n\tm++;\n}\n", []string{"int is not a struct, so it has no field size"}, nil},
 		{"one value for two", "func pair() (int, int) => 1, 2;\nfunc main() {\n\tlet a = pair();\n}\n", []string{"expected 1 value, got 2"}, []string{"1 values"}},
@@ -2881,6 +2881,20 @@ func TestSpreadErrors(t *testing.T) {
 	}
 }
 
+func TestAnOptionalIsNotOrdered(t *testing.T) {
+	c := start(t)
+	p := c.open(map[string]string{"main.wsp": "func f(?int x) bool => x < 0;\nfunc main() {\n\tf(1);\n}\n"})
+	found := false
+	for _, d := range p.diagnostics() {
+		if d.Severity == 1 && strings.Contains(d.Message, "?int is not ordered, because the value can be null") {
+			found = true
+		}
+	}
+	if !found {
+		t.Error("an ordering comparison of an optional is not rejected")
+	}
+}
+
 func TestFailStatementErrors(t *testing.T) {
 	c := start(t)
 	cases := []struct{ name, src, want string }{
@@ -3005,7 +3019,7 @@ func TestArrayFillErrors(t *testing.T) {
 		{"inferred size", "func main() {\n\t[_]int a = .{5; _};\n}\n", "takes the size of the type"},
 		{"inferred size named", "func main() {\n\tlet a = [_]int{5; _};\n}\n", "takes the size of the type"},
 		{"a slice", "func main() {\n\t[]int a = .{5; _};\n}\n", "takes the size of the type"},
-		{"a count that does not match", "func main() {\n\t[3]int a = .{5; 4};\n}\n", "does not match the size 3"},
+		{"a count that is too big", "func main() {\n\t[3]int a = .{5; 4};\n}\n", "is bigger than the size 3"},
 		{"a count that is not constant", "func main() {\n\tint n = 2;\n\t[3]int a = .{5; n};\n}\n", "must be a constant integer"},
 		{"a negative count", "func main() {\n\tlet a = [_]int{5; -1};\n}\n", "cannot be -1"},
 		{"two values", "func main() {\n\t[3]int a = .{1, 2; 3};\n}\n", "a fill is {value; count}"},

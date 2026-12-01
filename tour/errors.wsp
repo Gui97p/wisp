@@ -24,7 +24,7 @@ import "std/mem";
 // file and line where it was raised.
 
 enum DivError {
-	DivByZero = 1
+	DivByZero = 1;
 }
 
 func divide(int a, b) !int {

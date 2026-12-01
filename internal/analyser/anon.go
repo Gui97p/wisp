@@ -155,6 +155,7 @@ func (a *Analyser) resolveAnon(slot *ast.Expression, to Type) (Type, bool) {
 			return nil, false
 		}
 		a.info.Types[node] = result
+		a.anonOrigin[node] = lit
 		*slot = node
 		return result, true
 	case SpanType:
@@ -174,8 +175,10 @@ func (a *Analyser) resolveAnon(slot *ast.Expression, to Type) (Type, bool) {
 			return nil, false
 		}
 		a.info.Types[node] = result
+		a.anonOrigin[node] = lit
 		*slot = node
 		a.insertSlice(slot, t)
+		a.anonOrigin[*slot] = lit
 		return t, true
 	}
 
@@ -324,6 +327,7 @@ func (a *Analyser) fillCount(node *ast.ArrayLiteral, at *ArrayType) bool {
 			a.errorf(node.Count, "{value; _} takes the size of the type, and this type has none: write the count, as in [_]%s{value; 5}", at.Element.String())
 			return false
 		}
+		node.Filled = at.Size
 		return true
 	}
 	a.checkExpr(node.Count)
@@ -337,10 +341,16 @@ func (a *Analyser) fillCount(node *ast.ArrayLiteral, at *ArrayType) bool {
 		return false
 	}
 	count := value.Int.Int64()
-	if at.Size >= 0 && at.Size != count {
-		a.errorf(node.Count, "the count %d does not match the size %d of the type: write _ to take the size of the type", count, at.Size)
+	if at.Size >= 0 && count > at.Size {
+		a.errorf(node.Count, "the count %d is bigger than the size %d of the type", count, at.Size)
 		return false
 	}
-	at.Size = count
+	if at.Size < 0 {
+		at.Size = count
+	}
+	node.Filled = count
+	if count < at.Size {
+		a.requireZeroValue(node, "the elements after the count", at.Element)
+	}
 	return true
 }

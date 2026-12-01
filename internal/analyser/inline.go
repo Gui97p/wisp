@@ -151,14 +151,26 @@ func (a *Analyser) expandInlineWith(expr *ast.CallExpr, ft *FuncType, force bool
 					return cloneUnwrapped(undoWidening(n), options), true
 				}
 			case *ast.CallExpr:
-				if n.Generic != nil {
-					restored := &ast.CallExpr{Name: cloneUnwrapped(n.Generic, options).(ast.Expression), Spread: n.Spread, Range: n.Range, RangeOpen: n.RangeOpen}
-					for _, arg := range n.Args {
+				if n.Generic != nil || a.unspread[n] != nil {
+					name := n.Name
+					if n.Generic != nil {
+						name = n.Generic
+					}
+					args := n.Args
+					if original := a.unspread[n]; original != nil {
+						args = original
+					}
+					restored := &ast.CallExpr{Name: cloneUnwrapped(name, options).(ast.Expression), Spread: n.Spread, Range: n.Range, RangeOpen: n.RangeOpen}
+					for _, arg := range args {
 						restored.Args = append(restored.Args, cloneUnwrapped(arg, options).(ast.Expression))
 					}
 					restored.SetPos(at.Line, at.Col)
 					restored.SetEndPos(at.EndLine, at.EndCol)
 					return restored, true
+				}
+			case *ast.ArrayLiteral, *ast.SliceExpr:
+				if origin, found := a.anonOrigin[n.(ast.Expression)]; found {
+					return cloneUnwrapped(origin, options), true
 				}
 			}
 			return nil, false

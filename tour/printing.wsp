@@ -23,9 +23,9 @@ func (*Point p) display(io.Writer w) ! {
 }
 
 enum Color {
-	Red,
-	Green,
-	Blue,
+	Red;
+	Green;
+	Blue;
 }
 
 // ---------------------------------------------------------------------------

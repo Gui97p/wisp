@@ -917,11 +917,8 @@ func (p *Parser) parseStructLiteral(left ast.Expression) ast.Expression {
 
 func (p *Parser) parseIfExpression() ast.Expression {
 	p.advance()
-	prev := p.allowStructLiteral
-	p.allowStructLiteral = true
-	cond := p.parseExpression()
-	p.allowStructLiteral = prev
-	if cond == nil {
+	cond, capture, captureAt, ok := p.parseConditionWithCapture()
+	if !ok {
 		return nil
 	}
 	if p.peek.Type != lexer.TOKEN_ARROW {
@@ -944,7 +941,35 @@ func (p *Parser) parseIfExpression() ast.Expression {
 	if other == nil {
 		return nil
 	}
-	return &ast.TernaryExpr{Condition: cond, Then: then, Else: other}
+	ternary := &ast.TernaryExpr{Condition: cond, Then: then, Else: other, Capture: capture, CaptureAt: captureAt}
+	if capture == "" || pureSource(cond) {
+		return ternary
+	}
+
+	decl, ident := p.captureSource(cond)
+	ternary.Condition = ident
+	line, col := cond.Position()
+	endLine, endCol := other.EndPosition()
+	give := &ast.YieldStmt{Values: []ast.Expression{ternary}}
+	give.SetPos(line, col)
+	give.SetEndPos(endLine, endCol)
+	body := &ast.BlockStmt{Statements: []ast.Statement{decl, give}}
+	body.SetPos(line, col)
+	body.SetEndPos(endLine, endCol)
+	block := &ast.BlockExpr{Block: body}
+	block.SetPos(line, col)
+	block.SetEndPos(endLine, endCol)
+	return block
+}
+
+func pureSource(expr ast.Expression) bool {
+	switch e := expr.(type) {
+	case *ast.IdentLiteral:
+		return true
+	case *ast.MemberExpr:
+		return pureSource(e.Object)
+	}
+	return false
 }
 
 func (p *Parser) parseCoalesceExpr(left ast.Expression) ast.Expression {

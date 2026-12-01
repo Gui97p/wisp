@@ -972,6 +972,9 @@ func (p *Parser) parseDeferStatement() ast.Statement {
 			return nil
 		}
 		stmt.Body = block
+		if p.peek.Type == lexer.TOKEN_SEMICOLON {
+			p.advance()
+		}
 		return stmt
 	}
 

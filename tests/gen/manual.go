@@ -1689,14 +1689,14 @@ func main() {
     check(pair.again() == 100, "a function reaches the helper of its own file");
 }
 `, expected: []string{"a private function and variable of one file", "the same names in another file are other things", "each file keeps its own variable", "a private struct and its method in one file", "a private struct of the same name in another file", "a function reaches the helper of its own file"}},
-	{dir: "private_same_names_kinds", files: map[string]string{"kinds/a.wsp": `private enum Color { Red, Green }
+	{dir: "private_same_names_kinds", files: map[string]string{"kinds/a.wsp": `private enum Color { Red; Green; }
 private func (Color c) code() int => match c { Color.Red => 10; _ => 11; };
 public func enumA() int {
 	Color c = Color.Green;
 	return c.code();
 }
 
-private enum Shape { Circle{int r;}, Square{int s;} }
+private enum Shape { Circle{int r;}; Square{int s;}; }
 public func sumA() int {
 	Shape s = Shape.Circle{r: 3};
 	return match s { .Circle c => c.r; .Square q => q.s; _ => 0; };
@@ -1726,14 +1726,14 @@ public func stackA() int {
 	Stack<int> s = Stack<int>{top: 7};
 	return s.peek();
 }
-`, "kinds/b.wsp": `private enum Color { Blue, Yellow, Pink }
+`, "kinds/b.wsp": `private enum Color { Blue; Yellow; Pink; }
 private func (Color c) code() int => match c { Color.Blue => 20; _ => 21; };
 public func enumB() int {
 	Color c = Color.Pink;
 	return c.code();
 }
 
-private enum Shape { Circle{int r;}, Square{int s;}, Dot }
+private enum Shape { Circle{int r;}; Square{int s;}; Dot; }
 public func sumB() int {
 	Shape s = Shape.Square{s: 4};
 	return match s { .Circle c => c.r; .Square q => q.s; _ => 0; };
@@ -2096,8 +2096,8 @@ func main() {
 }
 `, expected: []string{"until reads a variable declared in the body", "a continue still reaches the until condition", "a deferred statement runs before the next round"}},
 	{dir: "valueless_handler", src: `enum Fail {
-    Ok,
-    Bad
+    Ok;
+    Bad;
 }
 
 int trace;
@@ -2134,9 +2134,9 @@ func main() {
 }
 `, expected: []string{"a handler with no value can fall through, even in a defer", "the handler of a deferred call can read the error", "a call that succeeds skips its handler"}},
 	{dir: "defer_error_bind", src: `enum Fail {
-    Ok,
-    Boom,
-    Bang
+    Ok;
+    Boom;
+    Bang;
 }
 
 int trace;
@@ -2317,10 +2317,10 @@ func main() {
 `},
 
 	{dir: "enum_inferred", src: `enum Color {
-    Red,
-    Green,
-    Blue = 10,
-    Alpha,
+    Red;
+    Green;
+    Blue = 10;
+    Alpha;
 }
 
 struct Paint {
@@ -2404,8 +2404,8 @@ func main() {
 	{dir: "type_modules", files: map[string]string{"units.wsp": `public type Meters int;
 
 public enum Level {
-    Low,
-    High,
+    Low;
+    High;
 }
 
 public func twice(Meters m) Meters {
@@ -2974,9 +2974,9 @@ func main() {
 }
 `, expected: []string{"a bare block has a scope of its own", "a name declared in a block does not leak", "a block gives a value", "a block yields from inside an if", "the value of a block is widened to its target type", "a block is an operand", "continue leaves the loop turn from inside a block", "a defer in a bare block runs when the block ends", "blocks nest", "a block gives a float"}},
 	{dir: "flow_exhaustive", src: `enum Color {
-    Red,
-    Green,
-    Blue
+    Red;
+    Green;
+    Blue;
 }
 
 func name(Color c) string {
@@ -3083,21 +3083,21 @@ func main() {
 `, expected: []string{"yield leaves a labeled block", "leaving several blocks runs their defers from the inside out", "yield with a label gives the value of a labeled block", "a labeled block can be left from inside a loop", "leaving a block does not end the loop around it", "a break inside a labeled block leaves the loop around it"}},
 
 	{dir: "enum_data", src: `enum Shape {
-    Circle { float radius; },
-    Rect { float w, h; },
-    Empty
+    Circle { float radius; };
+    Rect { float w, h; };
+    Empty;
 }
 
 enum Token {
-    Number { int value; },
-    Word { string text; },
-    Pair { int a, b; },
-    End
+    Number { int value; };
+    Word { string text; };
+    Pair { int a, b; };
+    End;
 }
 
 enum Level {
-    Low,
-    High = 5
+    Low;
+    High = 5;
 }
 
 func (*Shape s) scale(float k) {
@@ -3834,9 +3834,9 @@ func main() {
 `},
 
 	{dir: "in_scalar", src: `enum Color {
-    Red,
-    Green,
-    Blue,
+    Red;
+    Green;
+    Blue;
 }
 
 func main() {
@@ -4176,9 +4176,9 @@ func main() {
 `},
 
 	{dir: "conv_implicit", src: `enum Color {
-    Red,
-    Green,
-    Blue
+    Red;
+    Green;
+    Blue;
 }
 
 func take64(int64 x) int64 {
@@ -4244,9 +4244,9 @@ func main() {
 	{dir: "conv_explicit", src: `type UserID int;
 
 enum Level {
-    Low,
-    Mid,
-    High
+    Low;
+    Mid;
+    High;
 }
 
 func main() {
@@ -4816,9 +4816,9 @@ const Mixed = Limit + 3 * 4;
 const Cmp = Limit > 50;
 
 enum Color {
-    Red,
-    Green,
-    Blue
+    Red;
+    Green;
+    Blue;
 }
 
 func main() {
@@ -4867,8 +4867,8 @@ func main() {
 `},
 
 	{dir: "err_basic", src: `enum Kind {
-    A,
-    B
+    A;
+    B;
 }
 
 func f(int x) !int {
@@ -4890,8 +4890,8 @@ func main() {
 `},
 
 	{dir: "err_propagate", src: `enum Kind {
-    Neg,
-    Other
+    Neg;
+    Other;
 }
 
 func inner(int x) !int {
@@ -4926,8 +4926,8 @@ func main() {
 `},
 
 	{dir: "err_coalesce_multi", src: `enum Kind {
-    A,
-    B
+    A;
+    B;
 }
 
 func h(int x) !(int, int) {
@@ -4972,8 +4972,8 @@ func main() {
 `},
 
 	{dir: "err_coalesce", src: `enum Kind {
-    A,
-    B
+    A;
+    B;
 }
 
 func f(int x) !int {
@@ -4998,7 +4998,7 @@ func main() {
 `},
 
 	{dir: "err_handler_block", src: `enum Kind {
-    A
+    A;
 }
 
 func f(int x) !int {
@@ -5030,7 +5030,7 @@ func main() {
 `},
 
 	{dir: "err_handler_loop", src: `enum Kind {
-    A
+    A;
 }
 
 func f(int x) !int {
@@ -5061,7 +5061,7 @@ func main() {
 `},
 
 	{dir: "err_void", src: `enum Kind {
-    A
+    A;
 }
 
 func v(int x) ! {
@@ -5087,7 +5087,7 @@ func main() {
 `},
 
 	{dir: "err_multi", src: `enum Kind {
-    A
+    A;
 }
 
 func pair(int x) !(int, int) {
@@ -5117,11 +5117,11 @@ func main() {
 `},
 
 	{dir: "err_domains", src: `enum First {
-    Alpha
+    Alpha;
 }
 
 enum Second {
-    Beta
+    Beta;
 }
 
 func raise(int which) !int {
@@ -5143,8 +5143,8 @@ func main() {
 `},
 
 	{dir: "err_switch", src: `enum Kind {
-    A,
-    B
+    A;
+    B;
 }
 
 func pick(int x) !int {
@@ -5188,8 +5188,8 @@ func main() {
 `},
 
 	{dir: "err_info", src: `enum Kind {
-    A,
-    B
+    A;
+    B;
 }
 
 func plain() !int {
@@ -5212,7 +5212,7 @@ func main() {
 `},
 
 	{dir: "err_discard", src: `enum Kind {
-    A
+    A;
 }
 
 func f(int x) !int {
@@ -5233,7 +5233,7 @@ func main() {
 `},
 
 	{dir: "err_main", src: `enum Kind {
-    A
+    A;
 }
 
 func f(int x) !int {
@@ -5250,8 +5250,8 @@ func main() ! {
 `},
 
 	{dir: "err_compare_value", src: `enum Kind {
-    A,
-    B
+    A;
+    B;
 }
 
 func raise(int which) !int {
@@ -5423,7 +5423,7 @@ func main() {
 `, expected: []string{"trace method before the failing call"}, abort: ": in main.Counter.split"},
 
 	{dir: "trace_unwrap", profile: "debug", src: `enum Fail {
-    Bad = 1
+    Bad = 1;
 }
 
 func risky(int n) !int {
@@ -5793,8 +5793,8 @@ func main() {
 const DEBUG = false;
 
 enum Mode {
-    Slow,
-    Fast
+    Slow;
+    Fast;
 }
 
 func main() {
@@ -8232,8 +8232,8 @@ func main() {
 `, expected: []string{"zeroed arrays of 127, 128 and 129 words", "a 1027 byte array is zeroed exactly, neighbours untouched", "copying 129 words", "copying 128 words", "a 1027 byte array is copied exactly", "a large struct is copied whole", "copying a large array through a pointer"}},
 
 	{dir: "inline_ensure", src: `enum Kind {
-    NoSpace = 1,
-    Invalid
+    NoSpace = 1;
+    Invalid;
 }
 
 inline func ensure(bool cond, const Kind kind) ! {
@@ -8275,7 +8275,7 @@ func main() {
 `, expected: []string{"ensure lets a valid value through", "the first ensure fails", "the second ensure fails after the first passes", "a failure in one pass does not leak into the next", "the error keeps its kind"}},
 
 	{dir: "inline_propagate", src: `enum Kind {
-    Bad = 1
+    Bad = 1;
 }
 
 int cleaned;
@@ -8554,14 +8554,14 @@ struct<windows> Pair {
 }
 
 enum<x64> Mode {
-    Fast = 1,
-    Slow
+    Fast = 1;
+    Slow;
 }
 
 enum<windows> Mode {
-    Fast = 1,
-    Slow,
-    Extra
+    Fast = 1;
+    Slow;
+    Extra;
 }
 
 const<x64> LIMIT = 10;
@@ -8598,9 +8598,9 @@ func main() {
 `, expected: []string{"a func with a selector replaces the plain one, in Wisp", "the version that matches fewer targets wins", "a struct can differ per target", "an enum can differ per target", "constants can differ per target, alone or in a group", "a type alias can differ per target"}},
 
 	{dir: "inline_coercion", src: `enum Color {
-    Red = 1,
-    Green,
-    Blue
+    Red = 1;
+    Green;
+    Blue;
 }
 
 struct Pixel {
@@ -9057,7 +9057,7 @@ func main() {
 `, expected: []string{"abortnullfield before the access"}, abort: "panic: null pointer dereference"},
 
 	{dir: "abort_null_error", src: `enum Kind {
-    A
+    A;
 }
 
 func ok() !int {
@@ -9214,7 +9214,7 @@ func main() {
 `, expected: []string{"release runs before the failing call"}, abort: "panic: integer divide by zero", stderr: "!: in main.\n!the divisor is zero"},
 
 	{dir: "snippets_off_release", profile: "release", src: `enum Fail {
-    Bad = 1
+    Bad = 1;
 }
 
 func broken() !int {
@@ -10186,9 +10186,9 @@ func main() ! {
 `, expected: []string{"indexOf finds the first match", "indexOf of an empty sub is 0", "indexOf finds a match at the end", "indexOf misses", "lastIndexOf finds the last match", "count counts separate matches", "startsWith longer than the string is false", "endsWith matches the tail", "compare orders by prefix length", "equalFold ignores ASCII case", "trimSpace", "trim with a charset", "trimPrefix", "trimSuffix", "cut finds the separator", "cut without a separator", "splitter yields every piece", "splitter keeps the trailing empty piece", "splitter of an empty string yields one piece", "splitter with an empty separator yields bytes", "concat", "concat accepts empty parts", "concat reports NoSpace", "join", "rep", "replace all", "replace with a longer text", "replace with a shorter text", "replace the first only", "replace with a leading match", "upper", "lower", "toUpper in place", "reverse even length", "reverse odd length", "reverse empty", "clone copies the bytes", "clone of an empty string"}},
 
 	{dir: "enum_dot_ternary", src: `enum Kind {
-    File,
-    Dir,
-    Other
+    File;
+    Dir;
+    Other;
 }
 
 func pick(int m) Kind {
@@ -11150,7 +11150,7 @@ import "std/errors";
 func main() {
     check(math.min(5) == 5 && math.max(7) == 7, "min and max of a single argument");
     check(math.min(5, 2, 9) == 2 && math.max(5, 2, 9) == 9, "min and max of several arguments");
-    check(math.min() == 0 && math.max() == 0, "min and max of nothing are zero");
+    check(math.min<int>() == 0 && math.max<int>() == 0, "min and max of nothing are zero");
     check(math.abs(-3) == 3 && math.abs(3) == 3, "abs");
     check(math.clamp(5, 1, 3) == 3 && math.clamp(-5, 1, 3) == 1 && math.clamp(2, 1, 3) == 2, "clamp");
     check(math.mod(-7, 3) == 2 && math.mod(7, -3) == 1 && math.mod(-7, -3) == 2 && math.mod(6, 3) == 0, "mod is never negative");
@@ -11196,7 +11196,7 @@ import "std/errors";
 func main() {
     check(math.min(5) == 5 && math.max(7) == 7, "min and max of a single argument");
     check(math.min(5, 2, 9) == 2 && math.max(5, 2, 9) == 9, "min and max of several arguments");
-    check(math.min() == 0 && math.max() == 0, "min and max of nothing are zero");
+    check(math.min<int>() == 0 && math.max<int>() == 0, "min and max of nothing are zero");
     check(math.abs(-3) == 3 && math.abs(3) == 3, "abs");
     check(math.clamp(5, 1, 3) == 3 && math.clamp(-5, 1, 3) == 1 && math.clamp(2, 1, 3) == 2, "clamp");
     check(math.mod(-7, 3) == 2 && math.mod(7, -3) == 1 && math.mod(-7, -3) == 2 && math.mod(6, 3) == 0, "mod is never negative");
@@ -11294,9 +11294,9 @@ func main() {
 `, expected: []string{"a switch without a value picks the first true case", "a switch without a value falls to default", "a switch statement without a value", "a comma between conditions is an or", "a switch without a value initialises a variable", "a switch without a value with a compound condition"}},
 
 	{dir: "handler_switch", src: `enum Kind {
-    NotFound = 1,
-    Denied,
-    Other
+    NotFound = 1;
+    Denied;
+    Other;
 }
 
 func load(int n) !int {
@@ -11359,9 +11359,9 @@ func main() {
 `, expected: []string{"a switch handler picks the result by the error", "a switch handler can leave the loop with continue", "a switch handler can leave the loop with a labeled break", "a switch handler without a value uses plain conditions", "a switch handler is not used when the call works"}},
 
 	{dir: "handler_yield", src: `enum Kind {
-    NotFound = 1,
-    Denied,
-    Other
+    NotFound = 1;
+    Denied;
+    Other;
 }
 
 int trace;
@@ -11449,8 +11449,8 @@ func main() {
 `, expected: []string{"yield gives the value of the handler", "yield after other statements keeps their effects", "yield with several values", "a switch handler can yield for one error and leave for another", "a switch handler leaves with the original error", "yield from one branch of an if", "yield from inside a loop in the handler", "yield runs the defers of the handler block", "a handler that does not run leaves the value alone"}},
 
 	{dir: "switch_values", src: `enum Kind {
-    NotFound = 1,
-    Other
+    NotFound = 1;
+    Other;
 }
 
 func load(int n) !int {
@@ -11546,7 +11546,7 @@ func main() {
 `, expected: []string{"a switch gives two values to a let", "a case can leave the function with return", "a case can continue the loop", "a case can break the loop", "a switch is an argument of a call", "a block handler works inside an expression", "a switch handler gives two values", "a function returns a switch of two values", "an untyped arm takes the type of the typed one", "a switch without a value can leave too"}},
 
 	{dir: "coalesce_short_circuit", src: `enum Kind {
-    A = 1
+    A = 1;
 }
 
 int calls;
@@ -11906,8 +11906,8 @@ func main() ! {
 	{dir: "global_basic", src: `const Base = 10;
 
 enum Mode {
-    Off,
-    On
+    Off;
+    On;
 }
 
 struct P {
@@ -11975,8 +11975,8 @@ import "std/os";
 import "std/strings";
 
 enum Color {
-    Red,
-    Green,
+    Red;
+    Green;
 }
 
 [1024]byte scratch;
@@ -12136,8 +12136,8 @@ import "std/os";
 import "std/strings";
 
 enum Color {
-    Red,
-    Green,
+    Red;
+    Green;
 }
 
 [1024]byte scratch;
@@ -12332,8 +12332,8 @@ func main() {
 `, expected: []string{"a variadic method with no extra arguments", "one extra argument", "several arguments of different types", "the receiver is the one the call was made on", "a fixed argument and the extras are both read", "a method forwards its variadic to another method", "explicit arguments before a spread in a method call", "an empty variadic after other calls"}},
 
 	{dir: "handler_no_bind", src: `enum Fail {
-    Ok,
-    Bad
+    Ok;
+    Bad;
 }
 
 func risky(int n) !int {
@@ -12424,8 +12424,8 @@ func main() {
 `, expected: []string{"return with no value after ?? leaves a function that returns nothing", "continue after ?? skips the failures", "break after ?? stops at the first failure", "continue after ?? with a name that is not used", "return after ?? with no name", "return after ?? with a name that is not used", "a handler without a name is skipped on success", "a handler without a name runs on failure", "continue works in a handler without a name", "a failing call is skipped by continue"}},
 
 	{dir: "assert_unwrap", src: `enum Fail {
-    Ok,
-    Bad
+    Ok;
+    Bad;
 }
 
 func risky(int n) !int {
@@ -12750,8 +12750,8 @@ func main() {
 `, expected: []string{"deferred statements run in reverse order when the block ends", "a return runs the defers of every block it leaves", "the defers of the function run on the normal return", "the return value is computed before the defers run", "a defer in a loop body runs at the end of every iteration and on continue", "break runs the defers of the loop body", "a labeled break runs the defers of every block it leaves"}},
 
 	{dir: "defer_on_error", src: `enum Fail {
-    Ok,
-    Boom,
+    Ok;
+    Boom;
 }
 
 int trace = 0;
@@ -12804,18 +12804,18 @@ func main() !int {
 `, expected: []string{"defer! does not run when the function succeeds", "defer! runs together with defer when the function returns an error", "a propagated error runs defer! and defer", "a propagating call that succeeds keeps defer! quiet"}},
 
 	{dir: "enum_name", src: `enum Color {
-    Red,
-    Green,
+    Red;
+    Green;
 }
 
 enum Level {
-    Low = 10,
-    High = 20,
+    Low = 10;
+    High = 20;
 }
 
 enum Mode {
-    Fast,
-    Slow,
+    Fast;
+    Slow;
 }
 
 func (Mode m) name() string {
@@ -12849,8 +12849,8 @@ func main() {
 `, expected: []string{"case float matches a float", "an int is not a float", "a float32 is not a float"}},
 
 	{dir: "any_variadic", src: `enum Color {
-    Red,
-    Green,
+    Red;
+    Green;
 }
 
 type Meters int;
@@ -13214,10 +13214,9 @@ native<x64> viaPointer(int n) int r {
     mov r, rax;
 }
 
-native<x64> viaModule(int a, int b) int r {
+native<x64> viaModule(int a) int r {
     mov rdi, a;
-    mov rsi, b;
-    call math.gcd;
+    call math.sqrt;
     mov r, rax;
 }
 
@@ -13230,7 +13229,7 @@ func main() {
     }
     check(viaCall(41) == 42, "a native block calls a Wisp function");
     check(viaPointer(9) == 10, "the name of a function is its address");
-    check(viaModule(12, 18) == 6, "a function of another module");
+    check(viaModule(144) == 12, "a function of another module");
     check(total == 9 && keep == 11, "locals survive the calls");
 }
 `, expected: []string{"a native block calls a Wisp function", "the name of a function is its address", "a function of another module", "locals survive the calls"}},
@@ -14147,13 +14146,13 @@ func main() {
 `, expected: []string{"an inline generic method and function", "an inline generic function with a const parameter", "sizeof of an instance at compile time"}},
 
 	{dir: "generic_enums", src: `enum Maybe<T> {
-    Nothing,
-    Just { T value; }
+    Nothing;
+    Just { T value; };
 }
 
 enum Result<T, E> {
-    Ok { T value; },
-    Fail { E reason; }
+    Ok { T value; };
+    Fail { E reason; };
 }
 
 struct Holder<T> {
@@ -14186,8 +14185,8 @@ func text(Result<int, string> r) string {
 }
 
 enum Slots<T, const int N> {
-    Empty,
-    Full { [N]T items; }
+    Empty;
+    Full { [N]T items; };
 }
 
 func (*Slots<T, N> s) capacity() int {
@@ -14346,12 +14345,12 @@ func main() {
 }
 `, expected: []string{"a defined integer type keeps the arithmetic and the comparisons", "a defined float type keeps the arithmetic", "a defined unsigned type keeps the bit operators", "a defined array keeps indexing, len and range", "a defined string keeps indexing and len", "slicing a defined string or slice gives the same defined type, an array gives a slice", "a defined pointer keeps the dereference", "a generic defined array is indexable"}},
 
-	{dir: "expected_type_switch", src: `enum Tok { Number, Plus }
+	{dir: "expected_type_switch", src: `enum Tok { Number; Plus; }
 
 enum Tree {
-    Empty,
-    Leaf{int value;},
-    Pair{*Tree left; *Tree right;}
+    Empty;
+    Leaf{int value;};
+    Pair{*Tree left; *Tree right;};
 }
 
 interface Shape { func area() int; }
@@ -15135,7 +15134,7 @@ func (Version a) less(Version b) bool {
     return a.major < b.major || (a.major == b.major && a.minor < b.minor);
 }
 
-enum Color { Red, Green, Blue }
+enum Color { Red; Green; Blue; }
 
 func sorted<Orderable T>([]T items) bool {
     for i in 1..=len(items) - 1 {
@@ -15359,7 +15358,7 @@ public func describe(Shape s) int {
 `}, src: `import "shapes";
 
 enum Problem {
-    Bad = 1
+    Bad = 1;
 }
 
 struct Pair {
@@ -15862,9 +15861,9 @@ struct Range {
 }
 
 enum Level {
-    Low,
-    Mid,
-    High
+    Low;
+    Mid;
+    High;
 }
 
 const [3]int TABLE = .{10, 20, 30};
@@ -16325,8 +16324,8 @@ func main() {
 import "std/mem";
 
 enum E {
-    Bad = 3,
-    Other
+    Bad = 3;
+    Other;
 }
 
 const FIXED = "fixed text";
@@ -16462,7 +16461,7 @@ import "std/strings";
 import "std/fmt";
 
 enum Kind {
-    Missing = 2
+    Missing = 2;
 }
 
 Error unreachable = error("the other side is gone");
@@ -17029,10 +17028,10 @@ func main() int {
 	{dir: "interop_libc_main_error", system: "linux", libc: true, exit: 3, src: `extern func puts(*int8 s) int32;
 
 enum E {
-    Ok,
-    Other,
-    Again,
-    Bad
+    Ok;
+    Other;
+    Again;
+    Bad;
 }
 
 func boom() !int {
@@ -17080,9 +17079,9 @@ func main() {
 `, expected: []string{"a method on the first struct", "a method with the same name on another struct", "a method calling a method of its own type", "a function with the same name as the methods"}},
 
 	{dir: "abort_main_error", exit: 2, src: `enum MathError {
-    a,
-    b,
-    DivByZero
+    a;
+    b;
+    DivByZero;
 }
 
 func divide(int a, int b) !int {
@@ -17100,7 +17099,7 @@ func main() ! {
 `, expected: []string{"mainerr before the failure"}, abort: "error[main.MathError]: division by zero"},
 
 	{dir: "abort_main_error_int", exit: 1, src: `enum Kind {
-    Bad = 1
+    Bad = 1;
 }
 
 func boom() !int {
@@ -18428,8 +18427,8 @@ func main() {
 }
 `, expected: []string{"move copies forward over an overlap", "move copies backward over an overlap", "move of zero bytes changes nothing", "move works when the regions do not overlap", "allocDirty gives a block", "a dirty block is usable"}},
 	{dir: "any_error", src: `enum Kind {
-    Bad = 1,
-    Worse
+    Bad = 1;
+    Worse;
 }
 
 func boom(int n) !int {
@@ -18486,7 +18485,7 @@ func (*Box b) last() Error {
 }
 
 enum Kind {
-    Bad = 1
+    Bad = 1;
 }
 
 func main() {
@@ -18503,7 +18502,7 @@ import "std/fmt";
 import "std/errors";
 
 enum Fail {
-    Bad = 1
+    Bad = 1;
 }
 
 #format
@@ -19333,6 +19332,7 @@ func main() {
 
 	{dir: "array_fill", src: `const G = [4]int{7; _};
 [3]byte gb = .{9; _};
+[5]byte gp = .{7; 2};
 
 struct Cell {
     byte ch;
@@ -19362,11 +19362,13 @@ func main() {
     check(big[0] == 1 && big[2999] == 1 && big[1500] == 1, "a large fill");
     [1]int one = .{8; _};
     check(one[0] == 8, "a fill of one");
-    check(G[3] == 7 && gb[2] == 9, "a fill in constants and globals");
+    check(G[3] == 7 && gb[2] == 9 && gp[1] == 7 && gp[2] == 0 && gp[4] == 0, "a fill in constants and globals");
+    [5]int part = .{2; 3};
+    check(part[0] == 2 && part[2] == 2 && part[3] == 0 && part[4] == 0, "a count smaller than the size leaves the rest at zero");
     [0]int none = .{1; _};
     check(len(none) == 0, "a fill of zero");
 }
-`, expected: []string{"an array filled with one value", "the type named", "a nested fill", "a struct fill", "the value of a call is computed once", "the count gives the size of the array", "a large fill", "a fill of one", "a fill in constants and globals", "a fill of zero"}},
+`, expected: []string{"an array filled with one value", "the type named", "a nested fill", "a struct fill", "the value of a call is computed once", "the count gives the size of the array", "a large fill", "a fill of one", "a fill in constants and globals", "a count smaller than the size leaves the rest at zero", "a fill of zero"}},
 
 	{dir: "address_of_literal", src: `struct P {
     int x, y;
@@ -19534,7 +19536,7 @@ func deferredFallible(bool broken) !int n {
 }
 
 enum Fail {
-    Boom
+    Boom;
 }
 
 inline func inlined(int n) int total {
@@ -19699,8 +19701,8 @@ func main() {
 `, expected: []string{"defer! changes the error that leaves, one after the other", "the kind of the error stays", "the error that leaves is the kept one", "no change on success"}},
 
 	{dir: "fail_statement", src: `enum Problem {
-    Bad = 1,
-    Worse
+    Bad = 1;
+    Worse;
 }
 
 Error sentinel = error("sentinel");
@@ -19805,4 +19807,92 @@ func main() {
     check(t1 == 7 && t2 == "x" && t3 == 9, "a spread of mixed types");
 }
 `, expected: []string{"a spread fills the last arguments", "a spread fills the first arguments", "a spread in the middle of a variadic", "a spread alone in a variadic", "a call that gives a slice still spreads it", "a spread in a method call", "a spread in a return", "a spread in an array literal", "a spread that is the whole literal", "a fill is still a fill", "a spread that leaves elements out", "a spread of a call that can fail", "a spread in a let", "a spread into an inline function", "a spread beside other arguments of an inline function", "a spread into the variadic of an inline function", "the call is made once, before the arguments after it", "a spread of a call that can fail into an inline function", "a spread of mixed types"}},
+
+	{dir: "arrow_void_and_capture", src: `struct Chunk {
+    ?*Chunk next;
+    int size;
+    int used;
+}
+
+struct Holder {
+    ?*Chunk head;
+}
+
+struct Sink {
+    int n;
+}
+
+func (*Sink s) write(int k) !int {
+    s.n += k;
+    return s.n;
+}
+
+inline func (*Sink s) add(int k) ! => s.write(k)!;
+
+int hits = 0;
+
+func rawA() {
+    hits += 1;
+}
+
+func rawB() {
+    hits += 10;
+}
+
+func choose(int x) => if x > 1 => rawA() : rawB();
+
+func bump() => hits += 100;
+
+func reset(*Chunk p) {
+    p@ = .{size: 7};
+}
+
+func mark(*Holder h) int {
+    return if h.head |head| => head.used : 0;
+}
+
+func markPlus(*Holder h) int => if h.head |head| => head.used + head.size : -1;
+
+int picks = 0;
+Chunk store = .{used: 6};
+
+func pick(bool yes) ?*Chunk {
+    picks += 1;
+    if yes => return &store;
+    return null;
+}
+
+func fromCall(bool yes) int => if pick(yes) |c| => c.used * 2 : -1;
+
+func order() int {
+    int steps = 0;
+    defer {
+        hits += 1000;
+    };
+    steps += 1;
+    return steps;
+}
+
+func main() {
+    Sink s;
+    let _ = s.add(3);
+    check(s.n == 3, "a call that gives a value after the arrow of a function with no result is a statement");
+    choose(5);
+    choose(0);
+    check(hits == 11, "an if with a colon after the arrow of a function with no result");
+    bump();
+    check(hits == 111, "an assignment after the arrow of a function with no result");
+    Chunk c = .{size: 1, used: 5};
+    c.next = &c;
+    reset(&c);
+    check(c.size == 7 && c.used == 0 && c.next == null, "a literal assigned through a pointer zeroes the fields it leaves out");
+    Holder h;
+    check(mark(&h) == 0 && markPlus(&h) == -1, "an if with a capture gives the value after the colon when there is nothing");
+    h.head = &c;
+    c.used = 4;
+    check(mark(&h) == 4 && markPlus(&h) == 11, "an if with a capture gives a value from the captured one");
+    check(order() == 1 && hits == 1111, "a defer with a block and a semicolon");
+    check(fromCall(true) == 12 && picks == 1 && fromCall(false) == -1 && picks == 2, "an if with a capture over a call evaluates the call once");
+}
+`, expected: []string{"a call that gives a value after the arrow of a function with no result is a statement", "an if with a colon after the arrow of a function with no result", "an assignment after the arrow of a function with no result", "a literal assigned through a pointer zeroes the fields it leaves out", "an if with a capture gives the value after the colon when there is nothing", "an if with a capture gives a value from the captured one", "a defer with a block and a semicolon", "an if with a capture over a call evaluates the call once"}},
 }

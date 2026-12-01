@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-const formatHead = "import \"std/fmt\";\n\nstruct Point {\n  int x;\n  int y;\n}\n\nenum Color {\n  Red,\n  Green,\n}\n\nfunc add(int a, int b) int {\n  return a + b;\n}\n\n"
+const formatHead = "import \"std/fmt\";\n\nstruct Point {\n  int x;\n  int y;\n}\n\nenum Color {\n  Red;\n  Green;\n}\n\nfunc add(int a, int b) int {\n  return a + b;\n}\n\n"
 
 func formatSource(body string) string {
 	return formatHead + "func show(int count, Point p) {\n  [3]int nums = .{1, 2, 3};\n" + body + "\n}\n"

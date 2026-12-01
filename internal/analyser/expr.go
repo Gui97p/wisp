@@ -852,6 +852,7 @@ func (a *Analyser) evalArgTypes(expr *ast.CallExpr) []Type {
 				expr.Spread = true
 				delete(a.spreadArgs, arg)
 				delete(a.info.SpreadTypes, arg)
+				expr.Args[i] = arg.(*ast.SpreadExpr).Value
 			}
 		}
 		types = append(types, values...)
@@ -1069,6 +1070,9 @@ func (a *Analyser) checkSliceExpr(expr *ast.SliceExpr) Type {
 }
 
 func (a *Analyser) checkTernaryExpr(expr *ast.TernaryExpr) Type {
+	if expr.Capture != "" {
+		a.lowerTernaryCapture(expr)
+	}
 	condType := a.checkExpr(expr.Condition)
 	a.requireBool(expr.Condition, condType, "if condition")
 

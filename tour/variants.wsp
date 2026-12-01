@@ -22,9 +22,9 @@
 // zero value, as in a struct.
 
 enum Shape {
-	Circle{float radius;},
-	Rect{float w, h;},
-	Empty
+	Circle{float radius;};
+	Rect{float w, h;};
+	Empty;
 }
 
 // ---------------------------------------------------------------------------

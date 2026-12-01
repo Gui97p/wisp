@@ -78,6 +78,12 @@ func (a *Analyser) checkComparison(node ast.Node, op string, left, right Type) T
 		return InvalidType{}
 	}
 
+	if (op == "<" || op == "<=" || op == ">" || op == ">=") && (isOptionalType(left) || isOptionalType(right)) {
+		a.errorf(node, "%s is not ordered, because the value can be null", optionalOf(left, right).String()).
+			WithHelp("unwrap it first: `x ?? default`, `x?` or `if x |v| { ... }`")
+		return InvalidType{}
+	}
+
 	if !left.Equals(right) {
 		a.errorf(node, "incompatible types: %s %s %s", left.String(), op, right.String())
 		return InvalidType{}
@@ -227,4 +233,11 @@ func (a *Analyser) pointerName(left, right Type) string {
 		return left.String()
 	}
 	return right.String()
+}
+
+func optionalOf(left, right Type) Type {
+	if isOptionalType(left) {
+		return left
+	}
+	return right
 }

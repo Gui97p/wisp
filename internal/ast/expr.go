@@ -289,6 +289,8 @@ type TernaryExpr struct {
 	Then      Expression
 	Else      Expression
 	Synthetic bool
+	Capture   string
+	CaptureAt Position
 
 	NodePos
 }

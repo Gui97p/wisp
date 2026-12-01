@@ -8,7 +8,11 @@ func (t *X64Target) compileSpreadPart(part *ast.SpreadPart) (Operand, error) {
 	if part.Index == 0 {
 		var ops []Operand
 		var err error
-		switch e := part.Value.(type) {
+		inner := part.Value
+		if spread, ok := inner.(*ast.SpreadExpr); ok {
+			inner = spread.Value
+		}
+		switch e := inner.(type) {
 		case *ast.CallExpr:
 			ops, err = t.compileCallValues(e)
 		case *ast.PropagateExpr:
