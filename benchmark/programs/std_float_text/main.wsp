@@ -1,0 +1,24 @@
+import "std/conv";
+import "std/fmt";
+import "std/strings";
+
+const ROUNDS = 300000;
+
+func main() {
+	strings.Builder line;
+	int width = 0;
+	int back = 0;
+	int fixed = 0;
+	for i in 1..=ROUNDS {
+		float x = float(i) * 0.37;
+		line.reset();
+		conv.writeFloat(&line, x)!!;
+		width += line.len();
+		float y = conv.parseFloat(line.text())!!;
+		back += int(y * 100.0 + 0.5);
+		line.reset();
+		fixed += conv.writeFixed(&line, x, 3)!!;
+	}
+	line.release();
+	fmt.println("{} {} {}", width, back, fixed);
+}

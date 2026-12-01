@@ -1,0 +1,35 @@
+import "std/fmt";
+import "std/mem";
+import "std/slices";
+
+const COUNT = 1000000;
+
+func main() {
+	[]int items = mem.make<int>(mem.heap, COUNT)!!;
+	uint64 x = 88172645463325252;
+	for i in 0..COUNT {
+		x ^= x << 13;
+		x ^= x >> 7;
+		x ^= x << 17;
+		items[i] = int(x >> 44);
+	}
+
+	slices.sort(items);
+
+	int ordered = 0;
+	int checksum = 0;
+	for i in 1..COUNT {
+		if items[i - 1] <= items[i] {
+			ordered++;
+		}
+		checksum += items[i] * (i % 7);
+	}
+	int found = 0;
+	for i in 0..COUNT / 10 {
+		if (slices.binarySearch(items, items[i * 10]) ?? -1) >= 0 {
+			found++;
+		}
+	}
+	fmt.println("{} {} {}", ordered, checksum, found);
+	mem.free(mem.heap, items);
+}

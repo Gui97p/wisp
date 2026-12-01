@@ -38,7 +38,7 @@ dev/
 tests/numeric
 *.vsix
 std/wisp.toml
-tour/bin/
+bin/
 dependencies/
 
 # VS Code extension build

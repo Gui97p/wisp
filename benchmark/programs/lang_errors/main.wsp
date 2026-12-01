@@ -1,0 +1,45 @@
+import "std/fmt";
+
+const ROUNDS = 40000000;
+
+enum Fault {
+	Odd = 1;
+	Big;
+}
+
+func check(int i) !int {
+	if i % 4 == 3 => fail error(Fault.Odd, "odd");
+	if i % 1000 == 0 => fail error(Fault.Big, "big");
+	return i * 2;
+}
+
+func find(int i) ?int {
+	if i % 5 == 0 => return null;
+	return i / 5;
+}
+
+func pass(int i) !int {
+	let v = check(i)!;
+	return v + 1;
+}
+
+func main() {
+	int ok = 0;
+	int odd = 0;
+	int big = 0;
+	int total = 0;
+	int missing = 0;
+	for i in 1..=ROUNDS {
+		let v, e = pass(i);
+		if e == null {
+			ok++;
+			total += v;
+		} else if e == Fault.Odd {
+			odd++;
+		} else {
+			big++;
+		}
+		missing += find(i) ?? -1;
+	}
+	fmt.println("{} {} {} {} {}", ok, odd, big, total, missing);
+}

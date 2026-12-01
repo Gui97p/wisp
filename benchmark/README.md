@@ -1,6 +1,6 @@
 # Benchmarks
 
-The same six programs written in Wisp, C, Go, Zig and Rust, to follow how fast the compiler's code is as optimizations land.
+The same programs written in Wisp, C, Go, Zig and Rust, to follow how fast the compiler's code is as optimizations land.
 
     make bench                      everything, 5 runs plus a warmup
     make bench ARGS="--quick"       3 runs, no warmup
@@ -16,12 +16,19 @@ The same six programs written in Wisp, C, Go, Zig and Rust, to follow how fast t
 | matmul | nested loops, float arithmetic, indexing |
 | collatz | integer division and modulo by constants |
 | bytes_hash | byte loads, 64 bit multiply, xorshift |
-| std_chars | `strings.isDigit`, `isAlpha`, `isSpace`, `isUpper`, `isHex` over a 4 MB buffer |
+| std_chars | `strings.isDigit`, `isAlpha`, `isSpace`, `isUpper`, `isHex` over a 4 MB buffer (C `ctype`, Go and Rust ASCII helpers, Zig `std.ascii`) |
 | std_fmt | `conv.itoa`, `conv.atoi` and `fmt.format` into a `strings.Builder` in a loop |
-| std_mem | `mem.alloc`, `fill`, `copy` and `free` of small blocks |
-| std_math | `math.abs`, `clamp`, `fabs` and `isNaN` in a hot loop |
+| std_mem | `mem.heap.alloc`, `fill`, `copy` and `free` of small blocks (C `malloc`, Go `make`, Rust `Vec`, Zig `smp_allocator`) |
+| std_math | `math.abs`, `clamp`, float `abs` and `isNaN` in a hot loop |
+| std_vec | `seq.Vec` append, `for-in` over it and `pop`, against C's hand-rolled vector, Go slices, Rust `Vec` and Zig `ArrayList` |
+| std_sort | `slices.sort` and `binarySearch` over a million integers, against `qsort`/`bsearch`, `slices.Sort`, `sort_unstable` and `std.mem.sort` |
+| std_float_text | `conv.writeFloat`, `parseFloat` and `writeFixed`: shortest float text and back, against `snprintf`/`strtod`, `strconv`, Rust formatting and `std.fmt` |
+| lang_result | large struct results by value, named results and multi-value returns |
+| lang_errors | a fallible call chain (`!`, `fail`, `error(...)`) and optionals (`?T`, `??`), against error codes, `error`, `Result`/`Option` and error unions |
+| lang_interface | dynamic dispatch through interface values over 1024 objects of two types, against vtables in C, Go interfaces, `dyn Trait` and a Zig vtable |
+| lang_variadic | typed and generic variadics fed by spreading an array, against slices in the other languages |
 
-The four `std_*` programs exist only in Wisp: they follow what the standard library costs from one commit to the next, so the other languages are skipped. Run them with `--only std_chars,std_fmt,std_mem,std_math --variants wisp`.
+Every program has a version in each language, so each one is a comparison. The `std_*` programs follow what the standard library costs from one commit to the next, as well as how it compares with what the other languages ship.
 
 Every program prints one line, and `expected.txt` holds what it must print: a variant that prints something else is reported as `WRONG OUTPUT`.
 

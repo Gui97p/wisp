@@ -1,0 +1,31 @@
+import "std/fmt";
+
+const ROUNDS = 30000000;
+
+func total(int ...xs) int {
+	int t = 0;
+	for x in xs {
+		t += x;
+	}
+	return t;
+}
+
+func biggest<Orderable T>(T ...xs) T {
+	T best = xs[0];
+	for x in xs {
+		if x > best {
+			best = x;
+		}
+	}
+	return best;
+}
+
+func main() {
+	[6]int a = .{3, 1, 4, 1, 5, 9};
+	int sum = 0;
+	for i in 0..ROUNDS {
+		a[i % 6] = i % 11;
+		sum += total(a...) + biggest(a...) + total(i, 2, 3);
+	}
+	fmt.println("{}", sum);
+}

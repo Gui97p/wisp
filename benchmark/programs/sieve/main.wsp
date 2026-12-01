@@ -4,7 +4,7 @@ import "std/mem";
 const N = 50000000;
 
 func main() {
-	*uint8 composite = mem.alloc(N + 1)!!;
+	*uint8 composite = (*uint8) (mem.heap.alloc(N + 1)!!);
 	int count = 0;
 	for i in 2..=N {
 		if composite[i] == 0 {
@@ -17,5 +17,5 @@ func main() {
 		}
 	}
 	fmt.println("{}", count);
-	mem.free(composite);
+	mem.heap.free(composite);
 }

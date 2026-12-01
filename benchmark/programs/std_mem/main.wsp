@@ -7,12 +7,13 @@ func main() {
 	int total = 0;
 	for i in 1..=ROUNDS {
 		int n = 16 + (i & 255);
-		*byte a = mem.alloc(n)!!;
+		*byte a = (*byte) (mem.heap.alloc(n)!!);
 		mem.fill(a, 7, n);
-		*byte b = mem.alloc(n)!!;
+		*byte b = (*byte) (mem.heap.alloc(n)!!);
 		mem.copy(b, a, n);
 		total += int(b[n - 1]) + n;
-		mem.free(a, b);
+		mem.heap.free(a);
+		mem.heap.free(b);
 	}
 	fmt.println("{}", total);
 }

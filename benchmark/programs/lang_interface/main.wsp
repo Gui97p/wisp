@@ -1,0 +1,52 @@
+import "std/fmt";
+
+const COUNT = 1024;
+const ROUNDS = 40000;
+
+interface Shape {
+	func area() int;
+	func grow(int by);
+}
+
+struct Square implements Shape {
+	int side;
+}
+
+inline func (*Square s) area() int => s.side * s.side;
+inline func (*Square s) grow(int by) => s.side = (s.side + by) % 97 + 1;
+
+struct Rect implements Shape {
+	int w;
+	int h;
+}
+
+func (*Rect r) area() int => r.w * r.h;
+
+func (*Rect r) grow(int by) {
+	r.w = (r.w + by) % 89 + 1;
+	r.h = (r.h + 2 * by) % 83 + 1;
+}
+
+func main() {
+	[COUNT]Square squares;
+	[COUNT]Rect rects;
+	[COUNT]Shape shapes = .{&squares[0]; _};
+	for i in 0..COUNT {
+		squares[i] = Square{side: i % 50 + 1};
+		rects[i] = Rect{w: i % 40 + 1, h: i % 30 + 1};
+		if i % 2 == 0 {
+			shapes[i] = &squares[i];
+		} else {
+			shapes[i] = &rects[i];
+		}
+	}
+
+	int total = 0;
+	for round in 0..ROUNDS {
+		for i in 0..COUNT {
+			total += shapes[i].area();
+			shapes[i].grow(round % 5 + 1);
+		}
+	}
+	fmt.println("{}", total);
+}

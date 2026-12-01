@@ -1,0 +1,53 @@
+import "std/fmt";
+
+const ROUNDS = 3000000;
+const MOD = 1000003;
+
+struct Mat {
+	[16]int cell;
+}
+
+func identity() Mat m {
+	for i in 0..4 {
+		m.cell[i * 5] = 1;
+	}
+}
+
+func step(int k) Mat m {
+	for i in 0..16 {
+		m.cell[i] = (i * k) % 7;
+	}
+	m.cell[0] = k % 5 + 1;
+}
+
+func mul(Mat a, Mat b) Mat r {
+	for i in 0..4 {
+		for j in 0..4 {
+			int s = 0;
+			for k in 0..4 {
+				s += a.cell[i * 4 + k] * b.cell[k * 4 + j];
+			}
+			r.cell[i * 4 + j] = s % MOD;
+		}
+	}
+}
+
+func divmod(int a, int b) (int q, int r) {
+	q = a / b;
+	r = a % b;
+}
+
+func main() {
+	Mat acc = identity();
+	int sum = 0;
+	for i in 1..=ROUNDS {
+		acc = mul(acc, step(i));
+		let q, r = divmod(acc.cell[5] + i, 7);
+		sum += q + r;
+	}
+	int trace = 0;
+	for i in 0..4 {
+		trace += acc.cell[i * 5];
+	}
+	fmt.println("{} {}", trace, sum);
+}

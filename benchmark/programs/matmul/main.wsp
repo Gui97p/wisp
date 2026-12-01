@@ -4,9 +4,9 @@ import "std/mem";
 const N = 300;
 
 func main() {
-	*float a = mem.alloc(N * N * sizeof(float))!!;
-	*float b = mem.alloc(N * N * sizeof(float))!!;
-	*float c = mem.alloc(N * N * sizeof(float))!!;
+	*float a = (*float) (mem.heap.alloc(N * N * sizeof(float))!!);
+	*float b = (*float) (mem.heap.alloc(N * N * sizeof(float))!!);
+	*float c = (*float) (mem.heap.alloc(N * N * sizeof(float))!!);
 	for i in 0..N {
 		for j in 0..N {
 			a[i * N + j] = float((i + j) % 10);
@@ -27,5 +27,7 @@ func main() {
 		total += c[i];
 	}
 	fmt.println("{}", int(total));
-	mem.free(a, b, c);
+	mem.heap.free(a);
+	mem.heap.free(b);
+	mem.heap.free(c);
 }
