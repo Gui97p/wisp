@@ -221,25 +221,7 @@ func genericHover(sym *analyser.Symbol) string {
 		if g.MethodName != "" && len(fd.Params) > 0 {
 			return renderDoc(analyser.GenericMethodText(g.MethodName, fd, refText(fd.Params[0].Type)), joinDocs(sym.Doc, "Generic method: each use picks its types."))
 		}
-		text := fmt.Sprintf("func %s%s(%s)", fd.Name, typeParamsText(fd.TypeParams), paramsText(fd.Params))
-		results := make([]string, len(fd.ReturnTypes))
-		for i := range fd.ReturnTypes {
-			results[i] = refText(fd.ReturnTypes[i])
-		}
-		bang := ""
-		if fd.Fallible {
-			bang = "!"
-		}
-		switch len(results) {
-		case 0:
-			if fd.Fallible {
-				text += " !"
-			}
-		case 1:
-			text += " " + bang + results[0]
-		default:
-			text += " " + bang + "(" + strings.Join(results, ", ") + ")"
-		}
+		text := genericFuncText(fd)
 		return renderDoc(text, joinDocs(sym.Doc, "Generic function: each use picks its types."))
 	case g.Struct != nil:
 		sd := g.Struct
@@ -359,4 +341,27 @@ func interfaceMethodDeclHover(program *ast.Program, line, col int) (string, *pro
 		}
 	}
 	return "", nil
+}
+
+func genericFuncText(fd *ast.FuncDecl) string {
+	text := fmt.Sprintf("func %s%s(%s)", fd.Name, typeParamsText(fd.TypeParams), paramsText(fd.Params))
+	results := make([]string, len(fd.ReturnTypes))
+	for i := range fd.ReturnTypes {
+		results[i] = refText(fd.ReturnTypes[i])
+	}
+	bang := ""
+	if fd.Fallible {
+		bang = "!"
+	}
+	switch len(results) {
+	case 0:
+		if fd.Fallible {
+			text += " !"
+		}
+	case 1:
+		text += " " + bang + results[0]
+	default:
+		text += " " + bang + "(" + strings.Join(results, ", ") + ")"
+	}
+	return text
 }

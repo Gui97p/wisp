@@ -990,6 +990,12 @@ func symbolItem(sym *analyser.Symbol, suffix string) protocol.CompletionItem {
 	if ft, ok := sym.Type.(*analyser.FuncType); ok && sym.Kind == analyser.FUNC {
 		return callable(item(sym.Name, kind, analyser.FuncSignature(sym.Name, ft, nil)), len(ft.Params), suffix)
 	}
+	if sym.Generic != nil && sym.Generic.Func != nil && sym.Kind == analyser.FUNC {
+		fd := sym.Generic.Func
+		if sym.Generic.MethodName == "" {
+			return callable(item(sym.Name, kind, genericFuncText(fd)), len(fd.Params), suffix)
+		}
+	}
 	it := item(sym.Name, kind, detail)
 	return it
 }

@@ -364,6 +364,7 @@ type completionItem struct {
 	Label               string     `json:"label"`
 	SortText            string     `json:"sortText"`
 	Detail              string     `json:"detail"`
+	InsertText          string     `json:"insertText"`
 	AdditionalTextEdits []textEdit `json:"additionalTextEdits"`
 }
 
