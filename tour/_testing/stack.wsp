@@ -1,0 +1,132 @@
+#standalone
+// Tour - Testing.
+//
+// This folder is a project of its own: a small module, `stack`, and its tests.
+// `wisp test` builds the project with its tests and runs each one in a process
+// of its own. The summary at the end shows how many passed, failed or were
+// left out. A test passes when it returns, and fails when it returns an error or
+// stops the program (a panic, an index out of range, an `assert`).
+//
+// There are three places a test can live, and this folder uses all of them:
+//
+//   in the file it tests    this one: a test next to the code, which sees
+//                           everything the file sees
+//   name.test.wsp           stack.test.wsp: a file next to the module that sees
+//                           what is `internal`, for testing the parts that are
+//                           not public
+//   another folder          tests/blackbox.wsp: sees only the public names,
+//                           like a user of the module
+//
+// Every other build (`wisp build`, `wisp run`) leaves tests out, so they cost
+// nothing in the program that ships.
+
+import "std/errors";
+import "std/mem";
+
+public struct Stack {
+	[]int items;
+	internal int size;
+}
+
+// A stack lives in memory the caller gives it, so a test can hand it the tracked
+// allocator of std/testing and find out if something was never freed.
+public func make(mem.Allocator a, int capacity) !Stack {
+	[]int items = mem.make<int>(a, capacity)!;
+	return Stack{items: items, size: 0};
+}
+
+public func (*Stack s) release(mem.Allocator a) {
+	mem.free(a, s.items);
+	s.size = 0;
+}
+
+public func (*Stack s) push(int value) ! {
+	errors.ensure(s.size < len(s.items), errors.Kind.NoSpace)!;
+	s.items[s.size] = value;
+	s.size++;
+}
+
+public func (*Stack s) pop() ?int {
+	if s.size == 0 => return null;
+	s.size--;
+	return s.items[s.size];
+}
+
+internal func (*Stack s) top() ?int {
+	if s.size == 0 => return null;
+	return s.items[s.size - 1];
+}
+
+// ---------------------------------------------------------------------------
+// 1. A test in the file it tests
+// ---------------------------------------------------------------------------
+//
+// `#test("name")` marks a function with no parameters and no result, or only an
+// error, so it can use `!` like any function. The name between quotes is what
+// the report shows; without it the function's name is used. The helpers of
+// std/testing return an error that says what was expected and what was found,
+// so `expectEqual(...)!` ends the test at the first thing that does not hold.
+
+import "std/testing";
+
+#test("a new stack is empty")
+func emptyStack() ! {
+	Stack s = make(testing.allocator(), 4)!;
+	testing.expectNull(s.pop())!;
+	s.release(testing.allocator());
+	testing.finish()!;
+}
+
+// ---------------------------------------------------------------------------
+// 2. Checking the leaks
+// ---------------------------------------------------------------------------
+//
+// `testing.allocator()` is the allocator a test should use: it tracks every
+// block, and `testing.finish()` fails the test with a report if one was not
+// freed, so everything is freed before it: a `defer` would run too late, after
+// `finish` has already looked. Comment the `release` line out to see the report.
+
+#test("push and pop come out in reverse")
+func order() ! {
+	Stack s = make(testing.allocator(), 4)!;
+	s.push(1)!;
+	s.push(2)!;
+	s.push(3)!;
+	testing.expectEqual(3, s.pop() ?? -1)!;
+	testing.expectEqual(2, s.pop() ?? -1)!;
+	testing.expectEqual(1, s.pop() ?? -1)!;
+	s.release(testing.allocator());
+	testing.finish()!;
+}
+
+// ---------------------------------------------------------------------------
+// 3. Expecting an error
+// ---------------------------------------------------------------------------
+//
+// A test of a failure binds the error instead of passing it up, and checks its
+// kind. `expectKind` fails the test unless the error has the kind asked for.
+
+#test("a full stack refuses another value")
+func full() ! {
+	Stack s = make(testing.allocator(), 2)!;
+	s.push(1)!;
+	s.push(2)!;
+	let rejected = s.push(3);
+	testing.expectKind(rejected, errors.Kind.NoSpace)!;
+	s.release(testing.allocator());
+	testing.finish()!;
+}
+
+// ---------------------------------------------------------------------------
+// 4. A test that is left out
+// ---------------------------------------------------------------------------
+//
+// `testing.skip(message)` ends the test as skipped, and the report counts it
+// apart. It is for a test that cannot run here: no network, another system. A
+// test can also be limited to some targets with a selector after `#test`, as
+// code can with `#target`; a test of another target is left out and counted too.
+
+#test("windows paths")
+func<windows> windowsOnly() {
+	testing.skip("this one only runs on Windows");
+}

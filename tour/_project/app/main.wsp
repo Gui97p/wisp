@@ -1,0 +1,6 @@
+import "std/fmt";
+import "core";
+
+func main() {
+	fmt.println("app {} on {}", core.version(), core.platform());
+}

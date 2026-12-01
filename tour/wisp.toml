@@ -61,7 +61,7 @@
 # search = ["vendor/win/lib"]
 
 # Extra arguments for the linker, in order: object files, archives, -L and -l.
-# Run from this folder. See the _c folder for a project that uses it.
+# Run from this folder. See the _ffi folder for a project that uses it.
 # link = ["lib.o"]
 
 # Link the system C library and start the program through its startup code,

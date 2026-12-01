@@ -4,7 +4,7 @@
 //
 // `native` embeds code written for one architecture. The comment at the end of a
 // line shows the value that line gives. Calling functions written in C is a
-// separate feature, `extern`; see the _c folder.
+// separate feature, `extern`; see the _ffi folder.
 
 // ---------------------------------------------------------------------------
 // 1. Choosing the architecture

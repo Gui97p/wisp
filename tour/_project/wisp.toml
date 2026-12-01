@@ -1,0 +1,46 @@
+# Tour - A project with several programs, a library and an export.
+#
+# Everything here is found or declared in this file. Run it from this folder:
+#
+#     wisp build          builds every program and the export, into out/<system>/
+#     wisp run            starts the default program (app)
+#     wisp run tools      starts another one, `wisp run tools -- arguments` passes some
+#     GREETING=hi wisp run tools
+#
+# What the folders are:
+#
+#   app/      a program: a folder that defines `main` is named after the folder
+#   tools/    another program
+#   core/     a module that both import (`import "core"`); linux.wsp and
+#             windows.wsp have a #target each, so the build of each system sees
+#             only its own file (see platform.wsp in the tour)
+#   lib/      the module the export is made of
+
+# `wisp run` starts this one when no name is given.
+default = "app"
+
+# Where the files go, for every program. {os} is replaced by the system.
+[output]
+bin = "out/{os}"
+
+# A program is found without any declaration. A table only customizes one: here
+# the binary of `tools` is called mytools instead of tools, and `wisp run` gives
+# it an environment variable (one already set in the shell wins).
+[program.tools]
+name = "mytools"
+
+[program.tools.run.env]
+GREETING = "hello from the tools"
+
+# An export is a library for other languages: the modules it lists, and whatever
+# they import. It writes exported.a and exported.h, and `shared = true` adds
+# exported.so, whose only visible names are those of `#symbol` functions
+# (see lib/lib.wsp). Nothing outside the listed modules is in it.
+[export.exported]
+modules = ["lib"]
+shared = true
+
+# The profile can be changed for every build. `release` drops the run-time
+# checks here; the default build is `debug`.
+[profiles.release]
+checks = false

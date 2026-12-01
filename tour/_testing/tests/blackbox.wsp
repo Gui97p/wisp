@@ -1,0 +1,25 @@
+#standalone
+// A test in another folder is a module of its own, so it only sees what the
+// stack module makes public, which is how every user of it sees it. This is the
+// place for tests of the contract.
+
+import "std/testing";
+import "stack";
+
+#test("the public interface is enough to use a stack")
+func publicUse() ! {
+	stack.Stack s = stack.make(testing.allocator(), 3)!;
+	for i in 1..=3 => s.push(i * 10)!;
+	testing.expectEqual(30, s.pop() ?? -1)!;
+	testing.expectEqual(20, s.pop() ?? -1)!;
+	s.release(testing.allocator());
+	testing.finish()!;
+}
+
+#test("popping past the end gives null, not a crash")
+func poppingEmpty() ! {
+	stack.Stack s = stack.make(testing.allocator(), 1)!;
+	testing.expectNull(s.pop())!;
+	s.release(testing.allocator());
+	testing.finish()!;
+}

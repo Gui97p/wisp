@@ -27,7 +27,7 @@ cd tour
 wisp run
 ```
 
-Features a backend cannot generate yet live in [`tour/_pending/`](tour/_pending), and [`tour/_c/`](tour/_c) is a project that calls C.
+Features a backend cannot generate yet live in [`tour/_pending/`](tour/_pending), and [`tour/_ffi/`](tour/_ffi) is a project that calls C, C++ and Rust, and [`tour/_project/`](tour/_project) and [`tour/_testing/`](tour/_testing) are the projects for `wisp.toml` and `wisp test`.
 
 ## Install
 

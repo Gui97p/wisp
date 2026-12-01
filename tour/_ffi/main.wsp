@@ -1,0 +1,178 @@
+// Tour - Calling C, C++ and Rust in one program.
+//
+// Wisp talks to the world through the C calling convention, so any language that
+// can export plain C functions can be used: C itself, C++ and Rust do it behind
+// `extern "C"` and `#[no_mangle] extern "C"`. Neither C++ classes nor Rust types
+// cross the border, only integers, floats, bool, pointers and a slice as a
+// pointer and a length. A C++ class is kept behind a pointer that Wisp never
+// looks inside; a Rust or C++ failure is turned into a result code on their
+// side, because a panic or an exception must not cross.
+//
+// This folder is a project of its own, skipped by the main tour. Build the
+// foreign code, then run:
+//
+//     ./build.sh
+//     wisp run
+//
+// What each side is, and how it reaches the program (see wisp.toml):
+//
+//   c/stats.c           a C object file, `link = ["build/stats.o"]`
+//   cpp/inventory.cpp   a C++ class behind an `extern "C"` bridge, built into the
+//                       archive build/libinventory.a, `link` plus `-lstdc++`
+//   rust/textkit.rs     Rust functions with `#[no_mangle] extern "C"`, built as
+//                       a shared library, `[native] libs = ["textkit"]`
+//
+// On Windows (`os = "windows"` in wisp.toml) the foreign code has to be built for
+// Windows, and `extern` functions and the ones exported with `#symbol` take their
+// arguments the Win64 way instead of System V. The Wisp code does not change: the
+// compiler picks the convention from the system it builds for.
+//
+// Calling the C library itself (printf, strlen, ...) needs `libc = true`, which
+// this project already has for the C++ runtime. A C variadic is declared with a
+// trailing `...`: `extern func printf(*c_char format, ...) c_int;`. A panic ends
+// the program straight away without flushing C's buffered output, the way C's
+// abort() does.
+//
+// Ownership stays on the side that allocated: the C++ object is made and freed
+// by the bridge, and the Rust functions only read or change the bytes Wisp
+// hands them.
+
+import "std/errors";
+import "std/fmt";
+
+// ---------------------------------------------------------------------------
+// 1. C: an object file, with the names kept as they are
+// ---------------------------------------------------------------------------
+//
+// A slice goes to C as a pointer and a length (`values` and `values_len`), the
+// two arguments one after the other, so `stats_mean` receives `(ptr, count)`.
+// A C `char` is `c_char`, and an `int` is `c_int`.
+
+extern "stats_" {
+	func mean([]c_double values) c_double;
+	func clamp(c_int value, c_int low, c_int high) c_int;
+	func parse_digit(c_char c) c_int;
+
+	#symbol("stats_total_score")
+	func totalScore([]c_int values) c_int;
+
+	// A function that reports failure in its result becomes a Wisp error: `!` in
+	// the declaration and `#fails(condition, kind)` for when it failed, where
+	// `result` is what C returned. A pointer result can use `null` as the
+	// condition, and then comes out as a pointer that is never null.
+	#fails(null, errors.Kind.NotFound)
+	func grade(c_int score) !*c_char;
+}
+
+// C calls back into Wisp: a public function with `#symbol` has a C-visible name
+// that does not depend on the module path. stats.c declares `wisp_score` and
+// calls it for every value.
+#symbol("wisp_score")
+public func score(int32 value) int32 => value * value;
+
+// ---------------------------------------------------------------------------
+// 2. C++: a class behind a pointer
+// ---------------------------------------------------------------------------
+//
+// `Inventory` is a C++ class holding a `std::map`. Wisp only knows that it
+// exists, so it is an `extern type`, usable behind a pointer. The bridge in
+// inventory.cpp turns the methods into functions that take that pointer first.
+//
+// The strings are C strings, with the zero at the end that a literal has.
+// `inv_remove` catches the C++ exceptions and returns -1, and `#fails` turns
+// that into a Wisp error: the call is written as one that can fail.
+
+extern type Inventory;
+
+extern "inv_" {
+	func new() *Inventory;
+	func free(*Inventory inv);
+	func add(*Inventory inv, *c_char name, c_int quantity);
+	func count(*Inventory inv, *c_char name) c_int;
+	func kinds(*Inventory inv) c_int;
+
+	#fails(result < 0, errors.Kind.Invalid)
+	func remove(*Inventory inv, *c_char name, c_int quantity) !c_int;
+}
+
+// ---------------------------------------------------------------------------
+// 3. Rust: a shared library
+// ---------------------------------------------------------------------------
+//
+// The functions of textkit.rs are `#[no_mangle] pub extern "C"`, and the library
+// is a cdylib. Its name comes from the `libs` list in wisp.toml, and a shared
+// library is loaded when the program starts, so it has to be where `search`
+// points, which `wisp run` takes care of.
+//
+// A `string` gives its bytes with `(*c_char)(text)` (the `cstr` helper below) and its length with `len`.
+// A buffer that Rust changes is a `[]byte`, passed as a pointer and a length,
+// and Rust sees exactly the memory Wisp has.
+
+extern "textkit_" {
+	func words(*c_char text, c_size length) c_size;
+	func checksum(*c_char data, c_size length) c_uint;
+	func upper([]byte buffer);
+
+	#fails(result != 0, errors.Kind.Invalid)
+	func reverse(*byte buffer, c_size length) !c_int;
+}
+
+// A string and a C string are different types: `(*c_char)(text)` gives the
+// address of the bytes, and the helper keeps that short.
+
+inline func cstr(string text) *c_char => (*c_char)(text);
+
+// ---------------------------------------------------------------------------
+// Using all three
+// ---------------------------------------------------------------------------
+
+func statistics() {
+	[4]c_double samples = .{2.0, 4.0, 4.0, 6.0};
+	fmt.println("mean {}", mean(samples[..]));  // 4
+	fmt.println("clamp {} {}", clamp(15, 0, 10), clamp(-3, 0, 10));  // 10 0
+	fmt.println("digit {} {}", parse_digit(c_char('7')), parse_digit(c_char('x')));  // 7 -1
+
+	[3]c_int values = .{1, 2, 3};
+	fmt.println("score {}", totalScore(values[..]));  // 14, since C calls score(v) for each
+
+	let letter, none = grade(85);
+	fmt.println("grade {} {}", none == null, letter?[0] == 'B');  // true true
+	let _, missing = grade(-1);
+	fmt.println("no grade: {}", missing != null);  // true
+}
+
+func warehouse() {
+	*Inventory inv = new();
+	defer free(inv);
+
+	add(inv, cstr("apple"), 10);
+	add(inv, cstr("pear"), 4);
+	add(inv, cstr("apple"), 5);
+	fmt.println("apples {} pears {} kinds {}", count(inv, cstr("apple")), count(inv, cstr("pear")), kinds(inv));  // 15 4 2
+
+	int left = remove(inv, cstr("apple"), 6) ?? -1;
+	fmt.println("left {}", left);  // 9
+	let _, tooMany = remove(inv, cstr("pear"), 99);
+	fmt.println("too many: {}", tooMany != null);  // true
+	let _, unknown = remove(inv, cstr("plum"), 1);
+	fmt.println("unknown: {}", unknown != null);  // true
+}
+
+func text() {
+	string sentence = "the quick brown fox";
+	fmt.println("words {}", words(cstr(sentence), c_size(len(sentence))));  // 4
+	fmt.println("checksum {}", checksum(cstr("abc"), 3));  // 38600999
+
+	[5]byte shout = .{'h', 'e', 'l', 'l', 'o'};
+	upper(shout[..]);
+	fmt.println("upper {}", string(shout[..]));  // HELLO
+	let _, failed = reverse(&shout[0], 5);
+	fmt.println("reverse failed: {}", failed != null);  // false
+	fmt.println("reversed {}", string(shout[..]));  // OLLEH
+}
+
+func main() {
+	statistics();
+	warehouse();
+	text();
+}

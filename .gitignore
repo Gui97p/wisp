@@ -48,3 +48,6 @@ vscode/out/
 /benchmark/build/
 /benchmark/results/*
 !/benchmark/results/*-baseline.json
+
+# Tour projects built by hand
+tour/_ffi/build/

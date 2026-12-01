@@ -1,0 +1,19 @@
+# Run ./build.sh first: it builds the C object, the C++ archive and the Rust
+# shared library into ./build.
+#
+# Three ways to bring foreign code in:
+#
+#   link     objects (.o) and archives (.a) are given to the linker, in order,
+#            with any linker argument (-l...) after them.
+#   libc     the C++ runtime needs the C library and its startup code.
+#   native   a shared library, found by name (without lib or extension) in
+#            `search`; `wisp run` points the loader at those folders.
+link = ["build/stats.o", "build/libinventory.a", "-lstdc++", "-lm"]
+libc = true
+
+[native]
+libs = ["textkit"]
+search = ["build"]
+
+[output]
+bin = "bin/ffi"

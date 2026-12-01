@@ -244,8 +244,8 @@ func dynamic() {
 // is the remote one: `interface Writer { io.Writer }`.
 //
 // What interfaces do not do yet: an interface value cannot become another
-// interface, and an `inline` method cannot sit behind one, because it has no
-// address to put in the table.
+// interface. An `inline` method can sit behind one: the table gets a copy of it
+// that is called, while a direct call is still expanded in place.
 
 public func demo() {
 	values();
