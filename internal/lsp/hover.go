@@ -171,6 +171,9 @@ func hover(uri protocol.DocumentUri, pos protocol.Position) *protocol.Hover {
 
 	if text == "" {
 		if sym := symbolAt(local, info, path, fileBuffer[path], line, col); sym != nil {
+			if template := templateOf(sym, program, inGenericTemplate(local, line)); template != nil {
+				sym = template
+			}
 			text = symbolHover(sym, program)
 			rng = nil
 		}
@@ -476,6 +479,9 @@ func hoverText(expr ast.Expression, program *ast.Program, info *analyser.Info, l
 			if text := declaredTypeHover(sym, program); text != "" {
 				return text
 			}
+			if template := templateOf(sym, program, inGenericTemplate(program, line)); template != nil {
+				sym = template
+			}
 			if text := symbolHover(sym, program); text != "" {
 				return text
 			}
@@ -620,6 +626,26 @@ func symbolHover(sym *analyser.Symbol, program *ast.Program) string {
 		return variableHover(sym)
 	}
 	return ""
+}
+
+func templateOf(sym *analyser.Symbol, program *ast.Program, inside bool) *analyser.Symbol {
+	if !inside || program == nil || sym.Kind != analyser.FUNC {
+		return nil
+	}
+	ft, ok := sym.Type.(*analyser.FuncType)
+	if !ok || ft.Decl == nil || ft.Decl.Instance == "" || ft.Receiver != nil {
+		return nil
+	}
+	base, _, _ := strings.Cut(ft.Decl.Instance, "<")
+	for _, d := range program.Declarations {
+		if fd, ok := d.(*ast.FuncDecl); ok && fd.Receiver == nil && fd.Name == base && len(fd.TypeParams) > 0 {
+			shown := *sym
+			shown.Generic = &analyser.GenericDecl{Func: fd}
+			shown.Type = analyser.GenericType{}
+			return &shown
+		}
+	}
+	return nil
 }
 
 func funcHover(sym *analyser.Symbol, program *ast.Program) string {

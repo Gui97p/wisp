@@ -50,7 +50,12 @@ func diagnoseFile(path string) map[string][]protocol.Diagnostic {
 			}
 		}
 
-		if mod.ParseError != nil {
+		for _, failure := range mod.ParseErrors {
+			if !module.IsTestFile(failure.Path) || !m.layered {
+				addDiagnostics(result, failure.Path, failure.Errors)
+			}
+		}
+		if len(mod.ParseErrors) == 0 && mod.ParseError != nil {
 			addDiagnostics(result, mod.ParseError.Path, mod.ParseError.Errors)
 		}
 

@@ -42,7 +42,7 @@ func semanticTokens(context *glsp.Context, params *protocol.SemanticTokensParams
 
 	program = withoutInstances(declarationsOf(program, declarationFiles(path), path))
 
-	return &protocol.SemanticTokens{Data: encodeTokens(collectTokens(program, info, fileBuffer[path]))}, nil
+	return &protocol.SemanticTokens{Data: encodeTokens(collectTokens(program, info, fileBuffer[path], path))}, nil
 }
 
 func withoutInstances(program *ast.Program) *ast.Program {
@@ -58,7 +58,7 @@ func withoutInstances(program *ast.Program) *ast.Program {
 	return kept
 }
 
-func collectTokens(program *ast.Program, info *analyser.Info, src []byte) []semanticToken {
+func collectTokens(program *ast.Program, info *analyser.Info, src []byte, path string) []semanticToken {
 	var tokens []semanticToken
 
 	params := typeParamUses(program)
@@ -172,6 +172,9 @@ func collectTokens(program *ast.Program, info *analyser.Info, src []byte) []sema
 				}
 				return
 			}
+			if startsWithDot(src, line, col) {
+				return
+			}
 			if e.Module != "" {
 				col += len(e.Module) + 1
 			}
@@ -181,6 +184,9 @@ func collectTokens(program *ast.Program, info *analyser.Info, src []byte) []sema
 
 	lines := splitLines(src)
 	for _, site := range info.FormatSites {
+		if site.File != "" && !sameFile(site.File, path) {
+			continue
+		}
 		for _, at := range site.Opens {
 			add(at, tokenFormatBrace)
 		}
@@ -399,4 +405,12 @@ func walkTypeRefs(v reflect.Value, fn func(ast.TypeRef)) {
 			walkTypeRefs(v.Index(i), fn)
 		}
 	}
+}
+
+func startsWithDot(src []byte, line, col int) bool {
+	lines := splitLines(src)
+	if line < 1 || line > len(lines) || col < 1 || col > len(lines[line-1]) {
+		return false
+	}
+	return lines[line-1][col-1] == '.'
 }

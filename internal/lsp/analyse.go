@@ -5,6 +5,7 @@ import (
 	"log"
 	"maps"
 	"path/filepath"
+	"runtime/debug"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -89,7 +90,7 @@ func analysisHas(pa *projectAnalysis, path string) bool {
 func runProjectAnalysis(path string, buffers map[string][]byte) (result *projectAnalysis, err error) {
 	defer func() {
 		if r := recover(); r != nil {
-			log.Printf("analyser panic: %v", r)
+			log.Printf("analyser panic: %v\n%s", r, debug.Stack())
 			result, err = nil, fmt.Errorf("the analysis failed")
 		}
 	}()
@@ -104,7 +105,7 @@ func runProjectAnalysis(path string, buffers map[string][]byte) (result *project
 func runAnalysis(entry string) (result *projectAnalysis, err error) {
 	defer func() {
 		if r := recover(); r != nil {
-			log.Printf("analyser panic: %v", r)
+			log.Printf("analyser panic: %v\n%s", r, debug.Stack())
 			result, err = nil, fmt.Errorf("the analysis failed")
 		}
 	}()
@@ -178,7 +179,7 @@ func analyseModules(modules []*module.Module) *projectAnalysis {
 func analyseGroup(group []*module.Module, exports map[string]*analyser.ModuleInfo) (items []moduleAnalysis, ok bool) {
 	defer func() {
 		if r := recover(); r != nil {
-			log.Printf("analyser panic: %v", r)
+			log.Printf("analyser panic: %v\n%s", r, debug.Stack())
 			items, ok = nil, false
 		}
 	}()

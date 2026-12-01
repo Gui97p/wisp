@@ -276,7 +276,10 @@ func formatBraceAt(path string, pos protocol.Position, candidates []*analyser.In
 		if info == nil {
 			continue
 		}
-		for _, lit := range info.FormatLiterals {
+		for k, lit := range info.FormatLiterals {
+			if k < len(info.FormatLiteralFiles) && info.FormatLiteralFiles[k] != "" && !sameFile(info.FormatLiteralFiles[k], path) {
+				continue
+			}
 			after := line > lit.Line || (line == lit.Line && col > lit.Col)
 			before := line < lit.EndLine || (line == lit.EndLine && col <= lit.EndCol)
 			if after && before {

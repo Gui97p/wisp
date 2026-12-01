@@ -156,7 +156,7 @@ func (m *Module) WithoutTestFiles() *Module {
 		if IsTestFile(file) {
 			continue
 		}
-		base.Files = append(base.Files, m.Files[i])
+		base.Files = append(base.Files, cloneProgram(m.Files[i]))
 		base.Buffers = append(base.Buffers, m.Buffers[i])
 		base.FilePaths = append(base.FilePaths, file)
 	}
@@ -171,4 +171,16 @@ func (m *Module) WithoutTestFiles() *Module {
 		}
 	}
 	return &base
+}
+
+func cloneProgram(p *ast.Program) *ast.Program {
+	if p == nil {
+		return nil
+	}
+	copied := *p
+	copied.Declarations = make([]ast.Declaration, len(p.Declarations))
+	for i, d := range p.Declarations {
+		copied.Declarations[i] = ast.Clone(d, ast.CloneOptions{})
+	}
+	return &copied
 }

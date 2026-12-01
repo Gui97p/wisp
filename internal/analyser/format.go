@@ -20,6 +20,7 @@ type FormatSite struct {
 	Closes []ast.Position
 	Specs  []ast.Position
 	Exprs  []ast.Expression
+	File   string
 }
 
 func indexAt(text string, line, col int) int {
@@ -119,6 +120,7 @@ func (a *Analyser) noteFormatLiteral(literal *ast.StringLiteral) {
 	at.EndLine, at.EndCol = literal.EndPosition()
 	if at.Line != 0 {
 		a.info.FormatLiterals = append(a.info.FormatLiterals, at)
+		a.info.FormatLiteralFiles = append(a.info.FormatLiteralFiles, a.errorFile())
 	}
 }
 
@@ -143,6 +145,7 @@ func (a *Analyser) noteFormatSite(items []formatItem) {
 	if len(site.Opens) == 0 && len(site.Exprs) == 0 {
 		return
 	}
+	site.File = a.errorFile()
 	a.info.FormatSites = append(a.info.FormatSites, site)
 }
 
