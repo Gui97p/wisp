@@ -578,7 +578,7 @@ func (p *Parser) parseFuncTypePrefix() *ast.TypeRef {
 func (p *Parser) parseNamedArrow() ast.Statement {
 	cp := p.checkpoint()
 	stmt := p.parseReturnStatement()
-	if ret, ok := stmt.(*ast.ReturnStmt); ok && len(p.errors) == cp.errorsLen {
+	if ret, ok := stmt.(*ast.ReturnStmt); ok && (len(p.errors) == cp.errorsLen || !startsAssignment(p.peek.Type)) {
 		ret.Arrow = true
 		return ret
 	}
@@ -662,4 +662,14 @@ func (p *Parser) lowerResults(body *ast.BlockStmt, results []ast.Param) {
 func isPlainReturn(stmt ast.Statement) bool {
 	ret, ok := stmt.(*ast.ReturnStmt)
 	return ok && !ret.Arrow
+}
+
+func startsAssignment(t lexer.TokenType) bool {
+	switch t {
+	case lexer.TOKEN_ASSIGN, lexer.TOKEN_PLUS_ASSIGN, lexer.TOKEN_MINUS_ASSIGN, lexer.TOKEN_STAR_ASSIGN, lexer.TOKEN_SLASH_ASSIGN,
+		lexer.TOKEN_PERCENT_ASSIGN, lexer.TOKEN_AMP_ASSIGN, lexer.TOKEN_PIPE_ASSIGN, lexer.TOKEN_XOR_ASSIGN,
+		lexer.TOKEN_SHIFT_LEFT_ASSIGN, lexer.TOKEN_SHIFT_RIGHT_ASSIGN, lexer.TOKEN_INCREMENT, lexer.TOKEN_DECREMENT, lexer.TOKEN_COMMA:
+		return true
+	}
+	return false
 }

@@ -6,7 +6,7 @@ public struct Discard implements Writer {
 	public int dropped;
 }
 
-public Discard discard = .{};
+public Discard discard;
 
 /// Drops `data`, adds its length to `dropped` and returns the length. It never
 /// fails.

@@ -24,9 +24,9 @@ public struct Pool implements Allocator {
 }
 
 /// Returns a pool of blocks of `size` bytes that takes its memory from `parent`.
-public inline func pool(Allocator parent, int size) Pool => .{parent: parent, size: size};
+public inline func pool(Allocator parent, int size) Pool => .{parent, size};
 /// Returns a pool of blocks of `size` bytes that takes its memory from the heap.
-public inline func heapPool(int size) Pool => .{size: size};
+public inline func heapPool(int size) Pool => .{size};
 
 inline func (*Pool p) source() Allocator => p.parent ?? heap;
 inline func (*Pool p) stride() int => (math.max(p.size, 8) + 15) & ~15;

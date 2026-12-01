@@ -458,10 +458,14 @@ func docOf(node ast.Node) string {
 func hasHintable(values []ast.Expression) bool {
 	for _, v := range values {
 		switch v := v.(type) {
-		case *ast.SwitchExpr, *ast.BlockExpr:
+		case *ast.SwitchExpr, *ast.BlockExpr, *ast.CallExpr:
 			return true
-		case *ast.CallExpr:
-			if rangeChain(v) {
+		case *ast.PropagateExpr:
+			if _, isCall := v.Value.(*ast.CallExpr); isCall {
+				return true
+			}
+		case *ast.CoalesceExpr:
+			if _, isCall := v.Left.(*ast.CallExpr); isCall {
 				return true
 			}
 		}

@@ -41,7 +41,7 @@ public inline func (Duration d) minutes() float => float(int(d)) / 6e10;
 public inline func (Duration d) hours() float => float(int(d)) / 3.6e12;
 
 func fraction(io.Writer w, uint mag, uint unit, int digits) ! {
-	conv.writeUint(w, mag / unit, 10, false)!;
+	conv.writeInt(w, mag / unit, 10, false)!;
 	uint frac = mag % unit;
 	if frac == 0 => return;
 
@@ -52,9 +52,7 @@ func fraction(io.Writer w, uint mag, uint unit, int digits) ! {
 		rest /= 10;
 	}
 	int end = digits;
-	loop text[end - 1] == '0' {
-		end--;
-	}
+	loop text[end - 1] == '0' => end--;
 	io.writeByte(w, '.')!;
 	io.writeString(w, string(text[..end]))!;
 }
@@ -71,32 +69,36 @@ public func (Duration d) display(io.Writer w) ! {
 	uint mag = if n < 0 => uint(-(n + 1)) + 1 : uint(n);
 	if n < 0 => io.writeByte(w, '-')!;
 
-	if mag < 1_000 {
-		fraction(w, mag, 1, 1)!;
-		io.writeString(w, "ns")!;
-		return;
-	}
-	if mag < 1_000_000 {
-		fraction(w, mag, 1_000, 3)!;
-		io.writeString(w, "us")!;
-		return;
-	}
-	if mag < 1_000_000_000 {
-		fraction(w, mag, 1_000_000, 6)!;
-		io.writeString(w, "ms")!;
-		return;
+	each {
+		mag < 1_000 => {
+			fraction(w, mag, 1, 1)!;
+			io.writeString(w, "ns")!;
+			return;
+		}
+		mag < 1_000_000 => {
+			fraction(w, mag, 1_000, 3)!;
+			io.writeString(w, "us")!;
+			return;
+		}
+		mag < 1_000_000_000 => {
+			fraction(w, mag, 1_000_000, 6)!;
+			io.writeString(w, "ms")!;
+			return;
+		}
 	}
 
 	uint hours = mag / 3_600_000_000_000;
 	uint rest = mag % 3_600_000_000_000;
 	uint minutes = rest / 60_000_000_000;
-	if hours > 0 {
-		conv.writeUint(w, hours, 10, false)!;
-		io.writeByte(w, 'h')!;
-	}
-	if hours > 0 || minutes > 0 {
-		conv.writeUint(w, minutes, 10, false)!;
-		io.writeByte(w, 'm')!;
+	each {
+		hours > 0 => {
+			conv.writeInt(w, hours, 10, false)!;
+			io.writeByte(w, 'h')!;
+		}
+		hours > 0, minutes > 0 => {
+			conv.writeInt(w, minutes, 10, false)!;
+			io.writeByte(w, 'm')!;
+		}
 	}
 	fraction(w, rest % 60_000_000_000, 1_000_000_000, 9)!;
 	io.writeByte(w, 's')!;

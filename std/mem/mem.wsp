@@ -26,15 +26,8 @@ Heap heapState;
 /// The heap of the process, as an allocator.
 public Allocator heap = &heapState;
 
-func (*Raw) alloc(int n) !*void {
-	*void p = allocate(n, true) ?? fail error(errors.Kind.OutOfMemory);
-	return p;
-}
-
-func (*Raw) allocDirty(int n) !*void {
-	*void p = allocate(n, false) ?? fail error(errors.Kind.OutOfMemory);
-	return p;
-}
+func (*Raw) alloc(int n) !*void => allocate(n, true) ?? fail error(errors.Kind.OutOfMemory);
+func (*Raw) allocDirty(int n) !*void => allocate(n, false) ?? fail error(errors.Kind.OutOfMemory);
 
 func (*Raw r) realloc(?*void p, int old, int n) !*void {
 	*void block = p ?? return r.alloc(n)!;
@@ -43,18 +36,12 @@ func (*Raw r) realloc(?*void p, int old, int n) !*void {
 	return grown;
 }
 
-func (*Raw) free(?*void p) {
-	if p |block| {
-		release(block);
-	}
-}
+func (*Raw) free(?*void p) => if p | block | => release(block);
 
 var<debug> Debug checked;
 let<debug> hookPending = true;
 
-func<debug> leakReport() {
-	checked.report();
-}
+inline func<debug> leakReport() => checked.report();
 
 func<debug> arm() {
 	if hookPending {
@@ -66,7 +53,7 @@ func<debug> arm() {
 
 inline func source() Allocator => &rawState;
 
-func<debug> source() Allocator {
+inline func<debug> source() Allocator {
 	arm();
 	return &checked;
 }
@@ -93,23 +80,14 @@ public func (*Heap) free(?*void p) => source().free(p);
 
 /// A slice of n zeroed elements of T: `mem.make<int>(mem.heap, 8)!`. It can
 /// fail like the allocator does.
-public inline func make<T, Allocator A>(A a, int n) ![]T {
-	*void p = a.alloc(n * int(sizeof(T)))!;
-	return (*T)(p)[0..n];
-}
+public inline func make<T, Allocator A>(A a, int n) ![]T => (*T)(a.alloc(n * int(sizeof(T)))!)[0..n];
 
 /// Like `make`, for memory you are about to overwrite: the elements are not
 /// cleared, so what they hold before you write is not defined.
-public inline func makeDirty<T, Allocator A>(A a, int n) ![]T {
-	*void p = a.allocDirty(n * int(sizeof(T)))!;
-	return (*T)(p)[0..n];
-}
+public inline func makeDirty<T, Allocator A>(A a, int n) ![]T => (*T)(a.allocDirty(n * int(sizeof(T)))!)[0..n];
 
 /// One zeroed T, as a pointer: `mem.create<Pair>(mem.heap)!`.
-public inline func create<T, Allocator A>(A a) !*T {
-	*void p = a.alloc(int(sizeof(T)))!;
-	return (*T)(p);
-}
+public inline func create<T, Allocator A>(A a) !*T => (*T)(a.alloc(int(sizeof(T)))!);
 
 /// The slice with n elements: it keeps what it had, and the new elements are
 /// zeroed. The old size comes from the slice itself.
@@ -129,13 +107,7 @@ public inline func free<Allocator A>(A a, ?*void p) => a.free(p);
 public inline func copy(*void dst, src, int n) => rawCopy(dst, src, n);
 
 /// Copies n bytes from src to dst, also when they overlap.
-public func move(*void dst, src, int n) {
-	if dst > src && dst < (*byte)(src) + n {
-		rawCopyBackward(dst, src, n);
-	} else {
-		rawCopy(dst, src, n);
-	}
-}
+public func move(*void dst, src, int n) => if dst > src && dst < (*byte) (src) +n => rawCopyBackward(dst, src, n) : rawCopy(dst, src, n);
 
 /// Sets n bytes from dst to the value.
 public inline func fill(*void dst, byte value, int n) => rawSet(dst, value, n);

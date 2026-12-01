@@ -6,6 +6,7 @@ import (
 	"math/big"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/Gui97p/wisp/internal/ast"
@@ -743,6 +744,8 @@ func (g *GenericDecl) paramIndex(name string) int {
 }
 
 func (a *Analyser) callGeneric(expr *ast.CallExpr, calleeType Type, explicit []ast.TypeArg) []Type {
+	expected := a.callHint
+	a.callHint = nil
 	gt, ok := calleeType.(GenericType)
 	if !ok {
 		a.evalArgTypes(expr)
@@ -785,11 +788,15 @@ func (a *Analyser) callGeneric(expr *ast.CallExpr, calleeType Type, explicit []a
 		return []Type{InvalidType{}}
 	}
 
+	if expected != nil && len(g.Func.ReturnTypes) == 1 && slices.Contains(bound, nil) {
+		a.unify(g, g.Func.ReturnTypes[0], expected, bound)
+	}
+
 	values := make([]TypeValue, len(bound))
 	for i, b := range bound {
 		if b == nil {
 			a.errorf(expr, "cannot infer %s from the arguments of %s", g.Params[i].Name, g.Name).
-				WithHelp("name it: %s<%s>(...)", g.Name, strings.Join(paramNames(g.Params), ", "))
+				WithHelp("name it: %s<%s>(...), or give the call a variable with the type it should have", g.Name, strings.Join(paramNames(g.Params), ", "))
 			return []Type{InvalidType{}}
 		}
 		values[i] = *b

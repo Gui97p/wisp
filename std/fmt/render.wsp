@@ -22,14 +22,10 @@ public func (*Scratch c) write([]byte data) !int {
 	return len(data);
 }
 
-inline func (*Scratch c) reset() {
-	c.used = 0;
-}
-
+inline func (*Scratch c) reset() => c.used = 0;
 inline func (*Scratch c) text() string => string(c.room[..c.used]);
 
-func (*Sink w) number(uint mag, bool neg, Spec s) !Piece {
-	Piece piece;
+func (*Sink w) number(uint mag, bool neg, Spec s) !Piece piece {
 	int base = match s.kind {
 		'x', 'X' => 16;
 		'b' => 2;
@@ -37,7 +33,7 @@ func (*Sink w) number(uint mag, bool neg, Spec s) !Piece {
 		_ => 10;
 	};
 	w.scratch.reset();
-	conv.writeUint(&w.scratch, mag, base, s.kind == 'X')!;
+	conv.writeInt(&w.scratch, mag, base, s.kind == 'X')!;
 	piece.body = w.scratch.text();
 	piece.sign = if neg => "-" : "";
 	if s.alt {
@@ -49,7 +45,6 @@ func (*Sink w) number(uint mag, bool neg, Spec s) !Piece {
 			_ => "";
 		};
 	}
-	return piece;
 }
 
 func (*Sink w) renderInt(int v, Spec s) !Piece {
@@ -63,7 +58,6 @@ func (*Sink w) renderInt(int v, Spec s) !Piece {
 	}
 
 	if v >= 0 => return w.number(uint(v), false, s)!;
-
 	return w.number(uint(-(v + 1)) + 1, true, s)!;
 }
 
@@ -86,27 +80,22 @@ func (*Sink w) renderPointer(*void v, Spec s) !Piece {
 	return w.number(uint(v), false, t)!;
 }
 
-inline func renderBool(bool b) Piece => Piece { body:if b => "true" : "false" };
+inline func renderBool(bool b) Piece => .{body: if b => "true" : "false"};
 
 func renderString(string t, Spec s) Piece {
-	Piece piece = Piece{body: t};
+	Piece piece = .{body: t};
 	if s.precision >= 0 && s.precision < len(t) => piece.body = t[..s.precision];
 	return piece;
 }
 
-func (*Sink w) renderFloat(float x, Spec s, bool single) !Piece {
-	Piece piece;
+func (*Sink w) renderFloat(float x, Spec s, bool single) !Piece piece {
 	int prec = if s.precision == -1 => 6 : s.precision;
 	w.scratch.reset();
 	match s.kind {
-		0 => {
-			if s.precision != -1 {
-				conv.writeFixed(&w.scratch, x, s.precision)!;
-			} else if single {
-				conv.writeFloat32(&w.scratch, float32(x))!;
-			} else {
-				conv.writeFloat(&w.scratch, x)!;
-			}
+		0 => match {
+			s.precision != -1 => conv.writeFixed(&w.scratch, x, s.precision)!;
+			single => conv.writeFloat(&w.scratch, float32(x))!;
+			_ => conv.writeFloat(&w.scratch, x)!;
 		}
 		'f' => conv.writeFixed(&w.scratch, x, prec)!;
 		'e', 'E' => conv.writeExp(&w.scratch, x, prec, s.kind == 'E')!;
@@ -120,5 +109,4 @@ func (*Sink w) renderFloat(float x, Spec s, bool single) !Piece {
 		start++;
 	}
 	piece.body = view[start..];
-	return piece;
 }

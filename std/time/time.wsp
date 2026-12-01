@@ -5,17 +5,11 @@ inline func toNs(int s, ns) int => s * 1_000_000_000 + ns;
 
 /// Returns the wall clock time, in nanoseconds since the Unix epoch. It can jump
 /// if the clock of the system is changed, so use `ticks` to measure durations.
-public func now() int {
-	int s, ns = sys.time(sys.CLOCK_REALTIME);
-	return toNs(s, ns);
-}
+public func now() int => toNs(sys.time(sys.CLOCK_REALTIME)...);
 
 /// Returns a monotonic time in nanoseconds. Only differences between two calls
 /// mean anything, and it never goes back.
-public func ticks() int {
-	int s, ns = sys.time(sys.CLOCK_MONOTONIC);
-	return toNs(s, ns);
-}
+public func ticks() int => toNs(sys.time(sys.CLOCK_MONOTONIC)...);
 
 /// Blocks the program for `d`. A zero or negative duration returns at once.
 /// Fails with `Interrupted` if a signal ends the wait early.
@@ -39,9 +33,7 @@ public inline func stopwatch() Stopwatch => .{began: ticks()};
 public inline func (*Stopwatch s) elapsed() Duration => Duration(ticks() - s.began);
 
 /// Starts counting again from now.
-public func (*Stopwatch s) reset() {
-	s.began = ticks();
-}
+public func (*Stopwatch s) reset() => s.began = ticks();
 
 /// Returns the time since the stopwatch started or was last reset, and starts
 /// counting again from the same instant, so laps add up to the whole time.

@@ -41,7 +41,7 @@ public struct Debug implements Allocator {
 
 /// Returns a checking allocator that forwards to `parent`. A `Debug` declared
 /// without it forwards to the heap.
-public inline func debug(Allocator parent) Debug => .{parent: parent};
+public inline func debug(Allocator parent) Debug => .{parent};
 
 inline func headerOf(*void p) *Header => (*Header)((*byte)(p) - HEAD);
 
@@ -64,16 +64,12 @@ func corrupt(*Header h, string what) {
 
 func verifyCanary(*Header h) {
 	*uint8 p = (*uint8)(dataOf(h));
-	for i in 0..CANARY {
-		if p[h.size + i] != 0xFD => corrupt(h, "buffer overflow: a block was written past its end");
-	}
+	for i in 0..CANARY => if p[h.size + i] != 0xFD => corrupt(h, "buffer overflow: a block was written past its end");
 }
 
 func verifyPoison(*Header h) {
 	*uint8 p = (*uint8)(dataOf(h));
-	for i in 0..h.size {
-		if p[i] != 0xDD => corrupt(h, "use after free: a freed block was written to");
-	}
+	for i in 0..h.size => if p[i] != 0xDD => corrupt(h, "use after free: a freed block was written to");
 }
 
 inline func mix(uint key) uint {
@@ -88,7 +84,7 @@ func (*Debug d) find(uint key) int {
 	if n == 0 => return -1;
 	int mask = n - 1;
 	int i = int(mix(key) & uint(mask));
-	for _ in 0..n {
+	for n {
 		uint at = d.table[i];
 		if at == EMPTY => return -1;
 		if at == key => return i;
@@ -100,9 +96,7 @@ func (*Debug d) find(uint key) int {
 func (*Debug d) insert(uint key) {
 	int mask = len(d.table) - 1;
 	int i = int(mix(key) & uint(mask));
-	loop d.table[i] > TOMB {
-		i = (i + 1) & mask;
-	}
+	loop d.table[i] > TOMB => i = (i + 1) & mask;
 	if d.table[i] == TOMB => d.tombs--;
 	d.table[i] = key;
 	d.entries++;
@@ -110,17 +104,13 @@ func (*Debug d) insert(uint key) {
 
 func (*Debug d) rebuild() ! {
 	int want = 64;
-	loop want < (d.entries + 1) * 4 {
-		want *= 2;
-	}
+	loop want < (d.entries + 1) * 4 => want *= 2;
 	[]uint old = d.table;
 	*void block = allocate(want * 8, true) ?? fail error(errors.Kind.OutOfMemory);
 	d.table = (*uint)(block)[0..want];
 	d.entries = 0;
 	d.tombs = 0;
-	for key in old {
-		if key > TOMB => d.insert(key);
-	}
+	for key in old => if key > TOMB => d.insert(key);
 	if len(old) > 0 => release(old);
 }
 
@@ -166,9 +156,7 @@ func (*Debug d) obtain(int n, bool zero) !*void {
 		d.source().free(raw);
 		fail error(errors.Kind.OutOfMemory);
 	};
-	if d.head |first| {
-		first.prev = h;
-	}
+	if d.head | first | => first.prev = h;
 	d.head = h;
 	if !zero => fill(dataOf(h), 0xCD, n);
 	fill(dataOf(h) + n, 0xFD, CANARY);
@@ -179,14 +167,10 @@ func (*Debug d) obtain(int n, bool zero) !*void {
 /// Allocates `n` zeroed bytes with a header and guard bytes. Fails with
 /// `OutOfMemory` for a negative `n`, for more than 2^47 bytes, or when the
 /// bookkeeping cannot grow, and with the error of the parent.
-public func (*Debug d) alloc(int n) !*void {
-	return d.obtain(n, true)!;
-}
+public func (*Debug d) alloc(int n) !*void => d.obtain(n, true)!;
 
 /// Like `alloc`, but the bytes start filled with `0xCD`.
-public func (*Debug d) allocDirty(int n) !*void {
-	return d.obtain(n, false)!;
-}
+public func (*Debug d) allocDirty(int n) !*void => d.obtain(n, false)!;
 
 func (*Debug d) evict() {
 	*Header old = d.ring[d.ringStart]?;
@@ -209,14 +193,8 @@ public func (*Debug d) free(?*void p) {
 	}
 	*Header h = headerOf(block);
 	verifyCanary(h);
-	if h.prev |before| {
-		before.next = h.next;
-	} else {
-		d.head = h.next;
-	}
-	if h.next |after| {
-		after.prev = h.prev;
-	}
+	if h.prev | before | => before.next = h.next : d.head = h.next;
+	if h.next | after | => after.prev = h.prev;
 	d.untrack(at);
 	h.freed = site();
 	fill(dataOf(h), 0xDD, h.size);
@@ -232,9 +210,7 @@ public func (*Debug d) free(?*void p) {
 /// allocator or when `old` is not its size. When it fails the block is unchanged.
 public func (*Debug d) realloc(?*void p, int old, int n) !*void {
 	*void block = p ?? return d.obtain(n, true)!;
-	if d.find(uint(block) - HEAD) < 0 {
-		d.reject(block, "realloc of a freed block", "realloc of a pointer into the middle of a block: use the pointer the allocator gave", "realloc of a pointer that is not a block of this allocator: a stack or global address, or a block of another allocator");
-	}
+	if d.find(uint(block) - HEAD) < 0 => d.reject(block, "realloc of a freed block", "realloc of a pointer into the middle of a block: use the pointer the allocator gave", "realloc of a pointer that is not a block of this allocator: a stack or global address, or a block of another allocator");
 	*Header h = headerOf(block);
 	if h.size != old => corrupt(h, "realloc with a size that is not the size of the block");
 	if n == old => return block;
@@ -248,9 +224,7 @@ public func (*Debug d) realloc(?*void p, int old, int n) !*void {
 /// the ring of freed ones. Panics at the first one that was written to, naming
 /// where the block was allocated and, if freed, where.
 public func (*Debug d) check() {
-	for i in 0..d.ringCount {
-		verifyPoison(d.ring[(d.ringStart + i) % len(d.ring)]?);
-	}
+	for i in 0..d.ringCount => verifyPoison(d.ring[(d.ringStart + i) % len(d.ring)]?);
 	?*Header c = d.head;
 	loop c |h| {
 		c = h.next;
@@ -262,9 +236,7 @@ public func (*Debug d) check() {
 /// used for tracking. Live blocks are not touched, and they stay checked if the
 /// allocator is used again.
 public func (*Debug d) release() {
-	loop d.ringCount > 0 {
-		d.evict();
-	}
+	loop d.ringCount > 0 => d.evict();
 	if len(d.table) > 0 {
 		release(d.table);
 		d.table = .{};
@@ -274,9 +246,7 @@ public func (*Debug d) release() {
 }
 
 func (*Debug d) sizeOf(*void p) int {
-	if d.find(uint(p) - HEAD) < 0 {
-		d.reject(p, "use of a freed block", "a pointer into the middle of a block", "a pointer that is not a block of this allocator");
-	}
+	if d.find(uint(p) - HEAD) < 0 => d.reject(p, "use of a freed block", "a pointer into the middle of a block", "a pointer that is not a block of this allocator");
 	return headerOf(p).size;
 }
 
@@ -297,9 +267,7 @@ public func (*Debug d) report() int {
 	loop c |h| {
 		c = h.next;
 		int j;
-		loop j < groups && sites[j] != h.site {
-			j++;
-		}
+		loop j < groups && sites[j] != h.site => j++;
 		if j == groups {
 			if groups == len(sites) {
 				others++;

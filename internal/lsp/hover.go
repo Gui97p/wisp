@@ -213,12 +213,14 @@ func sliceDotsAt(src []byte, line, col int) (*protocol.Range, bool) {
 
 func noHoverHere(expr ast.Expression) bool {
 	switch e := expr.(type) {
-	case *ast.StringLiteral, *ast.IntLiteral, *ast.FloatLiteral, *ast.CharLiteral:
+	case *ast.StringLiteral, *ast.IntLiteral, *ast.FloatLiteral, *ast.CharLiteral, *ast.BoolLiteral:
 		return true
 	case *ast.CallExpr:
 		return !e.Range
 	case *ast.IndexExpr, *ast.SliceExpr, *ast.TernaryExpr:
 		return true
+	case *ast.BinaryExpr:
+		return e.TypeTest || e.Synthetic
 	}
 	return false
 }

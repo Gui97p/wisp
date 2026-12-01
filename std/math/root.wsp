@@ -20,9 +20,11 @@ const {
 	G = 3.57142857142857150787e-01;
 }
 
-/// Returns the cube root of `x`. Unlike `fpow(x, 1.0 / 3.0)` it accepts negative
+/// Returns the cube root of `x`. Unlike `pow(x, 1.0 / 3.0)` it accepts negative
 /// `x` and keeps its sign. Zero, infinities and NaN are returned unchanged.
-public func cbrt(float x) float {
+public inline func cbrt<Float T>(T x) T => T(cbrtCore(float(x)));
+
+func cbrtCore(float x) float {
 	uint uhx = highWord(x);
 	uint sign = uhx & 0x80000000;
 	uint hx = uhx ^ sign;
@@ -56,7 +58,9 @@ public func cbrt(float x) float {
 /// Returns the square root of `x * x + y * y` without intermediate overflow or
 /// underflow. It is +infinity when either argument is an infinity, even if the
 /// other is NaN, and NaN when one is NaN and neither is infinite.
-public func hypot(float x, float y) float {
+public inline func hypot<Float T>(T x, T y) T => T(hypotCore(float(x), float(y)));
+
+func hypotCore(float x, float y) float {
 	int ha = int(highWord(x) & 0x7fffffff);
 	int hb = int(highWord(y) & 0x7fffffff);
 	float a = x;
@@ -108,14 +112,14 @@ public func hypot(float x, float y) float {
 	if w > b {
 		float t1 = fromWords(uint(ha), 0);
 		float t2 = a - t1;
-		w = fsqrt(t1 * t1 - (b * (-b) - t2 * (a + t1)));
+		w = sqrtCore(t1 * t1 - (b * (-b) - t2 * (a + t1)));
 	} else {
 		a = a + a;
 		float y1 = fromWords(uint(hb), 0);
 		float y2 = b - y1;
 		float t1 = fromWords(uint(ha + 0x00100000), 0);
 		float t2 = a - t1;
-		w = fsqrt(t1 * y1 - (w * (-w) - (t1 * y2 + t2 * b)));
+		w = sqrtCore(t1 * y1 - (w * (-w) - (t1 * y2 + t2 * b)));
 	}
 	if k != 0 => return addExponent(1.0, k) * w;
 	return w;

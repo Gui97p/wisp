@@ -4,7 +4,7 @@ import "std/mem";
 import "std/strings";
 
 /// How a `Scanner` cuts its input: into lines, or into words separated by spaces.
-public enum Split { Lines, Words }
+public enum Split { Lines; Words; }
 
 /// Reads its input piece by piece, a line or a word at a time. The pieces point
 /// into the buffer and are valid until the next call to `next`. Build one with
@@ -37,9 +37,7 @@ public func (*Scanner s) next() !?string {
 	let r = &s.reader;
 	if s.by == .Words {
 		loop {
-			loop r.start < r.end && strings.isSpace(r.buf[r.start]) {
-				r.start++;
-			}
+			loop r.start < r.end && strings.isSpace(r.buf[r.start]) => r.start++;
 			if r.start < r.end => break;
 			s.fill()! ?? return null;
 		}

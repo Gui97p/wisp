@@ -1,8 +1,8 @@
 enum Align {
-	Default,
-	Left,
-	Right,
-	Center
+	Default;
+	Left;
+	Right;
+	Center;
 }
 
 struct Spec {
@@ -16,21 +16,21 @@ struct Spec {
 }
 
 enum SpecError {
-	UnknownType = 1,
-	BadNumber,
-	Trailing,
-	NotForType,
-	NoColon
+	UnknownType = 1;
+	BadNumber;
+	Trailing;
+	NotForType;
+	NoColon;
 }
 
 enum Value {
-	Int,
-	Uint,
-	Bool,
-	String,
-	Pointer,
-	Float,
-	Error
+	Int;
+	Uint;
+	Bool;
+	String;
+	Pointer;
+	Float;
+	Error;
 }
 
 func parse(string braces) !Spec {
@@ -85,7 +85,6 @@ func parse(string braces) !Spec {
 	}
 
 	if !c.done() => fail error(SpecError.Trailing);
-
 	return spec;
 }
 

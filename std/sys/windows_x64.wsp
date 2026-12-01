@@ -127,28 +127,24 @@ var int inLeft;
 var int inHigh;
 var int inReturn;
 
-internal func winerr(int code) int {
-	return match code {
-		2, 3, 15 => ENOENT;
-		5, 19, 33 => EACCES;
-		6 => EBADF;
-		8, 14 => ENOMEM;
-		32 => EBUSY;
-		80, 183 => EEXIST;
-		87, 123, 161 => EINVAL;
-		109, 232, 233 => EPIPE;
-		112 => ENOSPC;
-		145 => ENOTEMPTY;
-		206 => ENAMETOOLONG;
-		267 => ENOTDIR;
-		1314 => EPERM;
-		_ => EIO;
-	};
-}
+internal func winerr(int code) int => match code {
+	2, 3, 15 => ENOENT;
+	5, 19, 33 => EACCES;
+	6 => EBADF;
+	8, 14 => ENOMEM;
+	32 => EBUSY;
+	80, 183 => EEXIST;
+	87, 123, 161 => EINVAL;
+	109, 232, 233 => EPIPE;
+	112 => ENOSPC;
+	145 => ENOTEMPTY;
+	206 => ENAMETOOLONG;
+	267 => ENOTDIR;
+	1314 => EPERM;
+	_ => EIO;
+};
 
-internal func lastError() int {
-	return -winerr(int(GetLastError()));
-}
+internal func lastError() int => -winerr(int(GetLastError()));
 
 internal func handleError() int {
 	int code = int(GetLastError());
@@ -182,9 +178,7 @@ internal func widePath(string path) int {
 	return towide(path, wideA());
 }
 
-internal func isDevicePath(*uint16 p) bool {
-	return p[0] == 92 && p[1] == 92 && (p[2] == 63 || p[2] == 46) && p[3] == 92;
-}
+internal func isDevicePath(*uint16 p) bool => p[0] == 92 && p[1] == 92 && (p[2] == 63 || p[2] == 46) && p[3] == 92;
 
 internal func towide(string s, *uint16 dst) int {
 	if len(s) == 0 => return -ENOENT;
@@ -209,18 +203,14 @@ internal func towide(string s, *uint16 dst) int {
 		dst[5] = 78;
 		dst[6] = 67;
 		dst[7] = 92;
-		for i in 2..m {
-			dst[8 + i - 2] = wideScratch()[i];
-		}
+		for i in 2..m => dst[8 + i - 2] = wideScratch()[i];
 		total = 8 + m - 2;
 	} else {
 		dst[0] = 92;
 		dst[1] = 92;
 		dst[2] = 63;
 		dst[3] = 92;
-		for i in 0..m {
-			dst[4 + i] = wideScratch()[i];
-		}
+		for i in 0..m => dst[4 + i] = wideScratch()[i];
 		total = 4 + m;
 	}
 	dst[total] = 0;

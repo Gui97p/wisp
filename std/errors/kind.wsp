@@ -4,19 +4,35 @@
 /// `Unsupported`) and the world outside (`NotFound`, `Exists`, `Permission`,
 /// `Interrupted`, `WouldBlock`, `BrokenPipe`).
 public enum Kind {
-	NoSpace = 1,
-	OutOfMemory,
-	Busy,
+	NoSpace = 1;
+	OutOfMemory;
+	Busy;
 
-	Invalid,
-	Range,
-	Overflow,
-	Unsupported,
+	Invalid;
+	Range;
+	Overflow;
+	Unsupported;
 
-	NotFound,
-	Exists,
-	Permission,
-	Interrupted,
-	WouldBlock,
-	BrokenPipe
+	NotFound;
+	Exists;
+	Permission;
+	Interrupted;
+	WouldBlock;
+	BrokenPipe;
 }
+
+public inline func noSpace(const string message) Error => error(Kind.NoSpace, message);
+public inline func outOfMemory(const string message) Error => error(Kind.OutOfMemory, message);
+public inline func busy(const string message) Error => error(Kind.Busy, message);
+
+public inline func invalid(const string message) Error => error(Kind.Invalid, message);
+public inline func range(const string message) Error => error(Kind.Range, message);
+public inline func overflow(const string message) Error => error(Kind.Overflow, message);
+public inline func unsupported(const string message) Error => error(Kind.Unsupported, message);
+
+public inline func notFound(const string message) Error => error(Kind.NotFound, message);
+public inline func exists(const string message) Error => error(Kind.Exists, message);
+public inline func permission(const string message) Error => error(Kind.Permission, message);
+public inline func interrupted(const string message) Error => error(Kind.Interrupted, message);
+public inline func wouldBlock(const string message) Error => error(Kind.WouldBlock, message);
+public inline func brokenPipe(const string message) Error => error(Kind.BrokenPipe, message);

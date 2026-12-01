@@ -411,6 +411,8 @@ func (a *Analyser) checkCallExprValue(expr *ast.CallExpr) Type {
 
 func (a *Analyser) checkCallExpr(expr *ast.CallExpr) []Type {
 	a.unwrapSpreads(expr.Args)
+	expected := a.resultHint
+	a.resultHint = nil
 	if a.isErrorConstructor(expr) {
 		returns := []Type{a.checkErrorConstructor(expr)}
 		a.info.CallReturns[expr] = returns
@@ -463,7 +465,9 @@ func (a *Analyser) checkCallExpr(expr *ast.CallExpr) []Type {
 		return returns
 	}
 
+	a.callHint = expected
 	returns := a.checkCallTypes(expr)
+	a.callHint = nil
 	a.info.CallReturns[expr] = machineReturns(returns)
 	return returns
 }
@@ -485,6 +489,8 @@ func callResults(ft *FuncType) []Type {
 }
 
 func (a *Analyser) checkCallTypes(expr *ast.CallExpr) []Type {
+	expected := a.callHint
+	a.callHint = nil
 	if member, ok := expr.Name.(*ast.MemberExpr); ok {
 		objType := a.checkExpr(member.Object)
 		if _, ok := objType.(InvalidType); ok {
@@ -562,6 +568,7 @@ func (a *Analyser) checkCallTypes(expr *ast.CallExpr) []Type {
 		}
 		a.callee = generic.Base
 		baseType := a.checkExpr(generic.Base)
+		a.callHint = expected
 		return a.callGeneric(expr, baseType, generic.Args)
 	}
 
@@ -579,6 +586,7 @@ func (a *Analyser) checkCallTypes(expr *ast.CallExpr) []Type {
 
 	switch ct := nameType.(type) {
 	case GenericType:
+		a.callHint = expected
 		return a.callGeneric(expr, ct, nil)
 	case *FuncType:
 		a.checkCallArgs(expr, ct)
@@ -757,14 +765,22 @@ func (a *Analyser) checkExprList(exprs []ast.Expression) []Type {
 
 	for index, e := range exprs {
 		if pe, ok := e.(*ast.PropagateExpr); ok {
+			if hint != nil {
+				a.resultHint = hint[index]
+			}
 			values := a.checkPropagate(pe)
+			a.resultHint = nil
 			a.recordValues(pe, values)
 			types = append(types, values...)
 			continue
 		}
 
 		if ce, ok := e.(*ast.CoalesceExpr); ok {
+			if hint != nil {
+				a.resultHint = hint[index]
+			}
 			values := a.checkCoalesce(ce)
+			a.resultHint = nil
 			a.recordValues(ce, values)
 			types = append(types, values...)
 			continue
@@ -800,7 +816,11 @@ func (a *Analyser) checkExprList(exprs []ast.Expression) []Type {
 			if hint != nil && rangeChain(call) {
 				a.rangeHint = rangeElement(hint[index])
 			}
+			if hint != nil {
+				a.resultHint = hint[index]
+			}
 			returns := a.checkCallExpr(call)
+			a.resultHint = nil
 			a.rangeHint = nil
 			if len(returns) == 0 {
 				if voidCallOK {

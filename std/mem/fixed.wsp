@@ -20,15 +20,12 @@ public func (*Fixed f) alloc(int n) !*void {
 	return p;
 }
 
-func alignOf(int n) int {
-	int a = 1;
-	loop a < n && a < 16 {
-		a *= 2;
-	}
-	return a;
+func alignOf(int n) int a {
+	a++;
+	loop a < n && a < 16 => a *= 2;
 }
 
-func round(int n, int a) int => (n + a - 1) & ~(a - 1);
+inline func round(int n, int a) int => (n + a - 1) & ~(a - 1);
 
 /// Allocates `n` bytes from the buffer without clearing them. The block is
 /// aligned for its size, up to 16, and takes `n` rounded up to that alignment.
@@ -47,9 +44,7 @@ public func (*Fixed f) allocDirty(int n) !*void {
 
 /// Makes the whole buffer free again. All blocks become invalid, and the memory
 /// is not cleared.
-public inline func (*Fixed f) reset() {
-	f.bUsed = 0;
-}
+public inline func (*Fixed f) reset() => f.bUsed = 0;
 
 /// The number of bytes left in the buffer, before alignment of the next block.
 public inline func (*Fixed f) remaining() int => len(f.buffer) - f.bUsed;

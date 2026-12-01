@@ -5,12 +5,7 @@ import "std/math";
 /// The elements are compared with ==: numbers, strings, enums, pointers, and
 /// structs that have an eq method.
 #must_use
-public func indexOf<Comparable T>([]T items, T want) ?int {
-	for i, item in items {
-		if item == want => return i;
-	}
-	return null;
-}
+public func indexOf<Comparable T>([]T items, T want) ?int _ => for i, item in items => if item == want => return i;
 
 /// Whether some element is equal to `want`.
 public inline func contains<Comparable T>([]T items, T want) bool => (indexOf(items, want) ?? -1) >= 0;
@@ -34,9 +29,7 @@ public func sort<Orderable T>([]T items) {
 	int n = len(items);
 	if n < 2 => return;
 
-	for start in (n / 2 - 1..=0).step(-1) {
-		siftDown(items, start, n - 1);
-	}
+	for start in (n / 2 - 1..=0).step(-1) => siftDown(items, start, n - 1);
 	for end in (n - 1..=1).step(-1) {
 		items[0], items[end] = items[end], items[0];
 		siftDown(items, 0, end - 1);
@@ -53,20 +46,14 @@ public func reverse<T>([]T items) {
 }
 
 /// Sets every element to `item`.
-public func fill<T>([]T items, T item) {
-	for k in &items {
-		k@ = item;
-	}
-}
+public func fill<T>([]T items, T item) => for k in &items => k@ = item;
 
 /// Copies elements from `src` into `dst` and gives how many were copied: the
 /// smaller of the two lengths. The slices should not overlap.
 public func copy<T>([]T dst, src) int {
 	if len(dst) == 0 || len(src) == 0 => return 0;
 	int count = math.min(len(dst), len(src));
-	for i in 0..count {
-		dst[i] = src[i];
-	}
+	for i in 0..count => dst[i] = src[i];
 	return count;
 }
 
@@ -74,29 +61,24 @@ public func copy<T>([]T dst, src) int {
 /// with ==.
 public func equal<Comparable T>([]T a, b) bool {
 	if len(a) != len(b) => return false;
-	for i in 0..len(a) {
-		if a[i] != b[i] => return false;
-	}
+	for i in 0..len(a) => if a[i] != b[i] => return false;
 	return true;
 }
 
 /// The position of an element equal to `want` in a slice that is already in
 /// ascending order (see `sort`), or null when there is none. With several equal
 /// elements it can be any of them. The elements are compared with <.
-public func binarySearch<Orderable T>([]T sorted, T want) ?int {
+public func binarySearch<Orderable T>([]T sorted, T want) ?int _ {
 	int low = 0;
 	int high = len(sorted) - 1;
 	loop low <= high {
 		int middle = low + (high - low) / 2;
-		if sorted[middle] < want {
-			low = middle + 1;
-		} else if want < sorted[middle] {
-			high = middle - 1;
-		} else {
-			return middle;
+		match {
+			sorted[middle] < want => low = middle + 1;
+			want < sorted[middle] => high = middle - 1;
+			_ => return middle;
 		}
 	}
-	return null;
 }
 
 /// The smallest element, or null when the slice is empty. The elements are
@@ -104,9 +86,7 @@ public func binarySearch<Orderable T>([]T sorted, T want) ?int {
 public func min<Orderable T>([]T items) ?T {
 	if len(items) == 0 => return null;
 	T m = items[0];
-	for v in items[1..] {
-		if v < m => m = v;
-	}
+	for v in items[1..] => if v < m => m = v;
 	return m;
 }
 
@@ -115,8 +95,6 @@ public func min<Orderable T>([]T items) ?T {
 public func max<Orderable T>([]T items) ?T {
 	if len(items) == 0 => return null;
 	T m = items[0];
-	for v in items[1..] {
-		if v > m => m = v;
-	}
+	for v in items[1..] => if v > m => m = v;
 	return m;
 }

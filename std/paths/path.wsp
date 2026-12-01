@@ -6,9 +6,7 @@ const<!windows> sep = "/";
 inline func<windows> isSep(byte c) bool => c == '\\' || c == '/';
 inline func<!windows> isSep(byte c) bool => c == '/';
 
-func<windows> isLetter(byte c) bool {
-	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
-}
+inline func<windows> isLetter(byte c) bool => (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
 
 func<windows> volumeLen(string p) int {
 	int l = len(p);
@@ -20,9 +18,7 @@ func<windows> volumeLen(string p) int {
 				n++;
 				if !isSep(p[n]) {
 					if p[n] == '.' => break;
-					loop n < l && !isSep(p[n]) {
-						n++;
-					}
+					loop n < l && !isSep(p[n]) => n++;
 					return n;
 				}
 				break;
@@ -45,9 +41,7 @@ public func<windows> isAbs(string p) bool {
 }
 
 /// Reports whether `p` is absolute, which is when it starts with `/`.
-public inline func<!windows> isAbs(string p) bool {
-	return len(p) > 0 && p[0] == '/';
-}
+public inline func<!windows> isAbs(string p) bool => len(p) > 0 && p[0] == '/';
 
 /// An iterator over the elements of a path, made by `elements`.
 public struct Elements {
@@ -58,26 +52,21 @@ public struct Elements {
 /// skipped, so no element is empty. The string points into the original path.
 public func (*Elements e) next() ?string {
 	string s = e.rest;
-	loop s != "" && isSep(s[0]) {
-		s = s[1..];
-	}
+	loop s != "" && isSep(s[0]) => s = s[1..];
 	if s == "" {
 		e.rest = "";
 		return null;
 	}
-	int i;
-	loop i < len(s) && !isSep(s[i]) {
-		i++;
-	}
+	int i; loop i < len(s) && !isSep(s[i]) => i++;
 	e.rest = s[i..];
 	return s[..i];
 }
 
 /// Starts an iteration over the elements of `p`, without any volume name. `.`
 /// and `..` are returned as they are.
-public inline func elements(string p) Elements => Elements { rest:p[volumeLen(p)..] };
+public inline func elements(string p) Elements => .{rest: p[volumeLen(p)..]};
 
-inline func elementsAfterVolume(string s) Elements => Elements { rest:s };
+inline func elementsAfterVolume(string s) Elements => .{rest: s};
 
 /// Returns the last element of `p`, without trailing separators. An empty path
 /// gives `.`, and a path of only separators gives the separator. The result
@@ -87,14 +76,10 @@ public func base(string p) string {
 	if p == "" => return ".";
 	int v = volumeLen(p);
 	int end = len(p);
-	loop end > 0 && isSep(p[end - 1]) {
-		end--;
-	}
+	loop end > 0 && isSep(p[end - 1]) => end--;
 	if end <= v => return sep;
 	int i = end - 1;
-	loop i >= v && !isSep(p[i]) {
-		i--;
-	}
+	loop i >= v && !isSep(p[i]) => i--;
 	return p[i + 1..end];
 }
 
@@ -107,19 +92,13 @@ public func dir(string p) string {
 	int v = volumeLen(p);
 	if v > 2 && len(p) == v => return p;
 	int end = len(p);
-	loop end > v && isSep(p[end - 1]) {
-		end--;
-	}
+	loop end > v && isSep(p[end - 1]) => end--;
 	if end == v => return if len(p) > v => p[..v + 1] : (if v == 0 => "." : p[..v]);
 	int i = end - 1;
-	loop i >= v && !isSep(p[i]) {
-		i--;
-	}
+	loop i >= v && !isSep(p[i]) => i--;
 	if i < v => return if v == 0 => "." : p[..v];
 	int head = i;
-	loop head > v && isSep(p[head - 1]) {
-		head--;
-	}
+	loop head > v && isSep(p[head - 1]) => head--;
 	if head == v => return p[..v + 1];
 	return p[..head];
 }

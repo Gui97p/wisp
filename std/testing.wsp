@@ -7,8 +7,8 @@ import "std/os";
 /// The errors that the test helpers return: `Failed` when an expectation does not
 /// hold, and `Leaked` when `finish` finds memory that was not freed.
 public enum Kind {
-	Failed = 1,
-	Leaked
+	Failed = 1;
+	Leaked;
 }
 
 /// The exit status of a test that called `skip`, which the test runner reads as
@@ -20,9 +20,7 @@ mem.Debug tracker;
 bool tracking;
 
 #format
-func warn(string format, ...args) {
-	fmt.fprint(&os.stderr, format, args...) ?? return;
-}
+func warn(string format, ...args) => fmt.fprint(&os.stderr, format, args...) ?? return;
 
 /// Prints a message to standard error. The first argument is a format string,
 /// used with the others as in `fmt.fprint`, and a newline is added. Does
@@ -40,58 +38,74 @@ public func report(...args) {
 
 /// Returns `ok`. If it is false, prints the message given by `args` as `report`
 /// does. It does not stop the test.
-public func holds(bool ok, ...args) bool {
+public func holds(bool ok, ...args) bool _ {
 	if ok => return true;
-
 	report(args...);
-	return false;
 }
 
 /// Reports whether `e` is an error whose `code` is `kind`, and prints what was
 /// expected and what was found if not. A null error never matches.
-public func sameKind(Error e, int kind) bool {
-	if e == null {
-		warn("expected an error of kind {}, got no error\n", kind);
-		return false;
+public func sameKind(Error e, int kind) bool _ {
+	match {
+		e == null => {
+			warn("expected an error of kind {}, got no error\n", kind);
+			return;
+		}
+		e.code == kind => return true;
 	}
-	if e.code == kind => return true;
 
 	warn("expected an error of kind {}, got {}\n", kind, e.code);
-	return false;
 }
 
 /// Reports whether `want` and `got` differ by at most `tolerance`, and prints
 /// the values and the difference if not.
-public func isClose(float want, float got, float tolerance) bool {
-	float diff = if want > got => want - got : got - want;
-	if diff <= tolerance => return true;
+public func isClose(float want, float got, float tolerance) bool _ {
+	if math.isClose(want, got, tolerance, 0.0) => return true;
 
+	float diff = if want > got => want - got : got - want;
 	warn("expected {}, got {}: the difference {} is more than {}\n", want, got, diff, tolerance);
-	return false;
 }
 
 func firstDifference(string a, string b) int {
 	int n = math.min(len(a), len(b));
-	for i in 0..n {
-		if a[i] != b[i] => return i;
-	}
+	for i in 0..n => if a[i] != b[i] => return i;
 	return n;
 }
 
 /// Reports whether the two strings are equal, and prints both and the position
 /// of the first differing byte if not.
-public func sameText(string want, string got) bool {
+public func sameText(string want, string got) bool _ {
 	if want == got => return true;
-
 	warn("strings differ at byte {}\n  want: \"{}\"\n   got: \"{}\"\n", firstDifference(want, got), want, got);
-	return false;
+}
+
+/// Reports whether the two values are equal, and prints both if not. It takes any
+/// type that can be compared and printed, such as numbers, booleans, enums and
+/// strings.
+public func sameValue<Comparable T>(T want, T got) bool _ {
+	if want == got => return true;
+	warn("expected {}, got {}\n", want, got);
+}
+
+/// Reports whether the two slices have the same items, and prints the lengths, or
+/// the first item that differs, if not.
+public func sameSlice<Comparable T>([]T want, []T got) bool _ {
+	if len(want) != len(got) {
+		warn("slices differ in length: expected {}, got {}\n", len(want), len(got));
+		return;
+	}
+	for i in 0..len(want) {
+		if want[i] != got[i] {
+			warn("slices differ at item {}: expected {}, got {}\n", i, want[i], got[i]);
+			return;
+		}
+	}
+	return true;
 }
 
 /// Fails the test if `ok` is false, printing the message given by `args` as
 /// `report` does. Returns an error of kind `Failed`, so use it as `expect(...)!`.
-public inline func expect(bool ok, ...args) ! {
-	if !holds(ok, args...) => fail error(Kind.Failed, "expectation failed");
-}
+public inline func expect(bool ok, ...args) ! => if !holds(ok, args...) => fail error(Kind.Failed, "expectation failed");
 
 /// Prints the message given by `args` as `report` does and returns an error of
 /// kind `Failed`.
@@ -101,20 +115,42 @@ public inline func fatal(...args) ! {
 }
 
 /// Fails the test with `Failed` unless `e` is an error whose `code` is `kind`.
-public inline func expectKind(Error e, int kind) ! {
-	if !sameKind(e, kind) => fail error(Kind.Failed, "wrong kind of error");
-}
+public inline func expectKind(Error e, int kind) ! => if !sameKind(e, kind) => fail error(Kind.Failed, "wrong kind of error");
 
 /// Fails the test with `Failed` unless `want` and `got` differ by at most
 /// `tolerance`.
-public inline func expectApprox(float want, float got, float tolerance) ! {
-	if !isClose(want, got, tolerance) => fail error(Kind.Failed, "values are not close");
+public inline func expectApprox(float want, float got, float tolerance) ! => if !isClose(want, got, tolerance) => fail error(Kind.Failed, "values are not close");
+
+/// Fails the test with `Failed` unless the two values are equal. The values are
+/// printed, so it works for numbers, booleans, enums and strings.
+public inline func expectEqual<Comparable T>(T want, T got) ! => if !sameValue(want, got) => fail error(Kind.Failed, "values differ");
+
+/// Fails the test with `Failed` unless the two slices have the same items.
+public inline func expectEqualSlices<Comparable T>([]T want, []T got) ! => if !sameSlice(want, got) => fail error(Kind.Failed, "slices differ");
+
+/// Fails the test with `Failed` unless `value` is null.
+public inline func expectNull<T>(?T value) ! {
+	if value == null => return;
+	report("expected no value, got one");
+	fail error(Kind.Failed, "a value was not null");
+}
+
+/// Fails the test with `Failed` if `value` is null.
+public inline func expectNotNull<T>(?T value) ! {
+	if value != null => return;
+	report("expected a value, got none");
+	fail error(Kind.Failed, "a value was null");
+}
+
+/// Fails the test with `Failed` if `e` is an error, printing its message.
+public inline func expectNoError(Error e) ! {
+	if e == null => return;
+	report("unexpected error: {}", e.message);
+	fail error(Kind.Failed, "an error was found");
 }
 
 /// Fails the test with `Failed` unless the two strings are equal.
-public inline func expectEqualStrings(string want, string got) ! {
-	if !sameText(want, got) => fail error(Kind.Failed, "strings differ");
-}
+public inline func expectEqualStrings(string want, string got) ! => if !sameText(want, got) => fail error(Kind.Failed, "strings differ");
 
 /// Prints the message given by `args` as `report` does and ends the program
 /// with `SKIP_CODE`, marking the test as skipped.

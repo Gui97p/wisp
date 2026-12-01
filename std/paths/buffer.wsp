@@ -9,9 +9,7 @@ import "std/strings";
 /// to an arena or a `Fixed`. Fails with the error of the allocator.
 public func join(mem.Allocator a, string ...parts) !string {
 	int room = len(sep) * (len(parts) + 1);
-	for _, p in parts {
-		room += len(p);
-	}
+	for _, p in parts => room += len(p);
 	[]byte buf = mem.makeDirty<byte>(a, room)!;
 
 	int total;
@@ -24,10 +22,9 @@ public func join(mem.Allocator a, string ...parts) !string {
 			seen = true;
 			int v = volumeLen(p);
 			total += strings.copy(buf[total..], p[..v]);
-			if v < len(p) && isSep(p[v]) {
-				total += strings.copy(buf[total..], sep);
-			} else if v > 2 {
-				firstPassed = true;
+			match {
+				v < len(p) && isSep(p[v]) => total += strings.copy(buf[total..], sep);
+				v > 2 => firstPassed = true;
 			}
 			rest = p[v..];
 		}
@@ -62,14 +59,13 @@ public func clean(mem.Allocator a, string p) !string {
 	loop elems.next() |n| {
 		match n {
 			"." => continue;
-			".." => {
-				if depth > 0 {
+			".." => match {
+				depth > 0 => {
 					total = math.max(strings.lastIndexOf(string(buf[..total]), sep) ?? rootLen, rootLen);
 					depth--;
 					continue;
-				} else if rooted {
-					continue;
 				}
+				rooted => continue;
 			}
 			_ => depth++;
 		}

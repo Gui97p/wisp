@@ -109,6 +109,24 @@ func TestRunsEveryTest(t *testing.T) {
 	refuse(t, out, ".wisp-test-main")
 }
 
+func TestTestingHelpers(t *testing.T) {
+	out, code := run(t, "testing_helpers", "test")
+	if code != 1 {
+		t.Errorf("exit code %d, want 1", code)
+	}
+	expect(t, out,
+		"Running 7 tests",
+		"ok    h.test  expectEqual of numbers, booleans and strings",
+		"ok    h.test  expectEqualSlices",
+		"ok    h.test  expectNull and expectNotNull",
+		"ok    h.test  expectApprox uses the tolerance",
+		"expected 4, got 5",
+		"slices differ at item 1: expected 2, got 9",
+		"unexpected error: gone",
+		"Test result: FAILED. 4 passed, 3 failed",
+	)
+}
+
 func TestFilterByName(t *testing.T) {
 	out, code := run(t, "basic", "test", "--report", "--run", "internal")
 	if code != 0 {

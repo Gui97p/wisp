@@ -6,18 +6,18 @@ import "std/strings";
 
 /// Converts `x` to `int`, truncating toward zero. Fails with `Invalid` for NaN and
 /// with `Overflow` when the truncated value does not fit, including infinities.
-public func floatToInt(float x) !int {
+public func floatToInt<math.Float T>(T x) !int {
 	errors.ensure(!math.isNaN(x), errors.Kind.Invalid)!;
-	errors.ensure(x < 9223372036854775808.0 && x >= -9223372036854775808.0, errors.Kind.Overflow)!;
+	errors.ensure(float(x) < 9223372036854775808.0 && float(x) >= -9223372036854775808.0, errors.Kind.Overflow)!;
 	return int(x);
 }
 
 /// Converts `x` to `uint`, truncating toward zero, so values in `(-1, 0]` give 0.
 /// Fails with `Invalid` for NaN and with `Overflow` when the value is negative
 /// below that range or too large, including infinities.
-public func floatToUint(float x) !uint {
+public func floatToUint<math.Float T>(T x) !uint {
 	errors.ensure(!math.isNaN(x), errors.Kind.Invalid)!;
-	errors.ensure(x > -1.0 && x < 18446744073709551616.0, errors.Kind.Overflow)!;
+	errors.ensure(float(x) > -1.0 && float(x) < 18446744073709551616.0, errors.Kind.Overflow)!;
 	return uint(x);
 }
 
@@ -26,9 +26,7 @@ func special([]byte buf, float x) ?string {
 		math.isNaN(x) => strings.copy(buf, "NaN");
 		math.isInf(x, 1) => strings.copy(buf, "inf");
 		math.isInf(x, -1) => strings.copy(buf, "-inf");
-		_ => {
-			return null;
-		};
+		_ => return null;
 	}]);
 }
 
@@ -107,16 +105,14 @@ func layoutExp([]byte buf, bool neg, *Decimal dec, int decimals, bool upper) !st
 }
 
 func shortestText([]byte buf, float x, bool single) !string {
-	if special(buf, x) |view| {
-		return view;
-	}
+	if special(buf, x) | view | => return view;
 
 	bool neg = math.signbit(x);
 	Decimal dec;
 	if single {
-		dec.setShortest32(math.absf(float32(x)));
+		dec.setShortest32(math.abs(float32(x)));
 	} else {
-		dec.setShortest(math.fabs(x));
+		dec.setShortest(math.abs(x));
 	}
 
 	if dec.dp - 1 in -5..=20 => return layoutFixed(buf, neg, &dec, math.max(0, dec.n - dec.dp))!;
@@ -140,13 +136,11 @@ inline func float32Text([]byte buf, float32 x) !string => shortestText(buf, x, t
 /// point is written. NaN, `inf` and `-inf` are written by name. Fails with
 /// `NoSpace` when `buf` is too small.
 func fixedText([]byte buf, float x, int n) !string {
-	if special(buf, x) |view| {
-		return view;
-	}
+	if special(buf, x) | view | => return view;
 
 	bool neg = math.signbit(x);
 	Decimal dec;
-	dec.setFixed(math.fabs(x), n);
+	dec.setFixed(math.abs(x), n);
 
 	return layoutFixed(buf, neg, &dec, n)!;
 }
@@ -158,40 +152,37 @@ func fixedText([]byte buf, float x, int n) !string {
 /// even digit. NaN, `inf` and `-inf` are written by name. Fails with `NoSpace` when
 /// `buf` is too small.
 func expText([]byte buf, float x, int n, bool upper) !string {
-	if special(buf, x) |view| {
-		return view;
-	}
+	if special(buf, x) | view | => return view;
 
 	bool neg = math.signbit(x);
 	Decimal dec;
-	dec.setSignificant(math.fabs(x), n + 1);
+	dec.setSignificant(math.abs(x), n + 1);
 
 	return layoutExp(buf, neg, &dec, n, upper)!;
 }
 
-/// Writes the shortest text of `x`, as `floatText` spells it, to `w` and returns
-/// the number of bytes written. Fails with the error of `w`.
-public func writeFloat(io.Writer w, float x) !int {
-	[MaxFloat]byte buf;
-	string text = floatText(buf[..], x)!;
-	io.writeString(w, text)!;
-	return len(text);
+func shortestOf<math.Float T>([]byte buf, T x) !string {
+	match type x {
+		float32 => return float32Text(buf, x)!;
+		_ => return floatText(buf, float(x))!;
+	}
 }
 
-/// Writes the shortest text of `x` that reads back as the same `float32` to `w`
-/// and returns the number of bytes written. Fails with the error of `w`.
-public func writeFloat32(io.Writer w, float32 x) !int {
+/// Writes the shortest text of `x` that reads back as the same value of its own
+/// type, as `floatText` spells it for a `float` and `float32Text` for a `float32`,
+/// to `w` and returns the number of bytes written. Fails with the error of `w`.
+public func writeFloat<math.Float T>(io.Writer w, T x) !int {
 	[MaxFloat]byte buf;
-	string text = float32Text(buf[..], x)!;
+	string text = shortestOf(buf[..], x)!;
 	io.writeString(w, text)!;
 	return len(text);
 }
 
 /// Writes `x` with `n` digits after the point, as `fixedText` spells it, to `w`
 /// and returns the number of bytes written. Fails with the error of `w`.
-public func writeFixed(io.Writer w, float x, int n) !int {
+public func writeFixed<math.Float T>(io.Writer w, T x, int n) !int {
 	[MaxFloat]byte buf;
-	string text = fixedText(buf[..], x, n)!;
+	string text = fixedText(buf, float(x), n)!;
 	io.writeString(w, text)!;
 	return len(text);
 }
@@ -199,9 +190,9 @@ public func writeFixed(io.Writer w, float x, int n) !int {
 /// Writes `x` in `e` notation with `n` digits after the point, as `expText`
 /// spells it, to `w` and returns the number of bytes written. Fails with the error
 /// of `w`.
-public func writeExp(io.Writer w, float x, int n, bool upper) !int {
+public func writeExp<math.Float T>(io.Writer w, T x, int n, bool upper) !int {
 	[MaxFloat]byte buf;
-	string text = expText(buf[..], x, n, upper)!;
+	string text = expText(buf, float(x), n, upper)!;
 	io.writeString(w, text)!;
 	return len(text);
 }
@@ -209,41 +200,32 @@ public func writeExp(io.Writer w, float x, int n, bool upper) !int {
 /// Returns `x` with exactly `n` digits after the point as a new string made with
 /// `a`, as `writeFixed` spells it. The caller owns it and gives it back with
 /// `mem.free(a, text)`. Fails with the error of `a`.
-public func formatFixed(mem.Allocator a, float x, int n) !string {
+public func formatFixed<math.Float T>(mem.Allocator a, T x, int n) !string {
 	[MaxFloat]byte buf;
-	return strings.clone(a, fixedText(buf[..], x, n)!)!;
+	return strings.clone(a, fixedText(buf, float(x), n)!)!;
 }
 
 /// Returns `x` in `e` notation with `n` digits after the point as a new string made
 /// with `a`, as `writeExp` spells it. The caller owns it and gives it back with
 /// `mem.free(a, text)`. Fails with the error of `a`.
-public func formatExp(mem.Allocator a, float x, int n, bool upper) !string {
+public func formatExp<math.Float T>(mem.Allocator a, T x, int n, bool upper) !string {
 	[MaxFloat]byte buf;
-	return strings.clone(a, expText(buf[..], x, n, upper)!)!;
+	return strings.clone(a, expText(buf, float(x), n, upper)!)!;
 }
 
-/// Returns `x` as the shortest text that reads back as the same `float`, in a new
-/// string made with `a`. The caller owns it and gives it back with `mem.free(a,
-/// text)`. Fails with the error of `a`.
-public func ftoa(mem.Allocator a, float x) !string {
+/// Returns `x` as the shortest text that reads back as the same value of its own
+/// type, in a new string made with `a`. The caller owns it and gives it back with
+/// `mem.free(a, text)`. Fails with the error of `a`.
+public func ftoa<math.Float T>(mem.Allocator a, T x) !string {
 	[MaxFloat]byte buf;
-	return strings.clone(a, floatText(buf[..], x)!)!;
+	return strings.clone(a, shortestOf(buf[..], x)!)!;
 }
 
-/// Like `ftoa`, but the text is the shortest one that reads back as the same
-/// `float32`.
-public func ftoa32(mem.Allocator a, float32 x) !string {
-	[MaxFloat]byte buf;
-	return strings.clone(a, float32Text(buf[..], x)!)!;
-}
-
-func lowerByte(byte c) byte => if c >= 'A' && c <= 'Z' => c + 32 : c;
+inline func lowerByte(byte c) byte => if c >= 'A' && c <= 'Z' => c + 32 : c;
 
 func sameWord(string s, string word) bool {
 	if len(s) != len(word) => return false;
-	for i in 0..len(s) {
-		if lowerByte(s[i]) != word[i] => return false;
-	}
+	for i in 0..len(s) => if lowerByte(s[i]) != word[i] => return false;
 	return true;
 }
 
@@ -319,21 +301,18 @@ func parseWith(string s, int mantBits, expBits, bias) !float {
 	return if neg => -value : value;
 }
 
-/// Parses `s` as a `float`: an optional sign, digits with at most one point, and
-/// an optional exponent (`e` or `E`, a sign, digits), or `inf`, `infinity` or `nan`
-/// in any case. The result is the `float` nearest to the decimal value, exactly,
-/// with ties going to the even one. Underscores, white space, prefixes and a bare
-/// `.` are not accepted. Fails with `Invalid` for text that is not a number and
-/// with `Overflow` when the value is too large for a `float`; a value too small
-/// rounds to zero.
+/// Parses `s` as a float of the type `T`: an optional sign, digits with at most
+/// one point, and an optional exponent (`e` or `E`, a sign, digits), or `inf`,
+/// `infinity` or `nan` in any case. The result is the `T` nearest to the decimal
+/// value, exactly, with ties going to the even one. Underscores, white space,
+/// prefixes and a bare `.` are not accepted. Fails with `Invalid` for text that is
+/// not a number and with `Overflow` when the value is too large for `T`; a value
+/// too small rounds to zero. The type comes from the variable that receives it, as
+/// in `float32 x = parseFloat(s)!`, or is written, as in `parseFloat<float>(s)`.
 #must_use
-public func parseFloat(string s) !float {
-	return parseWith(s, 52, 11, -1023)!;
-}
-
-/// Like `parseFloat`, but the result is the `float32` nearest to the value, with
-/// `Overflow` when it is too large for a `float32`.
-#must_use
-public func parseFloat32(string s) !float32 {
-	return float32(parseWith(s, 23, 8, -127)!);
+public func parseFloat<math.Float T>(string s) !T {
+	match type T {
+		float32 => return float32(parseWith(s, 23, 8, -127)!);
+		_ => return T(parseWith(s, 52, 11, -1023)!);
+	}
 }

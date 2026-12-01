@@ -67,70 +67,45 @@ func uintText([]byte buf, uint n, int base, bool upper) !string {
 	return formatUnsigned(buf, n, base, upper)!;
 }
 
-/// Writes `n` in `base` (2 to 36) to `w`, as `intText` spells it, and returns the
-/// number of bytes written. Fails with `Invalid` when `base` is out of range, and
-/// with the error of `w`.
-public func writeInt(io.Writer w, int n, int base, bool upper) !int {
+func integerText<math.Integer T>([]byte buf, T n, int base, bool upper) !string {
+	match type n {
+		signed => return intText(buf, int(n), base, upper)!;
+		_ => return uintText(buf, uint(n), base, upper)!;
+	}
+}
+
+/// Writes `n` in `base` (2 to 36) to `w` and returns the number of bytes written.
+/// A signed `n` gets a leading `-` when it is negative, and digits above 9 are
+/// lowercase, or uppercase when `upper` is true. Fails with `Invalid` when `base`
+/// is out of range, and with the error of `w`.
+public func writeInt<math.Integer T>(io.Writer w, T n, int base, bool upper) !int {
 	[MaxDigits]byte buf;
-	string text = intText(buf[..], n, base, upper)!;
+	string text = integerText(buf[..], n, base, upper)!;
 	io.writeString(w, text)!;
 	return len(text);
 }
 
-/// Writes `n` in `base` (2 to 36) to `w`, as `uintText` spells it, and returns
-/// the number of bytes written. Fails with `Invalid` when `base` is out of range,
-/// and with the error of `w`.
-public func writeUint(io.Writer w, uint n, int base, bool upper) !int {
+/// Returns `n` in `base` (2 to 36) as a new string made with `a`, spelled as
+/// `writeInt` does. The caller owns the string and gives it back with
+/// `mem.free(a, text)`. Fails with `Invalid` when `base` is out of range, and with
+/// the error of `a`.
+public func formatInt<math.Integer T>(mem.Allocator a, T n, int base, bool upper) !string {
 	[MaxDigits]byte buf;
-	string text = uintText(buf[..], n, base, upper)!;
-	io.writeString(w, text)!;
-	return len(text);
-}
-
-/// Returns `n` in `base` (2 to 36) as a new string made with `a`. Negative numbers
-/// get a leading `-`, and digits above 9 are lowercase, or uppercase when `upper`
-/// is true. The caller owns the string and gives it back with `mem.free(a, text)`.
-/// Fails with `Invalid` when `base` is out of range, and with the error of `a`.
-public func formatInt(mem.Allocator a, int n, int base, bool upper) !string {
-	[MaxDigits]byte buf;
-	return strings.clone(a, intText(buf[..], n, base, upper)!)!;
-}
-
-/// Returns `n` in `base` (2 to 36) as a new string made with `a`, as `formatInt`
-/// does. Fails with `Invalid` when `base` is out of range, and with the error of
-/// `a`.
-public func formatUint(mem.Allocator a, uint n, int base, bool upper) !string {
-	[MaxDigits]byte buf;
-	return strings.clone(a, uintText(buf[..], n, base, upper)!)!;
+	return strings.clone(a, integerText(buf[..], n, base, upper)!)!;
 }
 
 /// Returns `n` in base 10 as a new string made with `a`. Same as
 /// `formatInt(a, n, 10, false)`.
-public inline func itoa(mem.Allocator a, int n) !string => formatInt(a, n, 10, false)!;
+public inline func itoa<math.Integer T>(mem.Allocator a, T n) !string => formatInt(a, n, 10, false)!;
 
-/// Returns `n` in base 10 as a new string made with `a`. Same as
-/// `formatUint(a, n, 10, false)`.
-public inline func utoa(mem.Allocator a, uint n) !string => formatUint(a, n, 10, false)!;
-
-func digitValue(byte c) ?int {
+func digitValue(byte c) ?int _ {
 	if c >= '0' && c <= '9' => return c - '0';
-
 	if c >= 'a' && c <= 'z' => return c - 'a' + 10;
-
 	if c >= 'A' && c <= 'Z' => return c - 'A' + 10;
-
-	return null;
 }
 
-/// Parses `s` as an unsigned number in `base` (2 to 36). Letters of either case
-/// are digits above 9. No sign, prefix, underscore or white space is accepted.
-/// Fails with `Invalid` for an empty string, a bad base or a byte that is not a
-/// digit of `base`, and with `Overflow` when the value does not fit in `uint`.
-#must_use
-public func parseUint(string s, int base) !uint {
+func parseUnsigned(string s, int base) !uint n {
 	errors.ensure(base in 2..=36 && len(s) > 0, errors.Kind.Invalid)!;
-
-	uint n = 0;
 	uint b = uint(base);
 
 	for i in 0..len(s) {
@@ -142,23 +117,14 @@ public func parseUint(string s, int base) !uint {
 
 		n = n * b + digit;
 	}
-
-	return n;
 }
 
-/// Parses `s` as a signed number in `base` (2 to 36), with an optional leading `+`
-/// or `-`. Otherwise it follows `parseUint`. Fails with `Invalid` for an empty
-/// string, a bad base or a byte that is not a digit of `base`, and with `Overflow`
-/// when the value does not fit in `int`.
-#must_use
-public func parseInt(string s, int base) !int {
+func parseSigned(string s, int base) !int {
 	errors.ensure(len(s) > 0, errors.Kind.Invalid)!;
 
 	bool neg = s[0] == '-';
-
 	if neg || s[0] == '+' => s = s[1..];
-
-	uint mag = parseUint(s, base)!;
+	uint mag = parseUnsigned(s, base)!;
 
 	if neg {
 		uint limit = uint(-(math.MIN_INT + 1)) + 1;
@@ -173,7 +139,30 @@ public func parseInt(string s, int base) !int {
 }
 
 /// Parses `s` as a base 10 `int`. Same as `parseInt(s, 10)`.
-public inline func atoi(string s) !int => parseInt(s, 10)!;
 
-/// Parses `s` as a base 10 `uint`. Same as `parseUint(s, 10)`.
-public inline func atou(string s) !uint => parseUint(s, 10)!;
+/// Parses `s` as a number of the integer type `T` in `base` (2 to 36), with an
+/// optional leading `+` or `-` for a signed `T`. Letters of either case are digits
+/// above 9. No prefix, underscore or white space is accepted. Fails with `Invalid`
+/// for an empty string, a bad base or a byte that is not a digit of `base`, and
+/// with `Overflow` when the value does not fit in `T`. The type comes from the
+/// variable that receives it, as in `int8 n = parseInt(s, 10)!`, or is written, as
+/// in `parseInt<uint>(s, 10)`.
+#must_use
+public func parseInt<math.Integer T>(string s, int base) !T {
+	match type T {
+		signed => {
+			int v = parseSigned(s, base)!;
+			T r = truncate(T, v);
+			errors.ensure(int(r) == v, errors.Kind.Overflow)!;
+			return r;
+		}
+		_ => {
+			uint v = parseUnsigned(s, base)!;
+			T r = truncate(T, v);
+			errors.ensure(uint(r) == v, errors.Kind.Overflow)!;
+			return r;
+		}
+	}
+}
+
+public inline func atoi(string s) !int => parseInt(s, 10)!;

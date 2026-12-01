@@ -143,10 +143,7 @@ public inline func toLower([]byte buf) string {
 /// allocator.
 public func split(mem.Allocator a, string s, string sep) ![]string {
 	Splitter probe = splitter(s, sep);
-	int n;
-	for _ in &probe {
-		n++;
-	}
+	int n; for _ in &probe => n++;
 	if n == 0 => return .{};
 
 	[]string parts = mem.make<string>(a, n)!;

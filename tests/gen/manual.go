@@ -4660,10 +4660,10 @@ func main() {
     check(math.roundEven(2.5) == 2.0 && math.roundEven(3.5) == 4.0, "roundEven goes to the even neighbour");
     check(math.roundEven(-2.5) == -2.0 && math.roundEven(2.6) == 3.0, "roundEven of a negative half and a plain case");
 
-    check(math.fsqrt(16.0) == 4.0 && math.fsqrt(0.0) == 0.0, "square root");
-    check(math.fsqrt(2.0) * math.fsqrt(2.0) > 1.9999999999999 && math.fsqrt(2.0) * math.fsqrt(2.0) < 2.0000000000001, "square root of two");
-    check(math.isNaN(math.fsqrt(-1.0)), "square root of a negative is NaN");
-    check(math.isInf(math.fsqrt(math.inf(1)), 1), "square root of infinity");
+    check(math.sqrt(16.0) == 4.0 && math.sqrt(0.0) == 0.0, "square root");
+    check(math.sqrt(2.0) * math.sqrt(2.0) > 1.9999999999999 && math.sqrt(2.0) * math.sqrt(2.0) < 2.0000000000001, "square root of two");
+    check(math.isNaN(math.sqrt(-1.0)), "square root of a negative is NaN");
+    check(math.isInf(math.sqrt(math.inf(1)), 1), "square root of infinity");
 
     float nan = math.nan();
     check(math.isNaN(nan) && !math.isNaN(1.0), "isNaN");
@@ -4673,14 +4673,14 @@ func main() {
     check(math.isFinite(1.0) && !math.isFinite(nan) && !math.isFinite(math.inf(1)), "isFinite");
     check(math.isInteger(4.0) && !math.isInteger(4.5) && !math.isInteger(math.inf(1)), "isInteger");
 
-    check(math.fabs(-3.5) == 3.5 && math.fabs(3.5) == 3.5, "fabs");
-    check(!math.signbit(math.fabs(-0.0)) && math.signbit(-0.0) && !math.signbit(0.0), "fabs and signbit on zero");
+    check(math.abs(-3.5) == 3.5 && math.abs(3.5) == 3.5, "fabs");
+    check(!math.signbit(math.abs(-0.0)) && math.signbit(-0.0) && !math.signbit(0.0), "fabs and signbit on zero");
     check(math.copysign(3.0, -1.0) == -3.0 && math.copysign(-3.0, 1.0) == 3.0, "copysign");
 
-    check(math.fmin(1.0, 2.0) == 1.0 && math.fmax(1.0, 2.0) == 2.0, "fmin and fmax");
-    check(math.isNaN(math.fmin(1.0, nan)) && math.isNaN(math.fmax(nan, 1.0)), "fmin and fmax with a NaN give NaN");
-    check(math.signbit(math.fmin(0.0, -0.0)) && !math.signbit(math.fmax(-0.0, 0.0)), "negative zero is below positive zero");
-    check(math.fclamp(5.5, 1.0, 3.0) == 3.0 && math.fclamp(-1.0, 1.0, 3.0) == 1.0 && math.fclamp(2.0, 1.0, 3.0) == 2.0, "fclamp");
+    check(math.min(1.0, 2.0) == 1.0 && math.max(1.0, 2.0) == 2.0, "fmin and fmax");
+    check(math.isNaN(math.min(1.0, nan)) && math.isNaN(math.max(nan, 1.0)), "fmin and fmax with a NaN give NaN");
+    check(math.signbit(math.min(0.0, -0.0)) && !math.signbit(math.max(-0.0, 0.0)), "negative zero is below positive zero");
+    check(math.clamp(5.5, 1.0, 3.0) == 3.0 && math.clamp(-1.0, 1.0, 3.0) == 1.0 && math.clamp(2.0, 1.0, 3.0) == 2.0, "fclamp");
 
     float whole, fraction = math.modf(3.75);
     check(whole == 3.0 && fraction == 0.75, "modf of a positive number");
@@ -9978,7 +9978,7 @@ func room(int n) ! {
 }
 
 func roomWith(int n) ! {
-    errors.ensureMessage(n <= 3, errors.Kind.NoSpace, "the buffer is full")!;
+    errors.ensuref(n <= 3, errors.Kind.NoSpace, "the buffer is full")!;
 }
 
 inline func raise(const errors.Kind k) ! {
@@ -9991,8 +9991,8 @@ func main() {
     let full = roomWith(9);
     check(ok == null, "a passing ensure does not fail");
     check(tight == errors.Kind.NoSpace, "ensure fails with the kind");
-    check(full == errors.Kind.NoSpace, "ensureMessage fails with the kind");
-    check(full.message == "the buffer is full", "ensureMessage keeps its message");
+    check(full == errors.Kind.NoSpace, "ensuref fails with the kind");
+    check(full.message == "the buffer is full", "ensuref keeps its message");
     check(tight.message == "Kind.NoSpace", "ensure uses the name of the kind as its message");
 
     let busy = raise(errors.Kind.Busy);
@@ -10012,7 +10012,7 @@ func main() {
     check(!errors.temporary(none), "no error is not temporary");
     check(!errors.missing(none), "no error is not missing");
 }
-`, expected: []string{"a passing ensure does not fail", "ensure fails with the kind", "ensureMessage fails with the kind", "ensureMessage keeps its message", "ensure uses the name of the kind as its message", "Busy is temporary", "Interrupted is temporary", "WouldBlock is temporary", "NotFound is not temporary", "Invalid is not temporary", "NotFound is missing", "Busy is not missing", "no error is not temporary", "no error is not missing"}},
+`, expected: []string{"a passing ensure does not fail", "ensure fails with the kind", "ensuref fails with the kind", "ensuref keeps its message", "ensure uses the name of the kind as its message", "Busy is temporary", "Interrupted is temporary", "WouldBlock is temporary", "NotFound is not temporary", "Invalid is not temporary", "NotFound is missing", "Busy is not missing", "no error is not temporary", "no error is not missing"}},
 
 	{dir: "abort_unreachable", src: `import "std/errors";
 
@@ -11150,15 +11150,14 @@ import "std/errors";
 func main() {
     check(math.min(5) == 5 && math.max(7) == 7, "min and max of a single argument");
     check(math.min(5, 2, 9) == 2 && math.max(5, 2, 9) == 9, "min and max of several arguments");
-    check(math.min<int>() == 0 && math.max<int>() == 0, "min and max of nothing are zero");
     check(math.abs(-3) == 3 && math.abs(3) == 3, "abs");
     check(math.clamp(5, 1, 3) == 3 && math.clamp(-5, 1, 3) == 1 && math.clamp(2, 1, 3) == 2, "clamp");
     check(math.mod(-7, 3) == 2 && math.mod(7, -3) == 1 && math.mod(-7, -3) == 2 && math.mod(6, 3) == 0, "mod is never negative");
     check(math.gcd(12, 18) == 6 && math.gcd(4, -6) == 2 && math.gcd(-4, 6) == 2, "gcd is not negative");
     check(math.gcd(0, 5) == 5 && math.gcd(0, 0) == 0, "gcd with a zero");
-    check(math.sqrt(0) == 0 && math.sqrt(1) == 1 && math.sqrt(2) == 1 && math.sqrt(15) == 3 && math.sqrt(16) == 4, "sqrt rounds down");
-    check(math.sqrt(-9) == 0, "sqrt of a negative is zero");
-    check(math.sqrt(math.MAX_INT) == 3037000499 && math.sqrt(9223372030926249001) == 3037000499, "sqrt at the top of the range");
+    check(math.isqrt(0) == 0 && math.isqrt(1) == 1 && math.isqrt(2) == 1 && math.isqrt(15) == 3 && math.isqrt(16) == 4, "sqrt rounds down");
+    check(math.isqrt(-9) == 0, "sqrt of a negative is zero");
+    check(math.isqrt(math.MAX_INT) == 3037000499 && math.isqrt(9223372030926249001) == 3037000499, "sqrt at the top of the range");
     check(math.leadingZeros(1) == 63 && math.leadingZeros(0) == 64 && math.leadingZeros(0x8000000000000000) == 0 && math.leadingZeros(255) == 56, "leadingZeros");
     check(math.MIN_INT8 == -128 && math.MAX_INT8 == 127 && math.MIN_INT16 == -32768 && math.MAX_INT16 == 32767 && math.MIN_INT32 == -2147483648 && math.MAX_INT32 == 2147483647, "the signed limits");
     check(math.MAX_UINT8 == 255 && math.MAX_UINT16 == 65535 && math.MAX_UINT32 == 4294967295 && math.MAX_UINT64 == 0xFFFFFFFFFFFFFFFF && math.MAX_UINT == math.MAX_UINT64, "the unsigned limits");
@@ -11169,10 +11168,10 @@ func main() {
     check(math.checkedMul(-4611686018427387904, 2)? == math.MIN_INT, "checkedMul that lands on the minimum");
     check(math.checkedMul(0, math.MIN_INT)? == 0, "checkedMul by zero");
     check(math.checkedAbs(-5)? == 5, "checkedAbs");
-    check(math.pow(2, 62)? == 4611686018427387904, "pow 2 to the 62");
-    check(math.pow(10, 18)? == 1000000000000000000, "pow 10 to the 18");
-    check(math.pow(-2, 63)? == math.MIN_INT, "pow -2 to the 63 is the minimum");
-    check(math.pow(0, 0)? == 1 && math.pow(5, 0)? == 1 && math.pow(0, 5)? == 0 && math.pow(3, 4)? == 81, "pow with a zero");
+    check(math.checkedPow(2, 62)? == 4611686018427387904, "pow 2 to the 62");
+    check(math.checkedPow(10, 18)? == 1000000000000000000, "pow 10 to the 18");
+    check(math.checkedPow(-2, 63)? == math.MIN_INT, "pow -2 to the 63 is the minimum");
+    check(math.checkedPow(0, 0)? == 1 && math.checkedPow(5, 0)? == 1 && math.checkedPow(0, 5)? == 0 && math.checkedPow(3, 4)? == 81, "pow with a zero");
     check(math.lcm(4, 6)? == 12 && math.lcm(-4, 6)? == 12, "lcm is not negative");
     check(math.lcm(0, 5)? == 0 && math.lcm(0, 0)? == 0 && math.lcm(5, 0)? == 0, "lcm with a zero");
     ?int ve30 = math.checkedAdd(math.MAX_INT, 1);
@@ -11185,10 +11184,10 @@ func main() {
     check(ve42 == null, "checkedMul past the top is null");
     ?int ve48 = math.checkedAbs(math.MIN_INT);
     check(ve48 == null, "checkedAbs of the minimum is null");
-    ?int ve52 = math.pow(3, 40);
+    ?int ve52 = math.checkedPow(3, 40);
     check(ve52 == null, "pow 3 to the 40 is null");
 }
-`, expected: []string{"min and max of a single argument", "min and max of several arguments", "min and max of nothing are zero", "abs", "clamp", "mod is never negative", "gcd is not negative", "gcd with a zero", "sqrt rounds down", "sqrt of a negative is zero", "sqrt at the top of the range", "leadingZeros", "the signed limits", "the unsigned limits", "checkedAdd inside the range", "checkedSub inside the range", "checkedMul at the top of the range", "checkedMul of mixed signs", "checkedMul that lands on the minimum", "checkedMul by zero", "checkedAbs", "pow 2 to the 62", "pow 10 to the 18", "pow -2 to the 63 is the minimum", "pow with a zero", "lcm is not negative", "lcm with a zero", "checkedAdd past the top is null", "checkedMul of the minimum by -1 is null", "checkedMul of -1 by the minimum is null", "checkedMul past the top is null", "checkedAbs of the minimum is null", "pow 3 to the 40 is null"}},
+`, expected: []string{"min and max of a single argument", "min and max of several arguments", "abs", "clamp", "mod is never negative", "gcd is not negative", "gcd with a zero", "sqrt rounds down", "sqrt of a negative is zero", "sqrt at the top of the range", "leadingZeros", "the signed limits", "the unsigned limits", "checkedAdd inside the range", "checkedSub inside the range", "checkedMul at the top of the range", "checkedMul of mixed signs", "checkedMul that lands on the minimum", "checkedMul by zero", "checkedAbs", "pow 2 to the 62", "pow 10 to the 18", "pow -2 to the 63 is the minimum", "pow with a zero", "lcm is not negative", "lcm with a zero", "checkedAdd past the top is null", "checkedMul of the minimum by -1 is null", "checkedMul of -1 by the minimum is null", "checkedMul past the top is null", "checkedAbs of the minimum is null", "pow 3 to the 40 is null"}},
 
 	{dir: "math_core_wide", src: `import "std/math";
 import "std/errors";
@@ -11196,15 +11195,14 @@ import "std/errors";
 func main() {
     check(math.min(5) == 5 && math.max(7) == 7, "min and max of a single argument");
     check(math.min(5, 2, 9) == 2 && math.max(5, 2, 9) == 9, "min and max of several arguments");
-    check(math.min<int>() == 0 && math.max<int>() == 0, "min and max of nothing are zero");
     check(math.abs(-3) == 3 && math.abs(3) == 3, "abs");
     check(math.clamp(5, 1, 3) == 3 && math.clamp(-5, 1, 3) == 1 && math.clamp(2, 1, 3) == 2, "clamp");
     check(math.mod(-7, 3) == 2 && math.mod(7, -3) == 1 && math.mod(-7, -3) == 2 && math.mod(6, 3) == 0, "mod is never negative");
     check(math.gcd(12, 18) == 6 && math.gcd(4, -6) == 2 && math.gcd(-4, 6) == 2, "gcd is not negative");
     check(math.gcd(0, 5) == 5 && math.gcd(0, 0) == 0, "gcd with a zero");
-    check(math.sqrt(0) == 0 && math.sqrt(1) == 1 && math.sqrt(2) == 1 && math.sqrt(15) == 3 && math.sqrt(16) == 4, "sqrt rounds down");
-    check(math.sqrt(-9) == 0, "sqrt of a negative is zero");
-    check(math.sqrt(math.MAX_INT) == 3037000499 && math.sqrt(9223372030926249001) == 3037000499, "sqrt at the top of the range");
+    check(math.isqrt(0) == 0 && math.isqrt(1) == 1 && math.isqrt(2) == 1 && math.isqrt(15) == 3 && math.isqrt(16) == 4, "sqrt rounds down");
+    check(math.isqrt(-9) == 0, "sqrt of a negative is zero");
+    check(math.isqrt(math.MAX_INT) == 3037000499 && math.isqrt(9223372030926249001) == 3037000499, "sqrt at the top of the range");
     check(math.popCount(0) == 0 && math.popCount(255) == 8 && math.popCount(0xFFFFFFFFFFFFFFFF) == 64, "popCount");
     check(math.trailingZeros(8) == 3 && math.trailingZeros(1) == 0 && math.trailingZeros(0) == 64 && math.trailingZeros(0x8000000000000000) == 63, "trailingZeros");
     check(math.leadingZeros(1) == 63 && math.leadingZeros(0) == 64 && math.leadingZeros(0x8000000000000000) == 0 && math.leadingZeros(255) == 56, "leadingZeros");
@@ -11218,10 +11216,10 @@ func main() {
     check(math.checkedMul(-4611686018427387904, 2)? == math.MIN_INT, "checkedMul that lands on the minimum");
     check(math.checkedMul(0, math.MIN_INT)? == 0, "checkedMul by zero");
     check(math.checkedAbs(-5)? == 5, "checkedAbs");
-    check(math.pow(2, 62)? == 4611686018427387904, "pow 2 to the 62");
-    check(math.pow(10, 18)? == 1000000000000000000, "pow 10 to the 18");
-    check(math.pow(-2, 63)? == math.MIN_INT, "pow -2 to the 63 is the minimum");
-    check(math.pow(0, 0)? == 1 && math.pow(5, 0)? == 1 && math.pow(0, 5)? == 0 && math.pow(3, 4)? == 81, "pow with a zero");
+    check(math.checkedPow(2, 62)? == 4611686018427387904, "pow 2 to the 62");
+    check(math.checkedPow(10, 18)? == 1000000000000000000, "pow 10 to the 18");
+    check(math.checkedPow(-2, 63)? == math.MIN_INT, "pow -2 to the 63 is the minimum");
+    check(math.checkedPow(0, 0)? == 1 && math.checkedPow(5, 0)? == 1 && math.checkedPow(0, 5)? == 0 && math.checkedPow(3, 4)? == 81, "pow with a zero");
     check(math.lcm(4, 6)? == 12 && math.lcm(-4, 6)? == 12, "lcm is not negative");
     check(math.lcm(0, 5)? == 0 && math.lcm(0, 0)? == 0 && math.lcm(5, 0)? == 0, "lcm with a zero");
     ?int ve30 = math.checkedAdd(math.MAX_INT, 1);
@@ -11244,12 +11242,12 @@ func main() {
     check(ve46 == null, "checkedMul of two negatives past the top is null");
     ?int ve48 = math.checkedAbs(math.MIN_INT);
     check(ve48 == null, "checkedAbs of the minimum is null");
-    ?int ve50 = math.pow(2, 63);
+    ?int ve50 = math.checkedPow(2, 63);
     check(ve50 == null, "pow past the top is null");
-    ?int ve52 = math.pow(3, 40);
+    ?int ve52 = math.checkedPow(3, 40);
     check(ve52 == null, "pow 3 to the 40 is null");
 }
-`, expected: []string{"min and max of a single argument", "min and max of several arguments", "min and max of nothing are zero", "abs", "clamp", "mod is never negative", "gcd is not negative", "gcd with a zero", "sqrt rounds down", "sqrt of a negative is zero", "sqrt at the top of the range", "popCount", "trailingZeros", "leadingZeros", "the 64-bit limits wrap around", "the signed limits", "the unsigned limits", "checkedAdd inside the range", "checkedSub inside the range", "checkedMul at the top of the range", "checkedMul of mixed signs", "checkedMul that lands on the minimum", "checkedMul by zero", "checkedAbs", "pow 2 to the 62", "pow 10 to the 18", "pow -2 to the 63 is the minimum", "pow with a zero", "lcm is not negative", "lcm with a zero", "checkedAdd past the top is null", "checkedAdd below the bottom is null", "checkedSub below the bottom is null", "checkedSub of the minimum from zero is null", "checkedMul of the minimum by -1 is null", "checkedMul of -1 by the minimum is null", "checkedMul past the top is null", "checkedMul 2^62 by 2 is null", "checkedMul of two negatives past the top is null", "checkedAbs of the minimum is null", "pow past the top is null", "pow 3 to the 40 is null"}},
+`, expected: []string{"min and max of a single argument", "min and max of several arguments", "abs", "clamp", "mod is never negative", "gcd is not negative", "gcd with a zero", "sqrt rounds down", "sqrt of a negative is zero", "sqrt at the top of the range", "popCount", "trailingZeros", "leadingZeros", "the 64-bit limits wrap around", "the signed limits", "the unsigned limits", "checkedAdd inside the range", "checkedSub inside the range", "checkedMul at the top of the range", "checkedMul of mixed signs", "checkedMul that lands on the minimum", "checkedMul by zero", "checkedAbs", "pow 2 to the 62", "pow 10 to the 18", "pow -2 to the 63 is the minimum", "pow with a zero", "lcm is not negative", "lcm with a zero", "checkedAdd past the top is null", "checkedAdd below the bottom is null", "checkedSub below the bottom is null", "checkedSub of the minimum from zero is null", "checkedMul of the minimum by -1 is null", "checkedMul of -1 by the minimum is null", "checkedMul past the top is null", "checkedMul 2^62 by 2 is null", "checkedMul of two negatives past the top is null", "checkedAbs of the minimum is null", "pow past the top is null", "pow 3 to the 40 is null"}},
 
 	{dir: "switch_tagless", src: `func classify(int a, int b) string {
     return match {
@@ -13216,7 +13214,7 @@ native<x64> viaPointer(int n) int r {
 
 native<x64> viaModule(int a) int r {
     mov rdi, a;
-    call math.sqrt;
+    call math.isqrt;
     mov r, rax;
 }
 
@@ -17147,7 +17145,7 @@ func ulps(float a, float b) float {
     if ulp < 5e-324 {
         ulp = 5e-324;
     }
-    return math.fabs(a - b) / ulp;
+    return math.abs(a - b) / ulp;
 }
 
 func main() {
@@ -17219,7 +17217,7 @@ func ulps(float a, float b) float {
     if ulp < 5e-324 {
         ulp = 5e-324;
     }
-    return math.fabs(a - b) / ulp;
+    return math.abs(a - b) / ulp;
 }
 
 func main() {
@@ -17295,19 +17293,19 @@ func ulps(float a, float b) float {
     if ulp < 5e-324 {
         ulp = 5e-324;
     }
-    return math.fabs(a - b) / ulp;
+    return math.abs(a - b) / ulp;
 }
 
 func main() {
     float fpowWorst = 0.0;
     for i in 0..=38 {
-        float u = ulps(math.fpow(fpowIn[i], fpowIn2[i]), fpowWant[i]);
+        float u = ulps(math.pow(fpowIn[i], fpowIn2[i]), fpowWant[i]);
         if u > fpowWorst {
             fpowWorst = u;
         }
     }
     check(fpowWorst <= 1.0, "fpow stays within 1 ulp");
-    check(ulps(math.fpow(2.0, 0.0), 1.0) == 0.0 && ulps(math.fpow(math.nan(), 0.0), 1.0) == 0.0 && ulps(math.fpow(1.0, math.nan()), 1.0) == 0.0 && ulps(math.fpow(math.nan(), 2.0), math.nan()) == 0.0 && ulps(math.fpow(-8.0, 0.3333333333333333), math.nan()) == 0.0 && ulps(math.fpow(0.0, -1.0), math.inf(1)) == 0.0 && ulps(math.fpow((0.0 - 0.0) * -1.0, -1.0), math.inf(-1)) == 0.0 && ulps(math.fpow(0.0, 3.0), 0.0) == 0.0 && ulps(math.fpow(2.0, 1024.0), math.inf(1)) == 0.0 && ulps(math.fpow(2.0, -1075.0), 0.0) == 0.0 && ulps(math.fpow(math.inf(-1), 3.0), math.inf(-1)) == 0.0 && ulps(math.fpow(math.inf(1), -1.0), 0.0) == 0.0 && ulps(math.fpow(0.5, math.inf(1)), 0.0) == 0.0 && ulps(math.fpow(2.0, math.inf(-1)), 0.0) == 0.0 && ulps(math.fpow(-1.0, math.inf(1)), 1.0) == 0.0 && ulps(math.fpow(-1.0, 3.0), -1.0) == 0.0 && ulps(math.fpow(4.0, 0.5), 2.0) == 0.0 && ulps(math.fpow(10.0, 22.0), 1e+22) == 0.0, "fpow special values");
+    check(ulps(math.pow(2.0, 0.0), 1.0) == 0.0 && ulps(math.pow(math.nan(), 0.0), 1.0) == 0.0 && ulps(math.pow(1.0, math.nan()), 1.0) == 0.0 && ulps(math.pow(math.nan(), 2.0), math.nan()) == 0.0 && ulps(math.pow(-8.0, 0.3333333333333333), math.nan()) == 0.0 && ulps(math.pow(0.0, -1.0), math.inf(1)) == 0.0 && ulps(math.pow((0.0 - 0.0) * -1.0, -1.0), math.inf(-1)) == 0.0 && ulps(math.pow(0.0, 3.0), 0.0) == 0.0 && ulps(math.pow(2.0, 1024.0), math.inf(1)) == 0.0 && ulps(math.pow(2.0, -1075.0), 0.0) == 0.0 && ulps(math.pow(math.inf(-1), 3.0), math.inf(-1)) == 0.0 && ulps(math.pow(math.inf(1), -1.0), 0.0) == 0.0 && ulps(math.pow(0.5, math.inf(1)), 0.0) == 0.0 && ulps(math.pow(2.0, math.inf(-1)), 0.0) == 0.0 && ulps(math.pow(-1.0, math.inf(1)), 1.0) == 0.0 && ulps(math.pow(-1.0, 3.0), -1.0) == 0.0 && ulps(math.pow(4.0, 0.5), 2.0) == 0.0 && ulps(math.pow(10.0, 22.0), 1e+22) == 0.0, "fpow special values");
 }
 `, expected: []string{"fpow stays within 1 ulp", "fpow special values"}},
 
@@ -17347,7 +17345,7 @@ func ulps(float a, float b) float {
     if ulp < 5e-324 {
         ulp = 5e-324;
     }
-    return math.fabs(a - b) / ulp;
+    return math.abs(a - b) / ulp;
 }
 
 func main() {
@@ -17420,7 +17418,7 @@ func ulps(float a, float b) float {
     if ulp < 5e-324 {
         ulp = 5e-324;
     }
-    return math.fabs(a - b) / ulp;
+    return math.abs(a - b) / ulp;
 }
 
 func main() {
@@ -17504,7 +17502,7 @@ func ulps(float a, float b) float {
     if ulp < 5e-324 {
         ulp = 5e-324;
     }
-    return math.fabs(a - b) / ulp;
+    return math.abs(a - b) / ulp;
 }
 
 func main() {
@@ -17589,19 +17587,19 @@ func ulps(float a, float b) float {
     if ulp < 5e-324 {
         ulp = 5e-324;
     }
-    return math.fabs(a - b) / ulp;
+    return math.abs(a - b) / ulp;
 }
 
 func main() {
     float fmodWorst = 0.0;
     for i in 0..=12 {
-        float u = ulps(math.fmod(fmodIn[i], fmodIn2[i]), fmodWant[i]);
+        float u = ulps(math.rem(fmodIn[i], fmodIn2[i]), fmodWant[i]);
         if u > fmodWorst {
             fmodWorst = u;
         }
     }
     check(fmodWorst <= 0.0, "fmod stays within 0 ulp");
-    check(ulps(math.fmod(7.0, 7.0), 0.0) == 0.0 && ulps(math.fmod(3.0, 5.0), 3.0) == 0.0 && ulps(math.fmod(1.0, math.inf(1)), 1.0) == 0.0 && ulps(math.fmod(-1.0, math.inf(1)), -1.0) == 0.0, "fmod special values");
+    check(ulps(math.rem(7.0, 7.0), 0.0) == 0.0 && ulps(math.rem(3.0, 5.0), 3.0) == 0.0 && ulps(math.rem(1.0, math.inf(1)), 1.0) == 0.0 && ulps(math.rem(-1.0, math.inf(1)), -1.0) == 0.0, "fmod special values");
 }
 `, expected: []string{"fmod stays within 0 ulp", "fmod special values"}},
 
@@ -17626,7 +17624,7 @@ func wf(*strings.Builder b, float x) string {
 
 func wf32(*strings.Builder b, float32 x) string {
     b.reset();
-    conv.writeFloat32(b, x) ?? return "error";
+    conv.writeFloat(b, x) ?? return "error";
     return b.text();
 }
 
@@ -17678,43 +17676,43 @@ func main() {
 
     int parseBad;
     for i in 0..=227 {
-        float back = conv.parseFloat(shortest[i]) ?? -1.0;
+        float back = conv.parseFloat<float>(shortest[i]) ?? -1.0;
         parseBad += if back == xs[i] => 0 : 1;
-        float fromFixed = conv.parseFloat(fixed[i]) ?? -1.0;
+        float fromFixed = conv.parseFloat<float>(fixed[i]) ?? -1.0;
         parseBad += if math.signbit(fromFixed) == math.signbit(xs[i]) => 0 : 1;
     }
     check(parseBad == 0, "parseFloat reads back what writeFloat wrote, exactly");
     int parseSingleBad;
     for i in 0..=347 {
-        float32 back = conv.parseFloat32(singleText[i]) ?? -1.0;
+        float32 back = conv.parseFloat<float32>(singleText[i]) ?? -1.0;
         parseSingleBad += if back == singles[i] => 0 : 1;
     }
     check(parseSingleBad == 0, "parseFloat32 reads back what writeFloat32 wrote, exactly");
 
     int edge;
-    edge += if (conv.parseFloat("9007199254740993") ?? 0.0) == 9007199254740992.0 => 0 : 1;
-    edge += if (conv.parseFloat("9007199254740995") ?? 0.0) == 9007199254740996.0 => 0 : 1;
-    edge += if (conv.parseFloat("1e23") ?? 0.0) == 1e23 => 0 : 1;
-    edge += if (conv.parseFloat("4.9e-325") ?? 1.0) == 0.0 => 0 : 1;
-    edge += if (conv.parseFloat("  1") ?? 7.0) == 7.0 => 0 : 1;
-    edge += if (conv.parseFloat("+.5e1") ?? 0.0) == 5.0 => 0 : 1;
-    edge += if (conv.parseFloat("-INF") ?? 0.0) == math.inf(-1) => 0 : 1;
-    edge += if math.isNaN(conv.parseFloat("nan") ?? 0.0) => 0 : 1;
-    edge += if math.signbit(conv.parseFloat("-0") ?? 1.0) => 0 : 1;
-    edge += if (conv.parseFloat("0.1000000000000000055511151231257827021181583404541015625") ?? 0.0) == 0.1 => 0 : 1;
-    edge += if (conv.parseFloat("123456789e-5") ?? 0.0) == 1234.56789 => 0 : 1;
+    edge += if (conv.parseFloat<float>("9007199254740993") ?? 0.0) == 9007199254740992.0 => 0 : 1;
+    edge += if (conv.parseFloat<float>("9007199254740995") ?? 0.0) == 9007199254740996.0 => 0 : 1;
+    edge += if (conv.parseFloat<float>("1e23") ?? 0.0) == 1e23 => 0 : 1;
+    edge += if (conv.parseFloat<float>("4.9e-325") ?? 1.0) == 0.0 => 0 : 1;
+    edge += if (conv.parseFloat<float>("  1") ?? 7.0) == 7.0 => 0 : 1;
+    edge += if (conv.parseFloat<float>("+.5e1") ?? 0.0) == 5.0 => 0 : 1;
+    edge += if (conv.parseFloat<float>("-INF") ?? 0.0) == math.inf(-1) => 0 : 1;
+    edge += if math.isNaN(conv.parseFloat<float>("nan") ?? 0.0) => 0 : 1;
+    edge += if math.signbit(conv.parseFloat<float>("-0") ?? 1.0) => 0 : 1;
+    edge += if (conv.parseFloat<float>("0.1000000000000000055511151231257827021181583404541015625") ?? 0.0) == 0.1 => 0 : 1;
+    edge += if (conv.parseFloat<float>("123456789e-5") ?? 0.0) == 1234.56789 => 0 : 1;
     check(edge == 0, "parseFloat rounds ties to even and reads the usual forms");
 
     int bad;
-    bad += if (conv.parseFloat("") ?? 1.0) == 1.0 => 0 : 1;
-    bad += if (conv.parseFloat(".") ?? 1.0) == 1.0 => 0 : 1;
-    bad += if (conv.parseFloat("1e") ?? 1.0) == 1.0 => 0 : 1;
-    bad += if (conv.parseFloat("1e+") ?? 1.0) == 1.0 => 0 : 1;
-    bad += if (conv.parseFloat("1.2.3") ?? 1.0) == 1.0 => 0 : 1;
-    bad += if (conv.parseFloat("1_0") ?? 1.0) == 1.0 => 0 : 1;
-    bad += if (conv.parseFloat("0x10") ?? 1.0) == 1.0 => 0 : 1;
-    bad += if (conv.parseFloat("1e309") ?? 1.0) == 1.0 => 0 : 1;
-    bad += if (conv.parseFloat32("1e39") ?? 1.0) == 1.0 => 0 : 1;
+    bad += if (conv.parseFloat<float>("") ?? 1.0) == 1.0 => 0 : 1;
+    bad += if (conv.parseFloat<float>(".") ?? 1.0) == 1.0 => 0 : 1;
+    bad += if (conv.parseFloat<float>("1e") ?? 1.0) == 1.0 => 0 : 1;
+    bad += if (conv.parseFloat<float>("1e+") ?? 1.0) == 1.0 => 0 : 1;
+    bad += if (conv.parseFloat<float>("1.2.3") ?? 1.0) == 1.0 => 0 : 1;
+    bad += if (conv.parseFloat<float>("1_0") ?? 1.0) == 1.0 => 0 : 1;
+    bad += if (conv.parseFloat<float>("0x10") ?? 1.0) == 1.0 => 0 : 1;
+    bad += if (conv.parseFloat<float>("1e309") ?? 1.0) == 1.0 => 0 : 1;
+    bad += if (conv.parseFloat<float32>("1e39") ?? 1.0) == 1.0 => 0 : 1;
     check(bad == 0, "parseFloat rejects text that is not a number and values too large");
 }
 `, expected: []string{"writeFloat writes the shortest text that reads back", "writeFixed matches the exact decimal expansion", "writeExp matches the exact decimal expansion", "writeFloat32 writes the shortest text of a float32", "NaN, the infinities and signed zeros keep their text", "parseFloat reads back what writeFloat wrote, exactly", "parseFloat32 reads back what writeFloat32 wrote, exactly", "parseFloat rounds ties to even and reads the usual forms", "parseFloat rejects text that is not a number and values too large"}},
@@ -18876,7 +18874,7 @@ func main() {
     strings.Builder b = strings.builder(&room);
 
     int n = conv.writeInt(&b, -42, 10, false)!!;
-    n += conv.writeUint(&b, 255, 16, true)!!;
+    n += conv.writeInt(&b, 255, 16, true)!!;
     n += conv.writeFloat(&b, 0.1)!!;
     n += conv.writeFixed(&b, 2.5, 3)!!;
     n += conv.writeExp(&b, 1234.5, 2, false)!!;
@@ -18886,11 +18884,11 @@ func main() {
     check(refused != null, "a bad base is refused");
 
     string a = conv.itoa(&room, -7)!!;
-    string u = conv.utoa(&room, 18446744073709551615)!!;
+    string u = conv.itoa(&room, uint(18446744073709551615))!!;
     string f = conv.ftoa(&room, 1e21)!!;
-    string g = conv.ftoa32(&room, 0.1)!!;
+    string g = conv.ftoa(&room, 0.1)!!;
     string hex = conv.formatInt(&room, -255, 16, true)!!;
-    string bin = conv.formatUint(&room, 10, 2, false)!!;
+    string bin = conv.formatInt(&room, 10, 2, false)!!;
     string fx = conv.formatFixed(&room, 2.5, 2)!!;
     string ex = conv.formatExp(&room, 1500.0, 1, true)!!;
     check(hex == "-FF" && bin == "1010" && fx == "2.50" && ex == "1.5E+03", "formatInt, formatUint, formatFixed and formatExp return new strings in any base");
@@ -19895,4 +19893,216 @@ func main() {
     check(fromCall(true) == 12 && picks == 1 && fromCall(false) == -1 && picks == 2, "an if with a capture over a call evaluates the call once");
 }
 `, expected: []string{"a call that gives a value after the arrow of a function with no result is a statement", "an if with a colon after the arrow of a function with no result", "an assignment after the arrow of a function with no result", "a literal assigned through a pointer zeroes the fields it leaves out", "an if with a capture gives the value after the colon when there is nothing", "an if with a capture gives a value from the captured one", "a defer with a block and a semicolon", "an if with a capture over a call evaluates the call once"}},
+
+	{dir: "math_generic", src: `import "std/math";
+
+func absent<T>(?T v) bool => v == null;
+
+func main() {
+    float32 half = 0.5;
+    float32 neg = -2.5;
+    int8 low = -128;
+    uint8 top = 255;
+    check(math.abs(-5.5) == 5.5 && math.abs(neg) == 2.5 && math.abs(-7) == 7 && math.abs(int8(-5)) == 5, "abs on floats, float32 and integers");
+    check(!math.signbit(math.abs(-0.0)) && math.isNaN(math.abs(math.nan())), "abs of a float clears the sign bit");
+    check(math.min(3, 1, 2) == 1 && math.max(3, 1, 2) == 3 && math.min(4) == 4, "min and max of integers");
+    check(math.min(2.5, -1.5, 0.0) == -1.5 && math.max(half, neg) == 0.5, "min and max of floats");
+    check(math.isNaN(math.min(1.0, math.nan())) && math.isNaN(math.max(math.nan(), 1.0)), "min and max of floats with a NaN");
+    check(math.clamp(5, 1, 3) == 3 && math.clamp(0.5, 1.0, 2.0) == 1.0 && math.clamp(neg, -1.0, 1.0) == -1.0, "clamp of integers and floats");
+    check(math.clamp01(1.5) == 1.0 && math.clamp01(-3) == 0 && math.clamp01(half) == 0.5, "clamp01");
+    check(math.floor(2.7) == 2.0 && math.ceil(neg) == -2.0 && math.trunc(-2.7) == -2.0 && math.round(half) == 1.0 && math.roundEven(half) == 0.0, "rounding of floats and float32");
+    check(math.sqrt(16.0) == 4.0 && math.sqrt(half * half) == 0.5 && math.pow(2.0, 10.0) == 1024.0, "sqrt and pow of floats");
+    check(math.rem(7.5, 2.0) == 1.5 && math.rem(-7.5, 2.0) == -1.5, "rem of floats");
+    check(math.isqrt(17) == 4 && math.checkedPow(2, 10)? == 1024 && absent(math.checkedPow(10, 40)), "isqrt and checkedPow");
+    check(math.isInf(math.inf(1), 1) && math.isFinite(half) && math.isInteger(2.0) && !math.isInteger(half), "float predicates");
+    float whole, fraction = math.modf(-1.5);
+    check(whole == -1.0 && fraction == -0.5, "modf of a float");
+    let mant, exponent = math.frexp(8.0);
+    check(mant == 0.5 && exponent == 4, "frexp of a float");
+    check(math.copysign(3.0, -1.0) == -3.0 && math.hypot(3.0, 4.0) == 5.0, "copysign and hypot");
+    check(absent(math.checkedAdd(top, 1)) && math.checkedAdd(top, 0)? == 255, "checkedAdd on uint8");
+    check(absent(math.checkedAdd(uint8(200), 100)) && math.checkedAdd(uint8(100), 100)? == 200, "checkedAdd on unsigned values");
+    check(absent(math.checkedSub(uint8(5), 7)) && math.checkedSub(uint8(7), 5)? == 2, "checkedSub on unsigned values");
+    check(absent(math.checkedMul(uint8(20), 20)) && math.checkedMul(uint8(10), 20)? == 200, "checkedMul on unsigned values");
+    check(absent(math.checkedAdd(int8(100), 100)) && absent(math.checkedAdd(int8(-100), -100)) && math.checkedAdd(int8(100), -100)? == 0, "checkedAdd on int8");
+    check(absent(math.checkedSub(int8(-100), 100)) && math.checkedSub(int8(100), 100)? == 0, "checkedSub on int8");
+    check(absent(math.checkedMul(low, -1)) && absent(math.checkedMul(int8(-1), low)) && math.checkedMul(int8(-1), 5)? == -5, "checkedMul by minus one on int8");
+    check(absent(math.checkedMul(int8(16), 8)) && math.checkedMul(int8(-16), 8)? == -128 && absent(math.checkedMul(int8(12), 11)), "checkedMul on int8");
+    check(absent(math.checkedAbs(low)) && math.checkedAbs(int8(-127))? == 127 && math.checkedAbs(int16(-5))? == 5, "checkedAbs on narrow integers");
+    check(math.gcd(int8(12), 18) == 6 && math.lcm(int16(4), 6)? == 12, "gcd and lcm on narrow integers");
+    check(math.mod(int8(-7), 3) == 2 && math.mod(7, -3) == 1, "mod on integers");
+}
+`, expected: []string{"abs on floats, float32 and integers", "abs of a float clears the sign bit", "min and max of integers", "min and max of floats", "min and max of floats with a NaN", "clamp of integers and floats", "clamp01", "rounding of floats and float32", "sqrt and pow of floats", "rem of floats", "isqrt and checkedPow", "float predicates", "modf of a float", "frexp of a float", "copysign and hypot", "checkedAdd on uint8", "checkedAdd on unsigned values", "checkedSub on unsigned values", "checkedMul on unsigned values", "checkedAdd on int8", "checkedSub on int8", "checkedMul by minus one on int8", "checkedMul on int8", "checkedAbs on narrow integers", "gcd and lcm on narrow integers", "mod on integers"}},
+
+	{dir: "conv_generic", src: `import "std/conv";
+import "std/errors";
+import "std/mem";
+import "std/strings";
+
+func main() {
+    mem.Arena arena;
+    defer arena.release();
+    strings.Builder out = strings.builder(&arena);
+    int8 small = -100;
+    uint8 byteValue = 200;
+    uint64 big = 18446744073709551615;
+    float32 single = 0.1;
+    float wide = 0.1;
+    conv.writeInt(&out, small, 10, false)!!;
+    check(out.text() == "-100", "writeInt of an int8");
+    out.reset();
+    conv.writeInt(&out, byteValue, 16, true)!!;
+    check(out.text() == "C8", "writeInt of a uint8 in base 16");
+    out.reset();
+    conv.writeInt(&out, big, 10, false)!!;
+    check(out.text() == "18446744073709551615", "writeInt of a uint64");
+    out.reset();
+    conv.writeInt(&out, -255, 16, false)!!;
+    check(out.text() == "-ff", "writeInt of an int");
+    string a = conv.itoa(&arena, small)!!;
+    string b = conv.itoa(&arena, byteValue)!!;
+    string c = conv.formatInt(&arena, int16(-32768), 2, false)!!;
+    check(a == "-100" && b == "200" && c == "-1000000000000000", "itoa and formatInt on other widths");
+    out.reset();
+    conv.writeFloat(&out, single)!!;
+    check(out.text() == "0.1", "writeFloat of a float32 reads back as the same float32");
+    out.reset();
+    conv.writeFloat(&out, wide)!!;
+    check(out.text() == "0.1", "writeFloat of a float");
+    out.reset();
+    conv.writeFloat(&out, float(single))!!;
+    check(out.text() == "0.10000000149011612", "a float32 widened to a float shows its exact digits");
+    out.reset();
+    conv.writeFixed(&out, single, 3)!!;
+    check(out.text() == "0.100", "writeFixed of a float32");
+    out.reset();
+    conv.writeExp(&out, float32(1234.5), 2, false)!!;
+    check(out.text() == "1.23e+03" || out.text() == "1.23e+3", "writeExp of a float32");
+    check((conv.floatToInt(float32(2.9)) ?? -1) == 2 && (conv.floatToUint(1.5) ?? 99) == 1, "floatToInt and floatToUint of any float");
+    int8 parsed = conv.parseInt("-128", 10)!!;
+    uint8 parsedByte = conv.parseInt("ff", 16)!!;
+    uint64 parsedBig = conv.parseInt("18446744073709551615", 10)!!;
+    check(parsed == -128 && parsedByte == 255 && parsedBig == 18446744073709551615, "parseInt takes its type from the variable");
+    let _, tooBig = conv.parseInt<int8>("128", 10);
+    let _, negative = conv.parseInt<uint8>("-1", 10);
+    let _, wideUnsigned = conv.parseInt<uint16>("65536", 10);
+    check(tooBig == errors.Kind.Overflow && negative == errors.Kind.Invalid && wideUnsigned == errors.Kind.Overflow, "parseInt fails with Overflow when the value does not fit the type");
+    float32 f32 = conv.parseFloat("0.1")!!;
+    float f64 = conv.parseFloat("0.1")!!;
+    check(f32 == float32(0.1) && f64 == 0.1 && float(f32) != f64, "parseFloat takes its type from the variable");
+    int8 fallback = conv.parseInt("999", 10) ?? 7;
+    float32 single2 = conv.parseFloat("x") ?? 1.5;
+    int8 handled = conv.parseInt("999", 10) ?? |e| match e {
+        errors.Kind.Overflow => 100;
+        _ => 0;
+    };
+    check(fallback == 7 && single2 == 1.5 && handled == 100, "the type of a call with ?? comes from the variable");
+    let _, bigSingle = conv.parseFloat<float32>("1e39");
+    check(bigSingle == errors.Kind.Overflow, "parseFloat of a float32 overflows past the float32 range");
+}
+`, expected: []string{"writeInt of an int8", "writeInt of a uint8 in base 16", "writeInt of a uint64", "writeInt of an int", "itoa and formatInt on other widths", "writeFloat of a float32 reads back as the same float32", "writeFloat of a float", "a float32 widened to a float shows its exact digits", "writeFixed of a float32", "writeExp of a float32", "floatToInt and floatToUint of any float", "parseInt takes its type from the variable", "parseInt fails with Overflow when the value does not fit the type", "parseFloat takes its type from the variable", "the type of a call with ?? comes from the variable", "parseFloat of a float32 overflows past the float32 range"}},
+
+	{dir: "match_arm_panic", src: `func fails(int n) !int {
+    if n > 0 => fail error("no");
+    return n;
+}
+
+func main() {
+    int a = 1;
+    int b = match a {
+        1 => 5;
+        _ => panic("never");
+    };
+    check(b == 5, "an arm that panics gives no value");
+    int c = fails(1) ?? |e| match e.code {
+        1 => 9;
+        _ => panic(e.message);
+    };
+    check(c == 9, "an arm of a handler that panics with the message of the error");
+    let v, e = fails(1);
+    if v == 100 => panic(e.message);
+    check(v == 0, "panic with the message of an error frees its registers");
+    int d = fails(1) ?? |err| match err.code {
+        1 => {
+            yield 4;
+        }
+        _ => panic(err.message);
+    };
+    check(d == 4, "a block arm next to an arm that panics");
+}
+`, expected: []string{"an arm that panics gives no value", "an arm of a handler that panics with the message of the error", "panic with the message of an error frees its registers", "a block arm next to an arm that panics"}},
+
+	{dir: "math_game", src: `import "std/math";
+
+func main() {
+    float32 single = -1.25;
+    check(math.fract(-1.25) == 0.75 && math.fract(2.5) == 0.5 && math.fract(single) == 0.75, "fract is never negative");
+    check(math.step(0.5, 0.2) == 0.0 && math.step(0.5, 0.5) == 1.0 && math.step(0.5, 0.9) == 1.0, "step");
+    check(math.smoothstep(0.0, 1.0, -1.0) == 0.0 && math.smoothstep(0.0, 1.0, 2.0) == 1.0 && math.smoothstep(0.0, 1.0, 0.5) == 0.5, "smoothstep ends and middle");
+    check(math.smoothstep(0.0, 10.0, 2.5) == 0.15625, "smoothstep inside a range");
+    check(math.floorDiv(-7, 2) == -4 && math.floorDiv(7, 2) == 3 && math.floorDiv(7, -2) == -4 && math.floorDiv(-7, -2) == 3 && math.floorDiv(-8, 2) == -4, "floorDiv rounds down");
+    check(math.floorDiv(int8(-7), 2) == -4 && math.floorDiv(uint8(7), 2) == 3, "floorDiv on narrow and unsigned types");
+    check(math.floorDiv(-7, 3) * 3 + math.mod(-7, 3) == -7, "floorDiv goes with mod");
+    check(math.wrap(370.0, 0.0, 360.0) == 10.0 && math.wrap(-10.0, 0.0, 360.0) == 350.0 && math.wrap(360.0, 0.0, 360.0) == 0.0, "wrap of floats");
+    check(math.wrap(5.5, -1.0, 1.0) == -0.5 && math.wrap(single, 0.0, 1.0) == 0.75, "wrap of floats in another range and float32");
+    check(math.wrap(13, 10, 20) == 13 && math.wrap(23, 10, 20) == 13 && math.wrap(7, 10, 20) == 17, "wrap of integers");
+    check(math.pingPong(1.5, 1.0) == 0.5 && math.pingPong(0.25, 1.0) == 0.25 && math.pingPong(2.0, 1.0) == 0.0 && math.pingPong(-0.5, 1.0) == 0.5, "pingPong");
+    check(math.moveTowards(0.0, 10.0, 3.0) == 3.0 && math.moveTowards(9.0, 10.0, 3.0) == 10.0 && math.moveTowards(5.0, 0.0, 2.0) == 3.0 && math.moveTowards(1.0, 1.0, 2.0) == 1.0, "moveTowards");
+    check(math.radians(180.0) == math.PI && math.degrees(math.PI) == 180.0 && math.degrees(math.radians(90.0)) == 90.0, "radians and degrees");
+    check(math.isClose(math.wrapAngle(3 * math.PI), -math.PI, 1e-9, 0.0) || math.isClose(math.wrapAngle(3 * math.PI), math.PI, 1e-9, 0.0), "wrapAngle at the seam");
+    check(math.isClose(math.wrapAngle(0.5), 0.5, 1e-12, 0.0) && math.isClose(math.wrapAngle(-0.5 - 2 * math.PI), -0.5, 1e-9, 0.0), "wrapAngle inside the range");
+    check(math.isClose(math.angleDelta(0.1, 2 * math.PI - 0.1), -0.2, 1e-9, 0.0) && math.isClose(math.angleDelta(2 * math.PI - 0.1, 0.1), 0.2, 1e-9, 0.0), "angleDelta takes the short way round");
+    check(math.isClose(math.lerpAngle(math.PI - 0.1, -math.PI + 0.1, 0.5), math.PI, 1e-9, 0.0) || math.isClose(math.lerpAngle(math.PI - 0.1, -math.PI + 0.1, 0.5), -math.PI, 1e-9, 0.0), "lerpAngle does not go the long way");
+    check(math.isClose(1.0, 1.0000001, 1e-3, 0.0) && !math.isClose(1.0, 1.1, 1e-3, 0.0) && math.isClose(1000000.0, 1000001.0, 0.0, 1e-5), "isClose with absolute and relative tolerance");
+    check(math.isClose(math.inf(1), math.inf(1), 0.0, 0.0) && !math.isClose(math.inf(1), math.inf(-1), 1.0, 1.0) && !math.isClose(math.nan(), math.nan(), 1.0, 1.0), "isClose with infinities and NaN");
+    check(math.isClose(float32(0.1), float32(0.1) + 1e-9, 1e-6, 0.0), "isClose on float32");
+}
+`, expected: []string{"fract is never negative", "step", "smoothstep ends and middle", "smoothstep inside a range", "floorDiv rounds down", "floorDiv on narrow and unsigned types", "floorDiv goes with mod", "wrap of floats", "wrap of floats in another range and float32", "wrap of integers", "pingPong", "moveTowards", "radians and degrees", "wrapAngle at the seam", "wrapAngle inside the range", "angleDelta takes the short way round", "lerpAngle does not go the long way", "isClose with absolute and relative tolerance", "isClose with infinities and NaN", "isClose on float32"}},
+
+	{dir: "errors_more", src: `import "std/errors";
+
+func range3(int i) ! {
+    errors.ensureIndex(i, 3)!;
+}
+
+func inRange(float x) ! {
+    errors.ensureRange(x, 0.0, 1.0)!;
+}
+
+func need(?int v) !int {
+    return errors.required(v, errors.Kind.NotFound)!;
+}
+
+func sized(int used, int size) ! {
+    errors.ensuref(used <= size, errors.Kind.NoSpace, "{used} bytes of {size}")!;
+}
+
+func main() {
+    let ok = range3(2);
+    let bad = range3(3);
+    let negative = range3(-1);
+    check(ok == null && bad == errors.Kind.Range && negative == errors.Kind.Range, "ensureIndex");
+    let inside = inRange(0.5);
+    let edge = inRange(1.0);
+    let below = inRange(-0.1);
+    check(inside == null && edge == errors.Kind.Range && below == errors.Kind.Range, "ensureRange is open at the top");
+    ?int some = 7;
+    ?int none;
+    let found, noError = need(some);
+    let _, missing = need(none);
+    check(found == 7 && noError == null && missing == errors.Kind.NotFound, "required gives the value or fails");
+    let fits = sized(3, 4);
+    let full = sized(9, 4);
+    check(fits == null && full == errors.Kind.NoSpace && full.message == "9 bytes of 4", "ensuref keeps the kind and writes the message");
+    let plain = errors.ensuref(false, errors.Kind.Busy, "busy now");
+    check(plain == errors.Kind.Busy && plain.message == "busy now", "ensuref with a plain message");
+    Error nothing;
+    Error one = errors.notFound("one");
+    Error two = errors.invalid("two");
+    check(errors.first() == null && errors.first(nothing, nothing) == null, "first of no errors");
+    check(errors.first(nothing, one, two) == one && errors.first(two, one) == two, "first is the first that is not null");
+    check(errors.invalidInput(errors.range("r")) && errors.invalidInput(errors.overflow("o")) && !errors.invalidInput(errors.notFound("n")) && !errors.invalidInput(nothing), "invalidInput");
+    check(errors.exhausted(errors.noSpace("s")) && errors.exhausted(errors.busy("b")) && !errors.exhausted(errors.invalid("i")) && !errors.exhausted(nothing), "exhausted");
+}
+`, expected: []string{"ensureIndex", "ensureRange is open at the top", "required gives the value or fails", "ensuref keeps the kind and writes the message", "ensuref with a plain message", "first of no errors", "first is the first that is not null", "invalidInput", "exhausted"}},
 }

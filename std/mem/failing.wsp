@@ -13,18 +13,16 @@ public struct Failing implements Allocator {
 
 /// Returns an allocator that forwards to `parent`, never fails, and counts the
 /// calls. A `Failing` declared without it forwards to the heap.
-public inline func failing(Allocator parent) Failing => .{parent: parent};
+public inline func failing(Allocator parent) Failing => .{parent};
 /// Returns an allocator that forwards to `parent`, where the allocation call
 /// number `limit + 1` and every later one fail with `OutOfMemory`. With a `limit`
 /// of zero, every call fails.
-public inline func failingAfter(Allocator parent, int limit) Failing => .{parent: parent, after: limit};
+public inline func failingAfter(Allocator parent, int limit) Failing => .{parent, after: limit};
 inline func (*Failing f) source() Allocator => f.parent ?? heap;
 
 func (*Failing f) permit() ! {
 	f.attempts++;
-	if f.after |limit| {
-		errors.ensure(f.attempts <= limit, errors.Kind.OutOfMemory)!;
-	}
+	if f.after | limit | => errors.ensure(f.attempts <= limit, errors.Kind.OutOfMemory)!;
 }
 
 /// Counts the call, then fails with `OutOfMemory` if the limit is passed;
@@ -49,9 +47,7 @@ public func (*Failing f) realloc(?*void p, int old, int n) !*void {
 }
 
 /// Forwards to the parent. It never fails and is not counted.
-public func (*Failing f) free(?*void p) {
-	f.source().free(p);
-}
+public func (*Failing f) free(?*void p) => f.source().free(p);
 
 /// The number of allocation calls made since the start or the last `reset`,
 /// failed ones included.
@@ -59,6 +55,4 @@ public inline func (*Failing f) calls() int => f.attempts;
 
 /// Sets the call count back to zero, so the limit of `failingAfter` counts again
 /// from the start.
-public inline func (*Failing f) reset() {
-	f.attempts = 0;
-}
+public inline func (*Failing f) reset() => f.attempts = 0;

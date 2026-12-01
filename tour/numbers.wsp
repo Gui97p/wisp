@@ -44,8 +44,8 @@ func floats() {
 	float tiny = conv.parseFloat("1e-7")!!;  // 1e-07
 	float infinite = conv.parseFloat("inf")!!;  // inf
 
-	let _, hexFloat = conv.parseFloat("0x10");
-	let _, huge = conv.parseFloat("1e309");
+	let _, hexFloat = conv.parseFloat<float>("0x10");
+	let _, huge = conv.parseFloat<float>("1e309");
 	bool notAFloat = hexFloat == errors.Kind.Invalid;  // true
 	bool tooLarge = huge == errors.Kind.Overflow;  // true
 }
@@ -65,7 +65,7 @@ func text() {
 
 	string negative = conv.itoa(&arena, -42)!!;  // "-42"
 	string hex = conv.formatInt(&arena, 255, 16, true)!!;  // "FF"
-	string binary = conv.formatUint(&arena, 10, 2, false)!!;  // "1010"
+	string binary = conv.formatInt(&arena, 10, 2, false)!!;  // "1010"
 	string fixed = conv.formatFixed(&arena, 3.14159, 2)!!;  // "3.14"
 	string scientific = conv.formatExp(&arena, 1500.0, 1, false)!!;  // "1.5e+03"
 }

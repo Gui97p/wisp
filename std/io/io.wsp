@@ -3,9 +3,9 @@ import "std/mem";
 /// Where the offset of a `Seeker` counts from: the start of the stream, the
 /// current position, or the end.
 public enum Whence {
-	Start,
-	Current,
-	End
+	Start;
+	Current;
+	End;
 }
 
 /// Something bytes can be read from. `read` fills `buf` with at most `len(buf)`
@@ -46,13 +46,11 @@ public interface WriteCloser { Writer & Closer }
 /// at the first error of either side.
 public inline func copy<Writer W, Reader R>(W dst, R src) !int => copyBuffer(dst, src, [4096]byte{})!;
 /// Like `copy`, through the buffer you give. An empty `buf` copies nothing.
-public func copyBuffer<Writer W, Reader R>(W dst, R src, []byte buf) !int {
-	int total;
+public func copyBuffer<Writer W, Reader R>(W dst, R src, []byte buf) !int total {
 	loop src.read(buf)! |n| {
 		dst.write(buf[..n])!;
 		total += n;
 	}
-	return total;
 }
 
 /// Reads `r` to the end into a new byte slice allocated from `a`, growing it as
@@ -73,12 +71,8 @@ public inline func readAllString<mem.Allocator A, Reader R>(A a, R r) !string =>
 
 /// Reads from `r` until `buf` is full or `r` ends, and returns how many bytes
 /// were read. Fewer than `len(buf)` means the end of the stream came first.
-public func readFull<Reader R>(R r, []byte buf) !int {
-	int total;
-	loop total < len(buf) {
-		total += r.read(buf[total..])! ?? break;
-	}
-	return total;
+public func readFull<Reader R>(R r, []byte buf) !int total {
+	loop total < len(buf) => total += r.read(buf[total..])! ?? break;
 }
 
 /// Writes the bytes of `text` to `w`.

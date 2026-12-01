@@ -25,39 +25,45 @@ func fromWords(uint high, low) float {
 
 /// Returns the largest whole number not greater than `x`. The sign of zero is kept,
 /// and NaN and infinities are returned unchanged.
-public native<x64> floor(float x) float r {
+public inline func floor<Float T>(T x) T => T(floorCore(float(x)));
+
+native<x64> floorCore(float x) float r {
 	roundsd xmm0, x, 1;
 	movsd r, xmm0;
 }
 
 /// Returns the smallest whole number not less than `x`. The sign of zero is kept
 /// (`ceil(-0.5)` is -0), and NaN and infinities are returned unchanged.
-public native<x64> ceil(float x) float r {
+public inline func ceil<Float T>(T x) T => T(ceilCore(float(x)));
+
+native<x64> ceilCore(float x) float r {
 	roundsd xmm0, x, 2;
 	movsd r, xmm0;
 }
 
 /// Returns `x` with the fractional part removed, rounding toward zero. The sign of
 /// zero is kept, and NaN and infinities are returned unchanged.
-public native<x64> trunc(float x) float r {
+public inline func trunc<Float T>(T x) T => T(truncCore(float(x)));
+
+native<x64> truncCore(float x) float r {
 	roundsd xmm0, x, 3;
 	movsd r, xmm0;
 }
 
 /// Returns the square root of `x`, using the hardware instruction. It is NaN for
-/// negative `x` and for NaN, and `fsqrt(-0.0)` is -0.
-public native<x64> fsqrt(float x) float r {
+/// negative `x` and for NaN, and `sqrt(-0.0)` is -0.
+public inline func sqrt<Float T>(T x) T => T(sqrtCore(float(x)));
+
+native<x64> sqrtCore(float x) float r {
 	sqrtsd xmm0, x;
 	movsd r, xmm0;
 }
 
-/// Returns the smaller of `x` and `y`. It is NaN when either is NaN, and -0 is
-/// treated as smaller than +0.
-public func fmin(float x, y) float {
-	if (isNaN(x) || isNaN(y)) => return nan();
+func minCore(float x, y) float {
+	if (isNaNCore(x) || isNaNCore(y)) => return nan();
 
 	if (x == 0.0 && y == 0.0) {
-		if (signbit(x) || signbit(y)) => return -0.0;
+		if (signbitCore(x) || signbitCore(y)) => return -0.0;
 		return 0.0;
 	}
 
@@ -65,13 +71,11 @@ public func fmin(float x, y) float {
 	return y;
 }
 
-/// Returns the larger of `x` and `y`. It is NaN when either is NaN, and +0 is
-/// treated as larger than -0.
-public func fmax(float x, y) float {
-	if (isNaN(x) || isNaN(y)) => return nan();
+func maxCore(float x, y) float {
+	if (isNaNCore(x) || isNaNCore(y)) => return nan();
 
 	if (x == 0.0 && y == 0.0) {
-		if (!signbit(x) || !signbit(y)) => return 0.0;
+		if (!signbitCore(x) || !signbitCore(y)) => return 0.0;
 		return -0.0;
 	}
 
@@ -82,21 +86,22 @@ public func fmax(float x, y) float {
 /// Returns `x` rounded to the nearest whole number, with halves rounded away from
 /// zero (`round(2.5)` is 3 and `round(-2.5)` is -3). See `roundEven` for the other
 /// tie rule.
-public func round(float x) float {
-	float r = trunc(x);
-	if fabs(x - r) >= .5 => r += copysign(1, x);
+public inline func round<Float T>(T x) T => T(roundCore(float(x)));
+
+func roundCore(float x) float {
+	float r = truncCore(x);
+	if absCore(x - r) >= .5 => r += copysignCore(1, x);
 	return r;
 }
 /// Returns `x` rounded to the nearest whole number, with halves rounded to the even
 /// neighbor (`roundEven(2.5)` is 2 and `roundEven(3.5)` is 4).
-public func roundEven(float x) float {
-	float t = floor(x);
+public inline func roundEven<Float T>(T x) T => T(roundEvenCore(float(x)));
+
+func roundEvenCore(float x) float {
+	float t = floorCore(x);
 	float d = x - t;
-	return if d < .5 => t : (if d == .5 && fmod(t, 2) == 0 => t : t + 1);
+	return if d < .5 => t : (if d == .5 && remCore(t, 2) == 0 => t : t + 1);
 }
-/// Returns `x` limited to the range `low` to `high`, using `fmin` and `fmax`. It is
-/// NaN when any argument is NaN.
-public inline func fclamp(float x, low, high) float => fmin(fmax(x, low), high);
 
 const FLOAT64_SIGN_MASK = 0x80000000;
 const FLOAT64_EXP_MASK = 0x7FF00000;
@@ -104,7 +109,9 @@ const FLOAT64_FRAC_MASK = 0x000FFFFF;
 
 /// Reports whether `x` is NaN. This is the only reliable test, since NaN is not
 /// equal to itself.
-public inline func isNaN(float x) bool {
+public inline func isNaN<Float T>(T x) bool => isNaNCore(float(x));
+
+inline func isNaNCore(float x) bool {
 	uint high, low = words(x);
 	return (high & FLOAT64_EXP_MASK) == FLOAT64_EXP_MASK &&
 		((high & FLOAT64_FRAC_MASK) != 0 || low != 0);
@@ -112,7 +119,9 @@ public inline func isNaN(float x) bool {
 
 /// Reports whether `x` is an infinity. A positive `sign` matches only +infinity, a
 /// negative one matches only -infinity, and 0 matches either.
-public func isInf(float x, int sign) bool {
+public inline func isInf<Float T>(T x, int sign) bool => isInfCore(float(x), sign);
+
+func isInfCore(float x, int sign) bool {
 	uint high, low = words(x);
 
 	if ((high & 0x7FFFFFFF) != FLOAT64_EXP_MASK || low != 0) => return false;
@@ -123,20 +132,26 @@ public func isInf(float x, int sign) bool {
 }
 
 /// Reports whether `x` is neither an infinity nor NaN.
-public inline func isFinite(float x) bool {
+public inline func isFinite<Float T>(T x) bool => isFiniteCore(float(x));
+
+inline func isFiniteCore(float x) bool {
 	uint high, _ = words(x);
 	return (high & FLOAT64_EXP_MASK) != FLOAT64_EXP_MASK;
 }
 
 /// Reports whether the sign bit of `x` is set. It is true for -0 and for negative
 /// NaNs, which `x < 0` is not.
-public inline func signbit(float x) bool {
+public inline func signbit<Float T>(T x) bool => signbitCore(float(x));
+
+inline func signbitCore(float x) bool {
 	uint high, _ = words(x);
 	return (high & FLOAT64_SIGN_MASK) != 0;
 }
 
 /// Reports whether `x` is finite and has no fractional part.
-public inline func isInteger(float x) bool => isFinite(x) && x == trunc(x);
+public inline func isInteger<Float T>(T x) bool => isIntegerCore(float(x));
+
+inline func isIntegerCore(float x) bool => isFinite(x) && x == trunc(x);
 
 /// Returns -infinity when `sign` is negative and +infinity otherwise.
 public func inf(int sign) float {
@@ -148,9 +163,7 @@ public func inf(int sign) float {
 /// Returns a quiet NaN.
 public inline func nan() float => fromWords(0x7FF80000, 0);
 
-/// Returns the absolute value of `x` by clearing its sign bit, so `fabs(-0.0)` is 0
-/// and the sign of NaN is cleared too.
-public inline func fabs(float x) float {
+inline func absCore(float x) float {
 	uint high, low = words(x);
 	high &= 0x7FFFFFFF;
 	return fromWords(high, low);
@@ -158,7 +171,9 @@ public inline func fabs(float x) float {
 
 /// Returns the magnitude of `x` with the sign of `y`, taking the sign bit of `y`
 /// even when it is zero or NaN.
-public inline func copysign(float x, y) float {
+public inline func copysign<Float T>(T x, y) T => T(copysignCore(float(x), float(y)));
+
+inline func copysignCore(float x, y) float {
 	uint xhigh, xlow = words(x);
 	uint yhigh, _ = words(y);
 
@@ -168,11 +183,16 @@ public inline func copysign(float x, y) float {
 
 /// Splits `x` into its whole part and its fractional part, both with the sign of
 /// `x`, so that they add up to `x`. `modf(-1.5)` is (-1, -0.5).
-public func modf(float x) (float, float) {
-	float integer = trunc(x);
+public inline func modf<Float T>(T x) (T, T) {
+	let a, b = modfCore(float(x));
+	return T(a), T(b);
+}
+
+func modfCore(float x) (float, float) {
+	float integer = truncCore(x);
 	float fraction = x - integer;
 
-	if (fraction == 0.0) => fraction = copysign(0.0, x);
+	if (fraction == 0.0) => fraction = copysignCore(0.0, x);
 
 	return integer, fraction;
 }
@@ -187,7 +207,9 @@ const {
 /// Returns `x` times 2 raised to `n`. It overflows to an infinity of the sign of
 /// `x`, underflows to a zero of that sign, and returns zero, infinities and NaN
 /// unchanged.
-public func ldexp(float x, int n) float {
+public inline func ldexp<Float T>(T x, int n) T => T(ldexpCore(float(x), n));
+
+func ldexpCore(float x, int n) float {
 	uint hx, lx = words(x);
 	int k = int((hx & 0x7ff00000) >> 20);
 
@@ -202,7 +224,7 @@ public func ldexp(float x, int n) float {
 	if k == 0x7ff => return x + x;
 
 	k = k + n;
-	if k > 0x7fe => return ieee_huge * copysign(ieee_huge, x);
+	if k > 0x7fe => return ieee_huge * copysignCore(ieee_huge, x);
 
 	if k > 0 {
 		hx = (hx & 0x800fffff) | (uint(k) << 20);
@@ -210,8 +232,8 @@ public func ldexp(float x, int n) float {
 	}
 
 	if k <= -54 {
-		if n > 50000 => return ieee_huge * copysign(ieee_huge, x);
-		return ieee_tiny * copysign(ieee_tiny, x);
+		if n > 50000 => return ieee_huge * copysignCore(ieee_huge, x);
+		return ieee_tiny * copysignCore(ieee_tiny, x);
 	}
 
 	k += 54;
@@ -222,7 +244,12 @@ public func ldexp(float x, int n) float {
 /// Splits `x` into a fraction `f` and an exponent `e` so that `x` is `f * 2^e`,
 /// with the magnitude of `f` in 0.5 up to but not including 1. Zero, infinities and
 /// NaN return `x` and an exponent of 0. `ldexp` is the inverse.
-public func frexp(float x) (float, int) {
+public inline func frexp<Float T>(T x) (T, int) {
+	let a, b = frexpCore(float(x));
+	return T(a), b;
+}
+
+func frexpCore(float x) (float, int) {
 	uint hx, lx = words(x);
 	int ix = int(hx & 0x7fffffff);
 	int e;
@@ -311,7 +338,9 @@ func exponentOf(uint h, l) int {
 /// Returns the remainder of `x` divided by `y`, computed exactly, with the sign of
 /// `x` and a magnitude below `abs(y)`. It is NaN when `y` is 0, when `x` is
 /// infinite and when either is NaN, and `x` when `y` is infinite.
-public func fmod(float x, y) float {
+public inline func rem<Float T>(T x, y) T => T(remCore(float(x), float(y)));
+
+func remCore(float x, y) float {
 	uint hx, lx = words(x);
 	uint hy, ly = words(y);
 
@@ -319,11 +348,11 @@ public func fmod(float x, y) float {
 	hx = hx ^ sx;
 	hy = hy & 0x7fffffff;
 
-	if y == 0.0 || !isFinite(x) || isNaN(y) => return nan();
+	if y == 0.0 || !isFiniteCore(x) || isNaNCore(y) => return nan();
 
 	if hx <= hy {
 		if hx < hy || lx < ly => return x;
-		if lx == ly => return copysign(0.0, x);
+		if lx == ly => return copysignCore(0.0, x);
 	}
 
 	int ix = exponentOf(hx, lx);
@@ -365,7 +394,7 @@ public func fmod(float x, y) float {
 			hx = hx + hx + (lx >> 31);
 			lx = (lx + lx) & 0xffffffff;
 		} else {
-			if (uint(hz) | lz) == 0 => return copysign(0.0, x);
+			if (uint(hz) | lz) == 0 => return copysignCore(0.0, x);
 			hx = uint(hz) + uint(hz) + (lz >> 31);
 			lx = (lz + lz) & 0xffffffff;
 		}
@@ -379,7 +408,7 @@ public func fmod(float x, y) float {
 		lx = lz;
 	}
 
-	if (hx | lx) == 0 => return copysign(0.0, x);
+	if (hx | lx) == 0 => return copysignCore(0.0, x);
 	loop hx < 0x00100000 {
 		hx = hx + hx + (lx >> 31);
 		lx = (lx + lx) & 0xffffffff;

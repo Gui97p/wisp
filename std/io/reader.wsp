@@ -18,7 +18,7 @@ public struct BufReader implements Reader {
 /// Returns a reader over `inp` with a buffer of `size` bytes allocated from `a`.
 /// The size of the buffer is the longest line `readLine` can hold. Give the
 /// buffer back with `release`. Fails with the error of the allocator.
-public inline func bufReader(mem.Allocator a, Reader inp, int size) !BufReader => .{inp: inp, buf: mem.make<byte>(a, size)!, source: a};
+public inline func bufReader(mem.Allocator a, Reader inp, int size) !BufReader => .{inp, buf: mem.make<byte>(a, size)!, source: a};
 
 func (*BufReader r) fill() !?int {
 	if r.start > 0 {

@@ -5,7 +5,7 @@ import "std/sys";
 
 /// Removes the directory at `path`, which has to be empty. Fails with `NotEmpty` or
 /// `NotDir` from `IOError`, or `NotFound` and `Permission` from `errors.Kind`.
-public func removeDir(string path) ! {
+public inline func removeDir(string path) ! {
 	int r = sys.rmdir(path);
 	if r < 0 => fail errorIO(sys.errno(r));
 }
@@ -54,7 +54,7 @@ public func (*Dir d) next() !?Entry {
 
 /// Closes the directory. It must not be used afterwards. Fails with the error of
 /// the system.
-public func (*Dir d) close() ! {
+public inline func (*Dir d) close() ! {
 	int r = sys.dirClose(&d.state);
 	if r < 0 => fail errorIO(sys.errno(r));
 }
@@ -62,9 +62,7 @@ public func (*Dir d) close() ! {
 /// Opens the directory at `path` for reading its entries. Fails with `NotFound`,
 /// `Permission` or `NotDir` from `IOError`. The result has to be closed with
 /// `close`.
-public func openDir(string path) !Dir {
-	Dir d;
+public inline func openDir(string path) !Dir d {
 	int r = sys.dirOpen(path, &d.state);
 	if r < 0 => fail errorIO(sys.errno(r));
-	return d;
 }

@@ -1,40 +1,61 @@
 /// Returns an `Error` of kind `k` if `condition` is false, and nothing
 /// otherwise. Meant for use as `ensure(ok, kind)!`.
-public inline func ensure(bool condition, const Kind k) ! {
-	if !condition => fail error(k);
-}
+public inline func ensure(bool condition, const Kind k) ! => if !condition => fail error(k);
 
-/// Like `ensure`, with `message` attached to the error. The message must be a
-/// constant.
-public inline func ensureMessage(bool condition, const Kind k, const string message) ! {
-	if !condition => fail error(k, message);
-}
+/// Like `ensure`, with a message written at run time, as `annotate` does:
+/// `ensuref(used <= size, Kind.NoSpace, "{used} bytes of {size}")!`. A format with
+/// nothing to write in it is a plain message. The kind must be a constant.
+#format
+public inline func ensuref(bool condition, const Kind k, string format, ...args) ! => if !condition => fail annotate(error(k), format, args...);
+
+/// Fails with `Range` unless `x` is from `low` up to but not including `high`.
+public inline func ensureRange<Orderable T>(T x, T low, T high) ! => if x < low || x >= high => fail error(Kind.Range);
+
+/// Fails with `Range` unless `i` is a position of something with `length` items,
+/// from 0 up to but not including `length`.
+public inline func ensureIndex(int i, int length) ! => if i < 0 || i >= length => fail error(Kind.Range);
+
+/// Returns the value of `value`, or fails with kind `k` when it is null.
+public inline func required<T>(?T value, const Kind k) !T => value ?? fail error(k);
+
+/// Returns the first of the errors that is not null, or null when none is. It
+/// keeps the first failure when several steps of a cleanup can fail.
+public func first(Error ...errs) Error _ => for e in errs => if e != null => return e;
 
 /// Panics with `message` if `condition` is false. In a build that is not
 /// `debug` the call does nothing and `condition` is not evaluated.
-public inline func assert(bool condition, const string message) {
-	if !condition => panic(message);
-}
+public inline func assert(bool condition, const string message) => if !condition => panic(message);
 public inline func<!debug> assert(bool _condition, const string _message) {}
 
 /// Panics with `message`. Marks a place that the program should never reach.
-public inline func unreachable(const string message) {
-	panic(message);
-}
+#noreturn
+public inline func unreachable(const string message) => panic(message);
 
 /// Panics with `message`. Marks code that is not written yet.
-public inline func todo(const string message) {
-	panic(message);
-}
+#noreturn
+public inline func todo(const string message) => panic(message);
 
 /// Reports whether `e` is an error that may go away if the operation is tried
 /// again: `Interrupted`, `WouldBlock` or `Busy`. A null error gives `false`.
-public inline func temporary(Error e) bool {
-	return if e == null => false : match e.code {
-		Kind.Interrupted, Kind.WouldBlock, Kind.Busy => true;
-		_ => false;
-	};
-}
+public inline func temporary(Error e) bool => if e == null => false : match e.code {
+	Kind.Interrupted, Kind.WouldBlock, Kind.Busy => true;
+	_ => false;
+};
 
 /// Reports whether `e` is a `NotFound` error. A null error gives `false`.
 public inline func missing(Error e) bool => if e == null => false : e.code == Kind.NotFound;
+
+/// Reports whether `e` is an error about what was asked, not about the world:
+/// `Invalid`, `Range`, `Overflow` or `Unsupported`. Trying again will not help. A
+/// null error gives `false`.
+public inline func invalidInput(Error e) bool => if e == null => false : match e.code {
+	Kind.Invalid, Kind.Range, Kind.Overflow, Kind.Unsupported => true;
+	_ => false;
+};
+
+/// Reports whether `e` is an error about a resource that ran out: `NoSpace`,
+/// `OutOfMemory` or `Busy`. A null error gives `false`.
+public inline func exhausted(Error e) bool => if e == null => false : match e.code {
+	Kind.NoSpace, Kind.OutOfMemory, Kind.Busy => true;
+	_ => false;
+};

@@ -40,7 +40,9 @@ const {
 
 /// Returns the arc tangent of `x` in radians, in the range -pi/2 to pi/2. NaN
 /// returns NaN and infinities return plus or minus pi/2.
-public func atan(float x) float {
+public inline func atan<Float T>(T x) T => T(atanCore(float(x)));
+
+func atanCore(float x) float {
 	uint uhx = highWord(x);
 	int hx = signed32(uhx);
 	int ix = int(uhx & 0x7fffffff);
@@ -58,7 +60,7 @@ public func atan(float x) float {
 		}
 		id = -1;
 	} else {
-		x = fabs(x);
+		x = absCore(x);
 		if ix < 0x3ff30000 {
 			if ix < 0x3fe60000 {
 				id = 0;
@@ -92,7 +94,9 @@ public func atan(float x) float {
 /// measured from the positive x axis; note that `y` comes first. The signs of
 /// zeros are honored, so `atan2(0.0, -1.0)` is pi, `atan2(-0.0, -1.0)` is -pi and
 /// `atan2(0.0, 0.0)` is 0. NaN in either argument returns NaN.
-public func atan2(float y, float x) float {
+public inline func atan2<Float T>(T y, T x) T => T(atan2Core(float(y), float(x)));
+
+func atan2Core(float y, float x) float {
 	uint uhx = highWord(x);
 	int hx = signed32(uhx);
 	int ix = int(uhx & 0x7fffffff);
@@ -102,8 +106,8 @@ public func atan2(float y, float x) float {
 	int iy = int(uhy & 0x7fffffff);
 	uint ly = lowWord(y);
 
-	if isNaN(x) || isNaN(y) => return x + y;
-	if hx == 0x3ff00000 && lx == 0 => return atan(y);
+	if isNaNCore(x) || isNaNCore(y) => return x + y;
+	if hx == 0x3ff00000 && lx == 0 => return atanCore(y);
 
 	int m = 0;
 	if hy < 0 => m = 1;
@@ -143,7 +147,7 @@ public func atan2(float y, float x) float {
 	} else if hx < 0 && k < -60 {
 		z = 0.0;
 	} else {
-		z = atan(fabs(y / x));
+		z = atanCore(absCore(y / x));
 	}
 
 	if m == 0 => return z;
@@ -154,7 +158,9 @@ public func atan2(float y, float x) float {
 
 /// Returns the arc sine of `x` in radians, in the range -pi/2 to pi/2. It is NaN
 /// when `x` is outside -1 to 1 and when `x` is NaN.
-public func asin(float x) float {
+public inline func asin<Float T>(T x) T => T(asinCore(float(x)));
+
+func asinCore(float x) float {
 	uint uhx = highWord(x);
 	int hx = signed32(uhx);
 	int ix = int(uhx & 0x7fffffff);
@@ -174,11 +180,11 @@ public func asin(float x) float {
 		return x + x * w;
 	}
 
-	float w = atan_one - fabs(x);
+	float w = atan_one - absCore(x);
 	float t = w * 0.5;
 	float p = t * (pS0 + t * (pS1 + t * (pS2 + t * (pS3 + t * (pS4 + t * pS5)))));
 	float q = atan_one + t * (qS1 + t * (qS2 + t * (qS3 + t * qS4)));
-	float s = fsqrt(t);
+	float s = sqrtCore(t);
 	if ix >= 0x3FEF3333 {
 		w = p / q;
 		t = pio2_hi - (2.0 * (s + s * w) - pio2_lo);
@@ -196,7 +202,9 @@ public func asin(float x) float {
 
 /// Returns the arc cosine of `x` in radians, in the range 0 to pi. It is NaN when
 /// `x` is outside -1 to 1 and when `x` is NaN.
-public func acos(float x) float {
+public inline func acos<Float T>(T x) T => T(acosCore(float(x)));
+
+func acosCore(float x) float {
 	uint uhx = highWord(x);
 	int hx = signed32(uhx);
 	int ix = int(uhx & 0x7fffffff);
@@ -220,13 +228,13 @@ public func acos(float x) float {
 		float z = (atan_one + x) * 0.5;
 		float p = z * (pS0 + z * (pS1 + z * (pS2 + z * (pS3 + z * (pS4 + z * pS5)))));
 		float q = atan_one + z * (qS1 + z * (qS2 + z * (qS3 + z * qS4)));
-		float s = fsqrt(z);
+		float s = sqrtCore(z);
 		float r = p / q;
 		float w = r * s - pio2_lo;
 		return pi - 2.0 * (s + w);
 	}
 	float z = (atan_one - x) * 0.5;
-	float s = fsqrt(z);
+	float s = sqrtCore(z);
 	float df = setLowWord(s, 0);
 	float c = (z - df * df) / (s + df);
 	float p = z * (pS0 + z * (pS1 + z * (pS2 + z * (pS3 + z * (pS4 + z * pS5)))));

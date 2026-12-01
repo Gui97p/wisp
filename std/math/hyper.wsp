@@ -20,7 +20,9 @@ const {
 
 /// Returns the hyperbolic sine of `x`. It overflows to an infinity of the sign of
 /// `x` for large magnitudes, and NaN returns NaN.
-public func sinh(float x) float {
+public inline func sinh<Float T>(T x) T => T(sinhCore(float(x)));
+
+func sinhCore(float x) float {
 	uint ujx = highWord(x);
 	int jx = signed32(ujx);
 	int ix = int(ujx & 0x7fffffff);
@@ -32,15 +34,15 @@ public func sinh(float x) float {
 		if ix < 0x3e300000 {
 			if shuge + x > hyper_one => return x;
 		}
-		float t = expm1(fabs(x));
+		float t = expm1Core(absCore(x));
 		if ix < 0x3ff00000 => return h * (2.0 * t - t * t / (t + hyper_one));
 		return h * (t + t / (t + hyper_one));
 	}
-	if ix < 0x40862E42 => return h * exp(fabs(x));
+	if ix < 0x40862E42 => return h * expCore(absCore(x));
 
 	uint lx = lowWord(x);
 	if ix < 0x408633CE || (ix == 0x408633ce && lx <= 0x8fb9f87d) {
-		float w = exp(0.5 * fabs(x));
+		float w = expCore(0.5 * absCore(x));
 		float t = h * w;
 		return t * w;
 	}
@@ -49,25 +51,27 @@ public func sinh(float x) float {
 
 /// Returns the hyperbolic cosine of `x`, always at least 1. It overflows to
 /// +infinity for large magnitudes, and NaN returns NaN.
-public func cosh(float x) float {
+public inline func cosh<Float T>(T x) T => T(coshCore(float(x)));
+
+func coshCore(float x) float {
 	int ix = int(highWord(x) & 0x7fffffff);
 	if ix >= 0x7ff00000 => return x * x;
 
 	if ix < 0x3fd62e43 {
-		float t = expm1(fabs(x));
+		float t = expm1Core(absCore(x));
 		float w = hyper_one + t;
 		if ix < 0x3c800000 => return w;
 		return hyper_one + (t * t) / (w + w);
 	}
 	if ix < 0x40360000 {
-		float t = exp(fabs(x));
+		float t = expCore(absCore(x));
 		return hyper_half * t + hyper_half / t;
 	}
-	if ix < 0x40862E42 => return hyper_half * exp(fabs(x));
+	if ix < 0x40862E42 => return hyper_half * expCore(absCore(x));
 
 	uint lx = lowWord(x);
 	if ix < 0x408633CE || (ix == 0x408633ce && lx <= 0x8fb9f87d) {
-		float w = exp(hyper_half * fabs(x));
+		float w = expCore(hyper_half * absCore(x));
 		float t = hyper_half * w;
 		return t * w;
 	}
@@ -76,7 +80,9 @@ public func cosh(float x) float {
 
 /// Returns the hyperbolic tangent of `x`, in the range -1 to 1. It is exactly 1 or
 /// -1 for large magnitudes and infinities, and NaN returns NaN.
-public func tanh(float x) float {
+public inline func tanh<Float T>(T x) T => T(tanhCore(float(x)));
+
+func tanhCore(float x) float {
 	uint ujx = highWord(x);
 	int jx = signed32(ujx);
 	int ix = int(ujx & 0x7fffffff);
@@ -90,10 +96,10 @@ public func tanh(float x) float {
 	if ix < 0x40360000 {
 		if ix < 0x3c800000 => return x * (hyper_one + x);
 		if ix >= 0x3ff00000 {
-			float t = expm1(hyper_two * fabs(x));
+			float t = expm1Core(hyper_two * absCore(x));
 			z = hyper_one - hyper_two / (t + hyper_two);
 		} else {
-			float t = expm1(-hyper_two * fabs(x));
+			float t = expm1Core(-hyper_two * absCore(x));
 			z = -t / (t + hyper_two);
 		}
 	} else {

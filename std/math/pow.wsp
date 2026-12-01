@@ -47,7 +47,9 @@ const {
 /// `y` is NaN, and an odd integer `y` keeps the sign of `x`. Overflow gives an
 /// infinity, underflow gives a pow_zero, and any other NaN input returns NaN. For
 /// integers use `pow`.
-public func fpow(float x, float y) float {
+public inline func pow<Float T>(T x, T y) T => T(powCore(float(x), float(y)));
+
+func powCore(float x, float y) float {
 	uint uhx = highWord(x);
 	uint lx = lowWord(x);
 	uint uhy = highWord(y);
@@ -97,11 +99,11 @@ public func fpow(float x, float y) float {
 		}
 		if hy == 0x40000000 => return x * x;
 		if hy == 0x3fe00000 {
-			if hx >= 0 => return fsqrt(x);
+			if hx >= 0 => return sqrtCore(x);
 		}
 	}
 
-	float ax = fabs(x);
+	float ax = absCore(x);
 	if lx == 0 {
 		if ix == 0x7ff00000 || ix == 0 || ix == 0x3ff00000 {
 			float z = ax;
@@ -235,7 +237,7 @@ public func fpow(float x, float y) float {
 	j = signed32(highWord(z));
 	j += (n << 20);
 	if (j >> 20) <= 0 {
-		z = ldexp(z, n);
+		z = ldexpCore(z, n);
 	} else {
 		z = addExponent(z, n);
 	}

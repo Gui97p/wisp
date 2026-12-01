@@ -325,13 +325,10 @@ internal native args() []string s {
 	mov s.len, rax;
 }
 
-internal func cpath(*byte buf, string p) int {
+internal func cpath(*byte buf, string p) int _ {
 	if len(p) >= PATH_MAX => return -ENAMETOOLONG;
-	for i, c in p {
-		buf[i] = c;
-	}
+	for i, c in p => buf[i] = c;
 	buf[len(p)] = '\0';
-	return 0;
 }
 
 internal func open(string path, int flags) int {
@@ -371,7 +368,7 @@ internal func rename(string from, string to) int {
 	return rawRename((*byte)(fromBuf), (*byte)(toBuf));
 }
 
-internal func stat(string path, *Stat out) int {
+internal func stat(string path, *Stat out) int _ {
 	[4096]byte buf;
 	int r = cpath((*byte)(buf), path);
 	if r < 0 => return r;
@@ -382,16 +379,14 @@ internal func stat(string path, *Stat out) int {
 	out.size = s.st_size;
 	out.modified = s.st_mtim.tv_sec * 1_000_000_000 + s.st_mtim.tv_nsec;
 	out.mode = int(s.st_mode) & 0o7777;
-	return 0;
 }
 
-internal func dirOpen(string path, *Dir d) int {
+internal func dirOpen(string path, *Dir d) int _ {
 	int fd = open(path, O_RDONLY | O_DIRECTORY);
 	if fd < 0 => return fd;
 	d.fd = fd;
 	d.pos = 0;
 	d.len = 0;
-	return 0;
 }
 
 internal func dirNext(*Dir d, *Entry e) int {
@@ -406,19 +401,17 @@ internal func dirNext(*Dir d, *Entry e) int {
 		int pos = d.pos;
 		int start = pos + 19;
 		int end = start;
-		loop d.buf[end] != '\0' {
-			end++;
-		}
+		loop d.buf[end] != '\0' => end++;
 		int kind = d.buf[pos + 18];
 		d.pos = pos + (int(d.buf[pos + 16]) | int(d.buf[pos + 17]) << 8);
 
 		int n = end - start;
-		if n == 1 && d.buf[start] == '.' => continue;
-		if n == 2 && d.buf[start] == '.' && d.buf[start + 1] == '.' => continue;
-
-		for i in 0..=n {
-			e.name[i] = d.buf[start + i];
+		each {
+			n == 1 && d.buf[start] == '.' => continue;
+			n == 2 && d.buf[start] == '.' && d.buf[start + 1] == '.' => continue;
 		}
+
+		for i in 0..=n => e.name[i] = d.buf[start + i];
 		e.len = n;
 		e.kind = match kind {
 			DT_REG => KIND_FILE;
@@ -445,9 +438,7 @@ internal func getenv(string name) ?string {
 		for i in 0..=1000000 {
 			if env[i] |entry| {
 				int n;
-				loop entry[n] != '\0' {
-					n++;
-				}
+				loop entry[n] != '\0' => n++;
 				string line = string(entry[..n]);
 				if len(line) > len(name) && line[len(name)] == '=' && line[..len(name)] == name => return line[len(name) + 1..];
 			} else {
@@ -458,23 +449,18 @@ internal func getenv(string name) ?string {
 	return null;
 }
 
-internal func envOpen(*Env e) {
-	e.index = 0;
-}
+internal inline func envOpen(*Env e) => e.index = 0;
 
 internal func envNext(*Env e) ?string {
 	if environ() |env| {
 		if env[e.index] |entry| {
 			e.index++;
 			int n;
-			loop entry[n] != '\0' {
-				n++;
-			}
+			loop entry[n] != '\0' => n++;
 			return string(entry[..n]);
 		}
 	}
 	return null;
 }
 
-internal func envClose(*Env _e) {
-}
+internal inline func envClose(*Env _e) {}

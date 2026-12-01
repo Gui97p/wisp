@@ -18,9 +18,7 @@ inline func (*Chunk c) data() *byte => (*byte)(c) + HEADER;
 func chunk(Allocator source, int need) !*Chunk {
 	int size = math.max(ARENA_CHUNK_SIZE - HEADER, need);
 	*Chunk p = source.allocDirty(HEADER + size)!;
-	p.size = size;
-	p.used = 0;
-	p.next = null;
+	p@ = .{size};
 	return p;
 }
 
@@ -44,7 +42,7 @@ public struct Arena implements Allocator {
 
 /// Returns an empty arena that takes its chunks from `parent`. An arena declared
 /// without it (`Arena a;`) takes them from the heap.
-public inline func arena(Allocator parent) Arena => .{parent: parent};
+public inline func arena(Allocator parent) Arena => .{parent};
 inline func (*Arena a) source() Allocator => a.parent ?? heap;
 
 /// Allocates `n` zeroed bytes in the arena. Fails with `Invalid` for a negative
@@ -119,13 +117,7 @@ public func (*Arena a) reset() {
 }
 
 /// Remembers the current position of the arena, to go back to it with `rewind`.
-public inline func (*Arena a) mark() Mark {
-	int used;
-	if a.head |head| {
-		used = head.used;
-	}
-	return Mark{chunk: a.head, used: used};
-}
+public inline func (*Arena a) mark() Mark => .{chunk: a.head, used: if a.head | head | => head.used : 0};
 
 /// Frees everything allocated after `m` was taken, returning the extra chunks to
 /// the parent. Blocks allocated after the mark are invalid. A mark taken from an
@@ -140,9 +132,7 @@ public func (*Arena a) rewind(Mark m) {
 		c = next;
 	}
 	a.head = m.chunk;
-	if m.chunk |kept| {
-		kept.used = m.used;
-	}
+	if m.chunk | kept | => kept.used = m.used;
 }
 
 /// Resizes a block. The block of the last allocation grows or shrinks in place;

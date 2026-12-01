@@ -37,7 +37,9 @@ const {
 /// Returns e raised to `x`. It overflows to +infinity for `x` above about 709.78,
 /// underflows to 0 below about -745.13, and `exp(-infinity)` is 0. NaN returns
 /// NaN.
-public func exp(float x) float {
+public inline func exp<Float T>(T x) T => T(expCore(float(x)));
+
+func expCore(float x) float {
 	uint hx = highWord(x);
 	int xsb = int((hx >> 31) & 1);
 	hx = hx & 0x7fffffff;
@@ -82,7 +84,9 @@ public func exp(float x) float {
 /// Returns e raised to `x`, minus 1. It is accurate for small `x`, where
 /// subtracting 1 from `exp(x)` loses precision. It overflows to +infinity for large
 /// `x`, and `expm1(-infinity)` is -1.
-public func expm1(float x) float {
+public inline func expm1<Float T>(T x) T => T(expm1Core(float(x)));
+
+func expm1Core(float x) float {
 	uint hx = highWord(x);
 	uint xsb = hx & 0x80000000;
 	hx = hx & 0x7fffffff;
@@ -166,11 +170,13 @@ public func expm1(float x) float {
 
 /// Returns 2 raised to `x`. It is +infinity for `x` of 1024 or more and 0 for
 /// `x` of -1075 or less. NaN returns NaN.
-public func exp2(float x) float {
-	if isNaN(x) => return x;
+public inline func exp2<Float T>(T x) T => T(exp2Core(float(x)));
+
+func exp2Core(float x) float {
+	if isNaNCore(x) => return x;
 	if x >= 1024.0 => return inf(1);
 	if x <= -1075.0 => return 0.0;
-	float k = floor(x + 0.5);
+	float k = floorCore(x + 0.5);
 	float r = x - k;
-	return ldexp(exp(r * 0.6931471805599453), int(k));
+	return ldexpCore(expCore(r * 0.6931471805599453), int(k));
 }

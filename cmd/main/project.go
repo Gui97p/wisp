@@ -82,13 +82,18 @@ func loadProject(root string, cfg *module.Config) (*project, error) {
 			continue
 		}
 		var members []*module.Module
-		groupFailed := false
 		if len(group) > 1 {
 			paths := make([]string, len(group))
 			for i, mod := range group {
 				paths[i] = mod.Path
 			}
 			cycles = append(cycles, paths)
+		}
+
+		for _, mod := range group {
+			if mod.ParseError != nil {
+				unparsed[mod.Path] = true
+			}
 		}
 
 		for _, mod := range group {
@@ -103,17 +108,13 @@ func loadProject(root string, cfg *module.Config) (*project, error) {
 				e, w := diag.Count(mod.ParseError.Errors)
 				totalErrors, totalWarnings = totalErrors+e, totalWarnings+w
 				hadErrors = true
-				groupFailed = true
+				failed[mod.Path] = true
 				continue
 			}
 			members = append(members, mod)
 		}
 
-		if groupFailed {
-			for _, mod := range group {
-				failed[mod.Path] = true
-				unparsed[mod.Path] = true
-			}
+		if len(members) == 0 {
 			continue
 		}
 

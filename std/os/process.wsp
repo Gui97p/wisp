@@ -36,18 +36,14 @@ public func (*Environ e) next() ?Variable {
 	loop {
 		string entry = sys.envNext(&e.state) ?? return null;
 		int eq;
-		loop eq < len(entry) && entry[eq] != '=' {
-			eq++;
-		}
+		loop eq < len(entry) && entry[eq] != '=' => eq++;
 		if eq == 0 || eq == len(entry) => continue;
 		return Variable{name: entry[..eq], value: entry[eq + 1..]};
 	}
 }
 
 /// Ends the iteration. The `Environ` must not be used afterwards.
-public func (*Environ e) close() {
-	sys.envClose(&e.state);
-}
+public inline func (*Environ e) close() => sys.envClose(&e.state);
 
 /// Writes the current working directory into into a new byte slice allocated from `a`
 /// and returns it as a strinv view. Fails with the allocator error when memory runs out.
@@ -100,16 +96,14 @@ public func runExitHooks() {
 	running = true;
 	loop pending > 0 {
 		pending--;
-		if hooks[pending].run |hook| {
-			hook();
-		}
+		if hooks[pending].run | hook | => hook();
 	}
 	running = false;
 }
 
 /// Ends the program with the status `code`, after running the hooks of
 /// `atExit`. Deferred calls are not run.
-public func exit(int code) {
+public inline func exit(int code) {
 	runExitHooks();
 	sys.exit(code);
 }

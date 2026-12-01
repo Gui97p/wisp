@@ -247,7 +247,7 @@ func runtime() {
 // errors.Kind (NoSpace, OutOfMemory, Busy, Invalid, Range, Overflow, Unsupported,
 // NotFound, Exists, Permission, Interrupted, WouldBlock and BrokenPipe), and
 // helpers that save writing `if !ok { fail error(...); }`. `ensure` returns the
-// error when its condition is false. `ensureMessage` adds a message. The kind has
+// error when its condition is false. `ensuref` adds a message made at run time. The kind has
 // to be written out, because an Error is a constant record made at the place it
 // is raised.
 //
@@ -261,7 +261,7 @@ func store(int used, int size) ! {
 }
 
 func storeNamed(int used, int size) ! {
-	errors.ensureMessage(used <= size, errors.Kind.NoSpace, "the buffer is full")!;
+	errors.ensuref(used <= size, errors.Kind.NoSpace, "the buffer is full")!;
 }
 
 func shared() {

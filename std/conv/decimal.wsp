@@ -6,16 +6,12 @@ struct Decimal {
 	int n, dp;
 }
 
-func (*Decimal dec) load(uint digit) {
+inline func (*Decimal dec) load(uint digit) {
 	dec.d[dec.n] = digit;
 	dec.n++;
 }
 
-func (*Decimal dec) trim() {
-	loop dec.n > 1 && dec.d[dec.n - 1] == 0 {
-		dec.n--;
-	}
-}
+inline func (*Decimal dec) trim() => loop dec.n > 1 && dec.d[dec.n - 1] == 0 => dec.n--;
 
 func (*Decimal dec) setUint(uint m) {
 	dec.n = 0;
@@ -61,9 +57,7 @@ func (*Decimal dec) shiftLeft() {
 	}
 
 	if carry != 0 {
-		for i in (dec.n - 1..=0).step(-1) {
-			dec.d[i + 1] = dec.d[i];
-		}
+		for i in (dec.n - 1..=0).step(-1) => dec.d[i + 1] = dec.d[i];
 		dec.n++;
 		dec.dp++;
 		dec.d[0] = carry;
@@ -84,13 +78,10 @@ func (*Decimal dec) shiftRight() {
 	}
 
 	dec.n = write;
-
 	if carry != 0 => dec.load(5);
 
 	if dec.d[0] == 0 && dec.n > 1 {
-		for i in 1..dec.n {
-			dec.d[i - 1] = dec.d[i];
-		}
+		for i in 1..dec.n => dec.d[i - 1] = dec.d[i];
 
 		dec.n--;
 		dec.dp--;
@@ -101,12 +92,8 @@ func (*Decimal dec) shiftRight() {
 
 func (*Decimal dec) assign(uint m, int e) {
 	dec.setUint(m);
-	for e {
-		dec.shiftLeft();
-	}
-	for -e {
-		dec.shiftRight();
-	}
+	for e => dec.shiftLeft();
+	for -e => dec.shiftRight();
 }
 
 func (*Decimal dec) shouldRoundUp(int nd) bool {
@@ -118,19 +105,17 @@ func (*Decimal dec) shouldRoundUp(int nd) bool {
 	return d >= 5;
 }
 
-func (*Decimal dec) roundDown(int nd) {
+inline func (*Decimal dec) roundDown(int nd) {
 	dec.n = nd;
 	dec.trim();
 }
 
 func (*Decimal dec) roundUp(int nd) {
-	if nd > 0 {
-		for i in (nd - 1..=0).step(-1) {
-			if dec.d[i] < 9 {
-				dec.d[i]++;
-				dec.n = i + 1;
-				return;
-			}
+	if nd > 0 => for i in (nd - 1..=0).step(-1) {
+		if dec.d[i] < 9 {
+			dec.d[i]++;
+			dec.n = i + 1;
+			return;
 		}
 	}
 
@@ -141,12 +126,7 @@ func (*Decimal dec) roundUp(int nd) {
 
 func (*Decimal dec) round(int nd) {
 	if nd < 0 || nd >= dec.n => return;
-
-	if dec.shouldRoundUp(nd) {
-		dec.roundUp(nd);
-	} else {
-		dec.roundDown(nd);
-	}
+	if dec.shouldRoundUp(nd) => dec.roundUp(nd) : dec.roundDown(nd);
 }
 
 inline func (*Decimal dec) digitAt(int i) uint => if i < 0 || i >= dec.n => 0 : dec.d[i];
@@ -253,10 +233,10 @@ func (*Decimal dec) setSignificant(float x, int nd) {
 const DIGIT_LIMIT = 1000;
 
 func (*Decimal dec) limit() {
-	if dec.n > DIGIT_LIMIT {
-		dec.n = DIGIT_LIMIT;
-		if dec.d[DIGIT_LIMIT - 1] == 0 => dec.d[DIGIT_LIMIT - 1] = 1;
-	}
+	if dec.n <= DIGIT_LIMIT => return;
+
+	dec.n = DIGIT_LIMIT;
+	if dec.d[DIGIT_LIMIT - 1] == 0 => dec.d[DIGIT_LIMIT - 1] = 1;
 }
 
 func (*Decimal dec) shift(int k) {
@@ -270,25 +250,23 @@ func (*Decimal dec) shift(int k) {
 	}
 }
 
-func (*Decimal dec) rounded() uint {
+func (*Decimal dec) rounded() uint n {
 	if dec.dp > 20 => return 0xFFFFFFFFFFFFFFFF;
-	uint n = 0;
 	for i in 0..dec.dp {
 		n *= 10;
 		if i < dec.n => n += dec.d[i];
 	}
 	if dec.dp >= 0 && dec.shouldRoundUp(dec.dp) => n++;
-	return n;
 }
 
 func (*Decimal dec) toFloat(int mantBits, expBits, bias) !float {
-	if dec.n == 0 => return 0.0;
+	if dec.n == 0 => return 0;
 	int top = (1 << expBits) - 1;
 	errors.ensure(dec.dp <= 310, errors.Kind.Overflow)!;
-	if dec.dp < -330 => return 0.0;
+	if dec.dp < -330 => return 0;
 
 	[9]int table = .{1, 3, 6, 9, 13, 16, 19, 23, 26};
-	int exp = 0;
+	int exp;
 	loop dec.dp > 0 {
 		int n = if dec.dp >= len(table) => 27 : table[dec.dp];
 		dec.shift(-n);

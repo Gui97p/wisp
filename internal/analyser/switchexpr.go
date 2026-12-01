@@ -43,6 +43,16 @@ func (a *Analyser) checkSwitchExpr(expr *ast.SwitchExpr, expected []Type) []Type
 			a.bindSumArm(arm)
 		}
 
+		if arm.Exit == nil && len(arm.Values) == 1 && a.callNeverReturns(arm.Values[0]) {
+			stop := &ast.ExpressionStmt{Expr: arm.Values[0]}
+			line, col := arm.Values[0].Position()
+			endLine, endCol := arm.Values[0].EndPosition()
+			stop.SetPos(line, col)
+			stop.SetEndPos(endLine, endCol)
+			arm.Exit = stop
+			arm.Values = nil
+		}
+
 		if arm.Exit != nil {
 			a.checkStmt(arm.Exit)
 		} else {

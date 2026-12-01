@@ -17,11 +17,11 @@ public interface Display {
 /// cannot be formatted, and `ExtraArgument` is an argument no `{}` used. A `{}`
 /// with no argument left is written as it is and is not an error.
 public enum FormatError {
-	Unmatched = 1,
-	BadSpec,
-	WrongType,
-	UnsupportedType,
-	ExtraArgument
+	Unmatched = 1;
+	BadSpec;
+	WrongType;
+	UnsupportedType;
+	ExtraArgument;
 }
 
 /// Counts the bytes that go through it to `out`, which is how `format` knows what
@@ -38,20 +38,10 @@ public func (*Sink w) write([]byte data) !int {
 	return n;
 }
 
-func (*Sink w) text(string s) ! {
-	w.write([]byte(s))!;
-}
+inline func (*Sink w) text(string s) ! => w.write([]byte(s))!;
+inline func (*Sink w) char(byte c) ! => w.write(.{c})!;
 
-func (*Sink w) char(byte c) ! {
-	[1]byte one = .{c};
-	w.write(one[..])!;
-}
-
-func (*Sink w) fill(byte c, int n) ! {
-	for n {
-		w.char(c)!;
-	}
-}
+func (*Sink w) fill(byte c, int n) ! => for n => w.char(c)!;
 
 inline func plain(Spec s) bool => s.width == 0 && s.precision == -1 && s.kind == 0 && !s.alt && !s.zero && s.align == Align.Default && s.fill == ' ';
 
@@ -260,6 +250,5 @@ public func format(io.Writer out, string pattern, ...args) !int {
 	if argIndex < len(args) && problem == null => problem = error(FormatError.ExtraArgument);
 
 	if problem != null => fail problem;
-
 	return w.total;
 }

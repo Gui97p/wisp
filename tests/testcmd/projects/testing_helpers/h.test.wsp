@@ -1,0 +1,50 @@
+#standalone
+import "std/errors";
+import "std/testing";
+
+#test("expectEqual of numbers, booleans and strings")
+func equal() ! {
+  testing.expectEqual(3, 3)!;
+  testing.expectEqual("a", "a")!;
+  testing.expectEqual(true, true)!;
+  testing.expectEqual(2.5, 2.5)!;
+}
+
+#test("expectEqual shows both values")
+func differs() ! {
+  testing.expectEqual(4, 5)!;
+}
+
+#test("expectEqualSlices")
+func slices() ! {
+  [3]int a = .{1, 2, 3};
+  [3]int b = .{1, 2, 3};
+  testing.expectEqualSlices(a[..], b[..])!;
+}
+
+#test("slices differ at an item")
+func slicesDiffer() ! {
+  [3]int a = .{1, 2, 3};
+  [3]int b = .{1, 9, 3};
+  testing.expectEqualSlices(a[..], b[..])!;
+}
+
+#test("expectNull and expectNotNull")
+func nulls() ! {
+  ?int none;
+  ?int some = 4;
+  testing.expectNull(none)!;
+  testing.expectNotNull(some)!;
+}
+
+#test("expectNoError")
+func noError() ! {
+  Error nothing;
+  testing.expectNoError(nothing)!;
+  testing.expectNoError(errors.notFound("gone"))!;
+}
+
+#test("expectApprox uses the tolerance")
+func approx() ! {
+  testing.expectApprox(1.0, 1.0005, 0.001)!;
+}

@@ -213,7 +213,8 @@ func TestDiagnostics(t *testing.T) {
 		{"a clean generic program", "struct Box<T> { T value; }\nfunc (*Box<T> b) get() T { return b.value; }\nfunc first<T>(Box<T> b) T { return b.value; }\nfunc main() {\n  Box<int> b = Box<int>{value: 1};\n  int x = first(b) + b.get();\n}\n", 0, ""},
 		{"a generic struct with the wrong number of arguments", "struct Box<T> { T value; }\nfunc main() {\n  Box<int, int> b;\n}\n", 1, "Box takes 1 type arguments, got 2"},
 		{"a generic struct without arguments", "struct Box<T> { T value; }\nfunc main() {\n  Box b;\n}\n", 1, "Box is generic"},
-		{"a type that cannot be inferred", "func make<T>() T { T v; return v; }\nfunc main() {\n  int x = make();\n}\n", 1, "cannot infer T"},
+		{"a type that cannot be inferred", "func make<T>() T { T v; return v; }\nfunc main() {\n  let x = make();\n}\n", 1, "cannot infer T"},
+		{"a type that comes from the variable", "func make<T>() T { T v; return v; }\nfunc main() {\n  int x = make();\n  x++;\n}\n", 0, ""},
 		{"conflicting types in one call", "func same<T>(T a, T b) T { return a; }\nfunc main() {\n  int x = same(1, \"a\");\n}\n", 1, "T is both string and int"},
 		{"a bound is not accepted yet", "func f<T: Number>(T a) {}\nfunc main() {}\n", 1, "goes before its name"},
 		{"a generic function used as a value", "func id<T>(T a) T { return a; }\nfunc main() {\n  let f = id;\n}\n", 1, "id is generic"},
@@ -2878,6 +2879,14 @@ func TestSpreadErrors(t *testing.T) {
 		if !slices.ContainsFunc(messages, func(m string) bool { return strings.Contains(m, tc.want) }) {
 			t.Errorf("%s: errors %q, want one with %q", tc.name, messages, tc.want)
 		}
+	}
+}
+
+func TestHoverInsideATypeMatchGivesNoWholeBlockType(t *testing.T) {
+	c := start(t)
+	src := "func wrap<T>(T x, lo, hi) T {\n\tmatch type x {\n\t\tfloat, float32 => {\n\t\t\tT d = x - lo;\n\t\t\treturn lo + (d * 2¦);\n\t\t}\n\t\t_ => return lo;\n\t}\n}\nfunc main() {\n\tfloat f = wrap(1.0, 0.0, 1.0);\n\tf++;\n}\n"
+	if got := c.open(map[string]string{"main.wsp": src}).hover(); got != "" {
+		t.Errorf("hover at a parenthesis inside a match type gave %q", got)
 	}
 }
 

@@ -24,6 +24,8 @@ type Analyser struct {
 	hintedSwitch     bool
 	blockHint        Type
 	rangeHint        Type
+	resultHint       Type
+	callHint         Type
 	constraintAsTest bool
 	deferredFree     map[*Symbol]*ast.DeferStmt
 	loopFrames       []loopFrame

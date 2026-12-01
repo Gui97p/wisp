@@ -4,7 +4,7 @@ import "std/sys";
 /// terminal included, and `Other` is whatever has no kind of its own. On Windows
 /// a path is only told apart as `File`, `Dir` or `Link`; `Pipe` and `Device`
 /// show up for an open `File`.
-public enum FileKind { File, Dir, Link, Pipe, Socket, Device, Other }
+public enum FileKind { File; Dir; Link; Pipe; Socket; Device; Other; }
 
 /// What `stat` knows about a path. `size` is in bytes, `modified` is the
 /// last modification time as the system gives it, and `mode` holds the permission
@@ -16,14 +16,14 @@ public struct Stat {
 
 /// Removes the file at `path`. Fails with `NotFound` or `Permission`, and with `IsDir`
 /// from `IOError` if `path` is a directory (use `removeDir` for those).
-public func remove(string path) ! {
+public inline func remove(string path) ! {
 	int r = sys.remove(path);
 	if r < 0 => fail errorIO(sys.errno(r));
 }
 
 /// Renames or moves `from` to `to`, replacing `to` if it is a file. Fails with
 /// `NotFound`, `Permission` and the like.
-public func rename(string from, to) ! {
+public inline func rename(string from, to) ! {
 	int r = sys.rename(from, to);
 	if r < 0 => fail errorIO(sys.errno(r));
 }
@@ -31,12 +31,11 @@ public func rename(string from, to) ! {
 /// Returns what the system knows about `path`: kind, size, modification time and
 /// mode. A link is reported as `Link`, it is not followed. Fails with `NotFound`
 /// or `Permission`.
-public func stat(string path) !Stat {
-	sys.Stat s;
+public func stat(string path) !Stat s {
 	int r = sys.stat(path, &s);
 	if r < 0 => fail errorIO(sys.errno(r));
 	FileKind kind = kindOf(s.kind);
-	return Stat{mode: s.mode, kind: kind, modified: s.modified, size: s.size};
+	return .{mode: s.mode, kind: kind, modified: s.modified, size: s.size};
 }
 
 /// Reports whether `path` can be examined with `stat`. A path that fails for any
@@ -60,7 +59,7 @@ func kindOf(int code) FileKind {
 
 /// Returns what `path` is, or null if it cannot be examined for any reason. A
 /// link is reported as `Link`, it is not followed.
-public func kind(string path) ?FileKind {
+public inline func kind(string path) ?FileKind {
 	let s = stat(path) ?? return null;
 	return s.kind;
 }

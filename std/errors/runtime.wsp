@@ -53,7 +53,7 @@ public inline func errorf(Here at, string format, ...args) Error => annotate(at,
 /// written keeps the message it had.
 #format
 public func annotate(Error base, string format, ...args) Error {
-	Slot slot = Slot{room: begin()};
+	Slot slot = .{room: begin()};
 	fmt.format(&slot, format, args...) ?? 0;
 	return commit(base, if slot.used > 0 => slot.used : -1);
 }
@@ -72,12 +72,14 @@ public func keep(mem.Allocator a, Error e) Error {
 	*byte text = (*byte)(space) + sizeof(Record);
 	mem.copy(text, (*byte)(from.message), len(from.message));
 	mem.copy(text + shown, (*byte)(from.block), len(from.block));
-	to.domain = from.domain;
-	to.code = from.code;
-	to.file = from.file;
-	to.line = from.line;
-	to.message = string(text[..shown]);
-	to.block = string((text + shown)[..len(from.block)]);
+	to@ = .{
+		domain: from.domain,
+		code: from.code,
+		file: from.file,
+		line: from.line,
+		message: string(text[..shown]),
+		block: string((text + shown)[..len(from.block)])
+	};
 	return error(to);
 }
 
@@ -110,15 +112,13 @@ func commit(Error base, int n) Error {
 func put([]byte out, int at, string text) int {
 	int n = len(text);
 	if at + n > len(out) => n = len(out) - at;
-	for i in 0..n {
-		out[at + i] = text[i];
-	}
+	for i in 0..n => out[at + i] = text[i];
 	return at + n;
 }
 
 func shown(*Record from, string message) string {
 	if len(from.block) == 0 || (*void)(from) == (*void)(&records[cursor]) => return from.block;
-	int start = 0;
+	int start;
 	for i in 0..len(from.block) {
 		if from.block[i] == '\n' {
 			start = i + 1;
@@ -126,14 +126,16 @@ func shown(*Record from, string message) string {
 		}
 	}
 	[]byte out = blocks[cursor * SlotBlock..(cursor + 1) * SlotBlock];
-	int at = 0;
-	if len(from.domain) == 0 {
-		at = put(out, at, "error: ");
-	} else {
-		at = put(out, at, "error[");
-		at = put(out, at, from.domain);
-		at = put(out, at, "]: ");
+	int at;
+	match {
+		len(from.domain) == 0 => at = put(out, at, "error: ");
+		_ => {
+			at = put(out, at, "error[");
+			at = put(out, at, from.domain);
+			at = put(out, at, "]: ");
+		}
 	}
+
 	at = put(out, at, message);
 	at = put(out, at, "\n");
 	at = put(out, at, from.block[start..]);

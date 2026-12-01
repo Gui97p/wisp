@@ -77,8 +77,8 @@ func kernelRemPio2([]float x, []float y, int e0, int nx) int {
 			top -= 1;
 		}
 
-		z = ldexp(z, q0);
-		z -= 8.0 * floor(z * 0.125);
+		z = ldexpCore(z, q0);
+		z -= 8.0 * floorCore(z * 0.125);
 		n = int(z);
 		z -= float(n);
 		ih = 0;
@@ -116,7 +116,7 @@ func kernelRemPio2([]float x, []float y, int e0, int nx) int {
 			}
 			if ih == 2 {
 				z = rempio2_one - z;
-				if carry != 0 => z -= ldexp(rempio2_one, q0);
+				if carry != 0 => z -= ldexpCore(rempio2_one, q0);
 			}
 		}
 
@@ -155,7 +155,7 @@ func kernelRemPio2([]float x, []float y, int e0, int nx) int {
 			q0 -= 24;
 		}
 	} else {
-		z = ldexp(z, -q0);
+		z = ldexpCore(z, -q0);
 		if z >= two24 {
 			float fw = float(int(twon24 * z));
 			iq[jz] = int(z - two24 * fw);
@@ -167,7 +167,7 @@ func kernelRemPio2([]float x, []float y, int e0, int nx) int {
 		}
 	}
 
-	float fw = ldexp(rempio2_one, q0);
+	float fw = ldexpCore(rempio2_one, q0);
 	int i = jz;
 	loop i >= 0 {
 		q[i] = fw * float(iq[i]);
@@ -247,7 +247,7 @@ func remPio2(float x, []float y) int {
 	}
 
 	if ix <= 0x413921fb {
-		float t = fabs(x);
+		float t = absCore(x);
 		int n = int(t * invpio2 + rempio2_half);
 		float fn = float(n);
 		float r = t - fn * pio2_1;

@@ -308,6 +308,7 @@ func (t *X64Target) compilePanicBuiltin(expr *ast.CallExpr) ([]Operand, error) {
 		t.loadWord(x64context.DI, o.at(0, 8))
 		t.loadWord(x64context.SI, o.at(8, 8))
 	}
+	t.freeOp(op)
 
 	t.loadWord(x64context.DX, Addr{Of: label(l, 8)})
 	t.loadWord(x64context.CX, Imm(len(block)))

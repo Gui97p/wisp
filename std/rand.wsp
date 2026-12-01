@@ -16,11 +16,7 @@ public struct Generator {
 
 /// Returns a generator that starts from `seed`. The same seed always gives the
 /// same sequence, on every system.
-public func generator(uint seed) Generator {
-	Generator g;
-	g.seed(seed);
-	return g;
-}
+public func generator(uint seed) Generator g => g.seed(seed);
 
 /// Starts the sequence again from `seed`, as if the generator had been made with
 /// `generator(seed)`.
@@ -73,9 +69,7 @@ public func (*Generator r) range(Range<int> values) int {
 
 /// Returns a float from 0 up to but not including 1, with 53 random bits, so it is a
 /// multiple of 2^-53.
-public func (*Generator r) real() float {
-	return float(r.next() >> 11) * (1.0 / 9007199254740992.0);
-}
+public func (*Generator r) real() float => float(r.next() >> 11) * (1.0 / 9007199254740992.0);
 
 /// Returns true or false with the same chance.
 public func (*Generator r) flip() bool => (r.next() >> 63) == 1;
@@ -85,7 +79,7 @@ public func (*Generator r) fill([]byte buf) {
 	int at = 0;
 	loop at < len(buf) {
 		uint v = r.next();
-		for _ in 0..8 {
+		for 8 {
 			if at >= len(buf) => break;
 			buf[at] = byte(v & 0xFF);
 			v = v >> 8;

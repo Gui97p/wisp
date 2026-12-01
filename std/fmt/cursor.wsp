@@ -9,14 +9,8 @@ inline func (*Cursor c) peekAt(int k) byte {
 }
 
 inline func (*Cursor c) peek() byte => c.peekAt(0);
-
-inline func (*Cursor c) advance() {
-	c.pos++;
-}
-
-inline func (*Cursor c) advanceN(int n) {
-	c.pos += n;
-}
+inline func (*Cursor c) advance() => c.pos++;
+inline func (*Cursor c) advanceN(int n) => c.pos += n;
 
 func (*Cursor c) advanceIf(byte ch) bool {
 	if c.peek() == ch {
@@ -35,7 +29,6 @@ func (*Cursor c) advanceUntil(byte ...chs) bool {
 }
 
 inline func (*Cursor c) since(int mark) string => c.text[mark..c.pos];
-
 inline func (*Cursor c) done() bool => c.pos >= len(c.text);
 
 struct Number {
@@ -46,8 +39,7 @@ struct Number {
 func (*Cursor c) number() ?Number {
 	const digits = "0123456789";
 
-	int count;
-	int n;
+	int count, n;
 	bool fits = true;
 	loop c.peek() in digits {
 		if fits {

@@ -77,7 +77,7 @@ func kernelTan(float x, float y, int iy) float {
 	int ix = hx & 0x7fffffff;
 	if ix < 0x3e300000 {
 		if int(x) == 0 {
-			if (uint(ix) | lowWord(x) | uint(iy + 1)) == 0 => return trig_one / fabs(x);
+			if (uint(ix) | lowWord(x) | uint(iy + 1)) == 0 => return trig_one / absCore(x);
 			if iy == 1 => return x;
 			float w = x + y;
 			float z = setLowWord(w, 0);
@@ -123,7 +123,9 @@ func kernelTan(float x, float y, int iy) float {
 
 /// Returns the sine of `x`, given in radians. It is NaN for infinities and NaN,
 /// and the sign of zero is kept.
-public func sin(float x) float {
+public inline func sin<Float T>(T x) T => T(sinCore(float(x)));
+
+func sinCore(float x) float {
 	int ix = int(highWord(x) & 0x7fffffff);
 	if ix <= 0x3fe921fb => return kernelSin(x, 0.0, 0);
 	if ix >= 0x7ff00000 => return x - x;
@@ -137,7 +139,9 @@ public func sin(float x) float {
 }
 
 /// Returns the cosine of `x`, given in radians. It is NaN for infinities and NaN.
-public func cos(float x) float {
+public inline func cos<Float T>(T x) T => T(cosCore(float(x)));
+
+func cosCore(float x) float {
 	int ix = int(highWord(x) & 0x7fffffff);
 	if ix <= 0x3fe921fb => return kernelCos(x, 0.0);
 	if ix >= 0x7ff00000 => return x - x;
@@ -153,7 +157,9 @@ public func cos(float x) float {
 /// Returns the tangent of `x`, given in radians. It is NaN for infinities and NaN,
 /// and the sign of zero is kept. Near odd multiples of pi/2 the result is very
 /// large rather than infinite, because pi/2 is not exactly representable.
-public func tan(float x) float {
+public inline func tan<Float T>(T x) T => T(tanCore(float(x)));
+
+func tanCore(float x) float {
 	int ix = int(highWord(x) & 0x7fffffff);
 	if ix <= 0x3fe921fb => return kernelTan(x, 0.0, 1);
 	if ix >= 0x7ff00000 => return x - x;

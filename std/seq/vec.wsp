@@ -20,9 +20,7 @@ public inline func vec<T>(mem.Allocator parent) Vec<T> => .{parent: parent};
 
 inline func (*Vec<T> l) source() mem.Allocator => l.parent ?? mem.heap;
 inline func (*Vec<T> l) storage() []T => (*T)(l.items)[0..l.cap];
-inline func (*Vec<T> l) setLen(int n) {
-	l.items = (*T)(l.items)[0..n];
-}
+inline func (*Vec<T> l) setLen(int n) => l.items = (*T)(l.items)[0..n];
 
 /// Makes room for n more elements, so that the next n appends cannot fail. When
 /// it fails the list is left as it was.
@@ -32,9 +30,7 @@ public func (*Vec<T> l) reserve(int n) ! {
 
 	int cap = l.cap;
 	if cap < 8 => cap = 8;
-	loop cap < needed {
-		cap *= 2;
-	}
+	loop cap < needed => cap *= 2;
 	int count = len(l.items);
 	[]T bigger = mem.resize<T>(l.source(), l.storage(), cap)!;
 	l.items = bigger[0..count];
@@ -110,9 +106,7 @@ public func (*Vec<T> l) get(int i) ?T {
 }
 
 /// Forgets every element and keeps the memory for the next ones.
-public inline func (*Vec<T> l) clear() {
-	l.setLen(0);
-}
+public inline func (*Vec<T> l) clear() => l.setLen(0);
 
 /// How many elements the list holds.
 public inline func (*Vec<T> l) len() int => len(l.items);
