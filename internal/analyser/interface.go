@@ -484,16 +484,12 @@ func (a *Analyser) vtableEntries(node ast.Node, pointer PointerType, it *Interfa
 		if ft == nil {
 			return nil, false
 		}
-		if ft.Inline {
-			a.errorf(node, "method %s of %s is inline, so it has no address to put in %s", m.Name, elementName(pointer), it.Name).
-				WithHelp("an inline method works as a constraint, not behind an interface value")
-			return nil, false
-		}
-
 		owner, _, _ := methodOwner(concrete)
 		if ft.Template != nil {
 			owner = ft.Template.Owner
+			a.outlineNext = true
 			ft = a.instanceOfMethod(node, ft)
+			a.outlineNext = false
 		}
 		if _, byPointer := ft.Receiver.(PointerType); byPointer {
 			entries = append(entries, VtableEntry{Owner: owner, Module: ft.Module, Name: m.Name})

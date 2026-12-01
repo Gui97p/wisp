@@ -13674,6 +13674,97 @@ func main() {
 }
 `, expected: []string{"an inline function with no variadic arguments", "an inline function with several", "variables and expressions as variadic arguments", "len and passing on in the same body", "switch type on an element of the variadic", "a variadic passed on to an inline function", "a typed variadic", "typed variadic arguments are converted to the element type", "a variadic of strings", "the result of an inline function with a variadic goes anywhere"}},
 
+	{dir: "spread_array", src: `type Ease (float) => float;
+
+func lin(float x) float => x;
+func sq(float x) float => x * x;
+
+struct Plot { int n; }
+
+func (*Plot p) fit(Ease ...fs) int {
+    return len(fs);
+}
+
+func total(int ...xs) int {
+    int t = 0;
+    for x in xs {
+        t += x;
+    }
+    return t;
+}
+
+func head<T>(T ...xs) T {
+    return xs[0];
+}
+
+inline func count(int ...xs) int => len(xs);
+
+func main() {
+    [3]Ease curves = .{lin, sq, lin};
+    Plot p = Plot{n: 0};
+    [3]int a = .{4, 5, 6};
+    check(p.fit(curves...) == 3, "an array of functions is spread into a typed variadic method");
+    check(total(a...) == 15, "an array is spread into a typed variadic");
+    check(head(a...) == 4, "an array is spread into a generic variadic");
+    check(count(a...) == 3, "an array is spread into an inline variadic");
+}
+`, expected: []string{"an array of functions is spread into a typed variadic method", "an array is spread into a typed variadic", "an array is spread into a generic variadic", "an array is spread into an inline variadic"}},
+	{dir: "inline_generic_value", src: `import "std/math";
+
+type Curve (float) => float;
+type Curve32 (float32) => float32;
+
+inline func twice<math.Number T>(T x) T => x + x;
+
+func apply(Curve f, float x) float {
+    return f(x);
+}
+
+func main() {
+    Curve s = math.sin<float>;
+    Curve32 half = math.cos<float32>;
+    Curve doubled = twice<float>;
+    check(s(0.0) == 0.0, "an inline generic function is used as a value");
+    check(apply(math.cos<float>, 0.0) == 1.0, "and is passed to a function");
+    check(half(0.0) == 1.0, "another instance of it works as a value");
+    check(math.sin(0.0) == 0.0 && apply(doubled, 2.5) == 5.0, "the inline use keeps working next to the value");
+}
+`, expected: []string{"an inline generic function is used as a value", "and is passed to a function", "another instance of it works as a value", "the inline use keeps working next to the value"}},
+	{dir: "inline_methods_in_interfaces", src: `interface Shape {
+    func area() int;
+    func scale(int k) int;
+}
+
+struct Sq implements Shape { int side; }
+inline func (*Sq s) area() int => s.side * s.side;
+inline func (*Sq s) scale(int k) int => s.side * k;
+
+struct Rect implements Shape { int w; int h; }
+inline func (Rect r) area() int => r.w * r.h;
+inline func (Rect r) scale(int k) int => r.w * k;
+
+struct Box<T> implements Shape { T v; int n; }
+inline func (*Box<T> b) area() int => b.n * 2;
+inline func (*Box<T> b) scale(int k) int => b.n * k;
+
+func area(Shape s) int {
+    return s.area();
+}
+
+func scaled(Shape s) int {
+    return s.scale(3);
+}
+
+func main() {
+    Sq a = Sq{side: 4};
+    Rect r = Rect{w: 2, h: 5};
+    Box<int> b = Box<int>{v: 7, n: 7};
+    check(area(&a) == 16 && scaled(&a) == 12, "an inline method with a pointer receiver works behind an interface");
+    check(area(&r) == 10 && scaled(&r) == 6, "an inline method with a value receiver works behind an interface");
+    check(area(&b) == 14 && scaled(&b) == 21, "an inline method of a generic struct works behind an interface");
+    check(a.area() == 16 && b.scale(2) == 14, "a direct call is still expanded in place");
+}
+`, expected: []string{"an inline method with a pointer receiver works behind an interface", "an inline method with a value receiver works behind an interface", "an inline method of a generic struct works behind an interface", "a direct call is still expanded in place"}},
 	{dir: "variadic_spread", src: `func total(int base, int ...rest) int {
     int sum = base;
     for _i, v in rest {

@@ -625,13 +625,19 @@ func (a *Analyser) registerInstanceMethods(g *GenericDecl, st *StructType, args 
 }
 
 func (a *Analyser) instanceOfMethod(node ast.Node, tmpl *FuncType) *FuncType {
-	if tmpl.Template == nil || (tmpl.Inline && !a.phantomBuilding) {
+	outline := a.outlineNext
+	a.outlineNext = false
+	inline := tmpl.Inline && !outline
+	if tmpl.Template == nil || (inline && !a.phantomBuilding) {
 		return tmpl
 	}
 	key := tmpl.Template.Owner + "." + tmpl.Name
+	if outline {
+		key += "#value"
+	}
 	cache := a.methodCache()
 	if ft, ok := cache[key]; ok {
-		if tmpl.Inline {
+		if inline {
 			return tmpl
 		}
 		return ft
@@ -643,8 +649,10 @@ func (a *Analyser) instanceOfMethod(node ast.Node, tmpl *FuncType) *FuncType {
 	clone.Receiver.Type.Args = nil
 	clone.Exported = false
 	clone.Instance = t.Struct.Name + "." + tmpl.Name
+	clone.Inline = inline
 
 	ft := *tmpl
+	ft.Inline = inline
 	ft.Module = a.module
 	ft.Decl = clone
 	ft.Template = t
@@ -657,7 +665,7 @@ func (a *Analyser) instanceOfMethod(node ast.Node, tmpl *FuncType) *FuncType {
 		a.declFiles[clone] = t.Gen.File
 	}
 	a.pending = append(a.pending, pendingBody{decl: clone, ft: &ft, recv: tmpl.Receiver, scope: t.Scope, gen: t.Gen, at: node, file: a.currentFile, depth: a.bodyDepth + 1, args: instanceArgs(t.Struct), phantom: a.phantomBuilding, checkNote: a.phantomNote, argValues: structArgs(t.Struct)})
-	if tmpl.Inline {
+	if inline {
 		return tmpl
 	}
 	return &ft
@@ -852,8 +860,11 @@ func (a *Analyser) inferTypeArgsPass(expr *ast.CallExpr, fd *ast.FuncDecl, g *Ge
 			continue
 		}
 		if expr.Spread && i == len(argTypes)-1 {
-			if span, ok := arg.(SpanType); ok {
-				arg = span.Element
+			switch spread := arg.(type) {
+			case SpanType:
+				arg = spread.Element
+			case ArrayType:
+				arg = spread.Element
 			}
 		}
 		if msg := a.unify(g, param.Type, arg, bound); msg != "" {
@@ -1012,7 +1023,12 @@ func bindValue(g *GenericDecl, bound []*TypeValue, idx int, value ConstValue, tp
 }
 
 func (a *Analyser) instantiateFunc(node ast.Node, g *GenericDecl, args []TypeValue) (*Symbol, *FuncType) {
+	outline := a.outlineNext
+	a.outlineNext = false
 	key := g.key(args)
+	if outline {
+		key += "#value"
+	}
 	cache := a.funcCache()
 	if sym, ok := cache[key]; ok {
 		return sym, sym.Type.(*FuncType)
@@ -1049,16 +1065,18 @@ func (a *Analyser) instantiateFunc(node ast.Node, g *GenericDecl, args []TypeVal
 	clone.TypeParams = nil
 	clone.Exported = false
 	clone.Instance = g.display(args)
+	inline := fd.Inline && !outline
+	clone.Inline = inline
 
 	module := a.home
-	if fd.Inline {
+	if inline {
 		module = g.Module
 	}
 	ft := &FuncType{
 		Name: name, Params: params, ParamNames: paramNames, Returns: returns, Variadic: variadic, Fallible: fd.Fallible,
-		Module: module, DeclFile: g.File, Decl: clone, Scope: scope, Inline: fd.Inline, Source: fd.Name,
+		Module: module, DeclFile: g.File, Decl: clone, Scope: scope, Inline: inline, Source: fd.Name,
 	}
-	if fd.Inline {
+	if inline {
 		ft.Generic = &InstanceInfo{Decl: g, Args: args}
 	}
 	line, col := fd.Position()
@@ -1067,7 +1085,7 @@ func (a *Analyser) instantiateFunc(node ast.Node, g *GenericDecl, args []TypeVal
 
 	a.info.FuncReturns[clone] = returns
 	a.info.VarTypes[clone] = params
-	if !fd.Inline || a.phantomBuilding {
+	if !inline || a.phantomBuilding {
 		if !a.phantomBuilding || a.phantoms {
 			a.program.Declarations = append(a.program.Declarations, clone)
 			a.declFiles[clone] = g.File
@@ -1475,12 +1493,14 @@ func (a *Analyser) instantiateValue(node ast.Node, g *GenericDecl, args []ast.Ty
 	if !ok {
 		return nil, nil
 	}
-	sym, ft := a.instantiateFunc(node, g, values)
-	if ft == nil {
+	if g.Func.Inline && g.Func.HasConstParams() {
+		a.errorf(node, "%s takes const parameters, so it only exists where it is called and cannot be used as a value", g.Name)
 		return nil, nil
 	}
-	if ft.Inline {
-		a.errorf(node, "%s is inline, so it has no address to use as a value", g.Name)
+	a.outlineNext = true
+	sym, ft := a.instantiateFunc(node, g, values)
+	a.outlineNext = false
+	if ft == nil {
 		return nil, nil
 	}
 	return sym, ft

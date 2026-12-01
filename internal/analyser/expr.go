@@ -710,6 +710,12 @@ func (a *Analyser) checkCallArgsWith(expr *ast.CallExpr, ft *FuncType, argTypes 
 		end := len(argTypes)
 		if expr.Spread {
 			end--
+			if array, isArray := argTypes[end].(ArrayType); isArray && end >= fixedCount && array.Element.Equals(variadicType) {
+				span := SpanType{Element: variadicType}
+				if a.coerceAt(expr.Args, len(argTypes), end, argTypes[end], span) {
+					argTypes[end] = span
+				}
+			}
 			span, isSpan := argTypes[end].(SpanType)
 			switch {
 			case end < fixedCount:

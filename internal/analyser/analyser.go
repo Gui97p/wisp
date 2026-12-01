@@ -39,6 +39,7 @@ type Analyser struct {
 	pendingAnon    map[*ast.AnonLiteral]string
 	spreadArgs     map[ast.Expression]bool
 	anonOrigin     map[ast.Expression]*ast.AnonLiteral
+	outlineNext    bool
 	unspread       map[*ast.CallExpr][]ast.Expression
 	inferSize      bool
 	voidCallOK     bool
