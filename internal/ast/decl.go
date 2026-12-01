@@ -93,6 +93,8 @@ type FuncDecl struct {
 	Params      []Param
 	Body        *BlockStmt
 	ReturnTypes []TypeRef
+	ResultName  string
+	ResultAt    Position
 	Fallible    bool
 	Exported    bool
 	Reach       int

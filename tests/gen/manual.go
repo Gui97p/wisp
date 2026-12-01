@@ -16920,6 +16920,7 @@ long lib_long(long v) { return v + 1; }
 long lib_sum(const int *p, size_t n) { long t = 0; for (size_t i = 0; i < n; i++) t += p[i]; return t; }
 void lib_fill(unsigned char *p, size_t n, int v) { for (size_t i = 0; i < n; i++) p[i] = (unsigned char)v; }
 int lib_status(int code) { return code; }
+int lib_levels(int x) { return x == 1 ? -1 : x == 2 ? -7 : x; }
 long lib_dot(const int *a, size_t an, const int *b, size_t bn) { long t = 0; for (size_t i = 0; i < an && i < bn; i++) t += (long)a[i] * b[i]; return t; }
 `}, src: `import "std/errors";
 
@@ -16930,11 +16931,11 @@ extern "lib_" {
     func counter_add(*Counter c, c_int n);
     func counter_value(*Counter c) c_int;
 
-    #fails(result < 0, errors.Kind.Invalid)
-    func checked(c_int x) !c_int;
+    #fails(code < 0, errors.Kind.Invalid)
+    func checked(c_int x) !c_int code;
 
-    #fails(null, errors.Kind.NotFound)
-    func find(c_int x) !*c_char;
+    #fails(found == null, errors.Kind.NotFound)
+    func find(c_int x) !*c_char found;
 
     #symbol("lib_long")
     func plusOne(c_long v) c_long;
@@ -16943,8 +16944,12 @@ extern "lib_" {
     func fill([]byte buffer, c_int v);
     func dot([]c_int a, []c_int b) c_long;
 
-    #fails(result != 0, statusError(result))
-    func status(c_int code) !c_int;
+    #fails(code != 0, statusError(code))
+    func status(c_int input) !c_int code;
+
+    #fails(level == -1, errors.Kind.NotFound)
+    #fails(level < -1, errors.Kind.Invalid)
+    func levels(c_int x) !c_int level;
 }
 
 func statusError(c_int code) Error {
@@ -16985,8 +16990,13 @@ func main() ! {
     let _, absent = status(12);
     let _, other = status(99);
     check(busy.code == errors.Kind.Busy && absent.code == errors.Kind.NotFound && other.code == errors.Kind.Invalid, "a function of yours chooses the error from the result");
+
+    let _, minusOne = levels(1);
+    let _, minusSeven = levels(2);
+    check(minusOne.code == errors.Kind.NotFound && minusSeven.code == errors.Kind.Invalid, "stacked #fails: the first condition that holds gives its error");
+    check(levels(4)! == 4, "no condition holds, so the result passes");
 }
-`, expected: []string{"an extern type behind a pointer, in a block with a prefix", "the C name given with #symbol, and the long type of C", "the C type names", "a call that does not fail gives its result", "a failing call becomes the error given to #fails", "a null result becomes the error given to #fails", "a result that is not null passes, and is no longer optional", "a slice is passed to C as a pointer and a length", "a part of an array", "an empty slice has length zero", "C writes through the pointer of a slice", "two slices in one call", "zero is no error", "a function of yours chooses the error from the result"}},
+`, expected: []string{"an extern type behind a pointer, in a block with a prefix", "the C name given with #symbol, and the long type of C", "the C type names", "a call that does not fail gives its result", "a failing call becomes the error given to #fails", "a null result becomes the error given to #fails", "a result that is not null passes, and is no longer optional", "a slice is passed to C as a pointer and a length", "a part of an array", "an empty slice has length zero", "C writes through the pointer of a slice", "two slices in one call", "zero is no error", "a function of yours chooses the error from the result", "stacked #fails: the first condition that holds gives its error", "no condition holds, so the result passes"}},
 
 	{dir: "library_archive", system: "linux", library: "geo", files: map[string]string{"wisp.toml": "[export.geo]\nmodules = [\"lib\"]\n", "lib.wsp": `#symbol("wisp_twice")
 public func twice(int32 n) int32 {

@@ -57,8 +57,8 @@ var Tags = []TagSpec{
 		Args:    1,
 	},
 	{
-		Name: "fails", Usage: "#fails(result < 0, errors.Kind.Invalid)",
-		Doc:     "Turns the result of an extern function into an error. The declaration says `!T`, and the first argument says when the call failed, with the name `result` for what C returned: `#fails(result < 0, errors.Kind.Invalid)`. For a function that returns a pointer, `#fails(null, errors.Kind.NotFound)` makes a null result the failure, and the result is then a pointer that is never null. The second argument is the kind of the error, or an expression that gives an `Error`, such as a call to a function of yours that chooses the error from `result`: `#fails(result != 0, statusError(result))`. The function is called through a Wisp function that makes the test, so C never sees the error.",
+		Name: "fails", Usage: "#fails(code < 0, errors.Kind.Invalid)",
+		Doc:     "Turns the result of an extern function into an error. The declaration says `!T` and gives the result a name, as in `!c_int code`, and the first argument says when the call failed, using that name for what C returned: `#fails(code < 0, errors.Kind.Invalid)`. Several `#fails` can be stacked, and the first condition that holds gives its error: `#fails(code == -1, errors.Kind.NotFound)` then `#fails(code < -1, errors.Kind.Invalid)`. In the condition the name is what C returned, so for a pointer it is an optional pointer, which can be null: `#fails(name == null, errors.Kind.NotFound)` makes a null result the failure, and the result the caller gets is a pointer that is never null; it cannot be stacked. The second argument is the kind of the error, or an expression that gives an `Error`, such as a call to a function of yours that chooses the error from the result: `#fails(code != 0, statusError(code))`. The function is called through a Wisp function that makes the test, so C never sees the error.",
 		Targets: []string{"extern function"},
 		Args:    2,
 	},
@@ -236,16 +236,26 @@ func (a *Analyser) checkTagArgs(spec TagSpec, tag *ast.Tag, decl ast.Declaration
 		}
 	case "fails":
 		if fd, ok := decl.(*ast.FuncDecl); ok {
+			tags := failTags(fd)
 			switch {
 			case len(tag.Args) != 2:
-				a.errorRange(tag.At, "#fails needs the condition and the error kind: #fails(result < 0, errors.Kind.Invalid)")
+				a.errorRange(tag.At, "#fails needs the condition and the error kind: #fails(code < 0, errors.Kind.Invalid)")
 			case !fd.Fallible || len(fd.ReturnTypes) != 1:
-				a.errorRange(tag.At, "#fails tests the result of the call: declare %s with a result that can fail, as in !c_int", fd.Name)
+				a.errorRange(tag.At, "#fails tests the result of the call: declare %s with a result that can fail, as in !c_int code", fd.Name)
 			case fd.CVariadic:
 				a.errorRange(tag.At, "#fails cannot be used on a C variadic function yet")
+			case fd.ResultName == "":
+				a.errorRange(tag.At, "#fails tests the result by its name: write a name after the type of %s, as in !c_int code", fd.Name)
 			default:
-				if _, onNull := tag.Args[0].(*ast.NullLiteral); onNull && !pointerRef(fd.ReturnTypes[0]) {
-					a.errorRange(tag.At, "#fails(null, ...) is for a function that returns a pointer, and %s does not", fd.Name)
+				if _, literal := tag.Args[0].(*ast.NullLiteral); literal {
+					a.errorRange(tag.At, "write the condition with the name of the result: #fails(%s == null, ...)", fd.ResultName)
+				} else if isNullCheck(tag.Args[0], fd.ResultName) {
+					switch {
+					case !pointerRef(fd.ReturnTypes[0]):
+						a.errorRange(tag.At, "a null result is for a function that returns a pointer, and %s does not", fd.Name)
+					case len(tags) > 1:
+						a.errorRange(tag.At, "a #fails on null cannot be combined with others: a pointer has no other values to tell apart")
+					}
 				}
 			}
 		}

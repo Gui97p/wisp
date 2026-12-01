@@ -2046,7 +2046,7 @@ func TestTheTomlOffersTheProgramsThatWereFound(t *testing.T) {
 
 func TestCInteropInTheEditor(t *testing.T) {
 	c := start(t)
-	src := "import \"std/errors\";\nextern type Db;\nextern \"sqlite3_\" {\n\tfunc open(*c_char path, **Db out) c_int;\n\t#fails(result < 0, errors.Kind.Invalid)\n\tfunc close(*Db db) !c_int;\n}\nfunc main() !int {\n\tDb* none = null;\n\treturn 0;\n}\n"
+	src := "import \"std/errors\";\nextern type Db;\nextern \"sqlite3_\" {\n\tfunc open(*c_char path, **Db out) c_int;\n\t#fails(code < 0, errors.Kind.Invalid)\n\tfunc close(*Db db) !c_int code;\n}\nfunc main() !int {\n\tDb* none = null;\n\treturn 0;\n}\n"
 	clean := strings.Replace(src, "\tDb* none = null;\n", "\t?*Db none = null;\n\tc_int n = close(none ?? return 0)!;\n", 1)
 	for _, d := range c.open(map[string]string{"main.wsp": clean}).diagnostics() {
 		if d.Severity == 1 {
@@ -2065,7 +2065,7 @@ func TestCInteropInTheEditor(t *testing.T) {
 		t.Errorf("an extern type used as a value was not reported")
 	}
 
-	shape := c.open(map[string]string{"main.wsp": "extern \"x_\" {\n\t#fails(result < 0, 1)\n\tfunc f(c_int a) c_int;\n}\nfunc main() {}\n"})
+	shape := c.open(map[string]string{"main.wsp": "extern \"x_\" {\n\t#fails(code < 0, 1)\n\tfunc f(c_int a) c_int;\n}\nfunc main() {}\n"})
 	found = false
 	for _, d := range shape.diagnostics() {
 		if d.Severity == 1 && strings.Contains(d.Message, "#fails tests the result") {

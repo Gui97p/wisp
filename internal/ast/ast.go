@@ -275,6 +275,16 @@ func (t *Tagged) TagNamed(name string) *Tag {
 	return nil
 }
 
+func (t *Tagged) TagsNamed(name string) []*Tag {
+	var found []*Tag
+	for i := range t.Tags {
+		if t.Tags[i].Name == name {
+			found = append(found, &t.Tags[i])
+		}
+	}
+	return found
+}
+
 type Tags interface {
 	SetTags([]Tag)
 	TagNamed(name string) *Tag

@@ -229,7 +229,7 @@ func (p *Parser) parseFunc(extern bool) *ast.FuncDecl {
 		decl.ReturnTypes = []ast.TypeRef{}
 	} else {
 		p.advance()
-		p.nameResults = !extern
+		p.nameResults = true
 		types, fallible, ok := p.parseReturnSpec(true, extern)
 		p.nameResults = false
 		if !ok {
@@ -248,6 +248,10 @@ func (p *Parser) parseFunc(extern bool) *ast.FuncDecl {
 	}
 	if extern {
 		decl.ExternName = decl.Name
+		if len(results) == 1 && results[0].Name != "" && results[0].Name != "_" {
+			decl.ResultName = results[0].Name
+			decl.ResultAt = ast.Position{Line: results[0].Line, Col: results[0].Col, EndLine: results[0].EndLine, EndCol: results[0].EndCol}
+		}
 	}
 
 	if extern {

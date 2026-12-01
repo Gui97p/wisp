@@ -46,12 +46,40 @@ func hasSliceParam(fd *ast.FuncDecl) bool {
 	return false
 }
 
+func failTags(fd *ast.FuncDecl) []*ast.Tag {
+	return fd.TagsNamed("fails")
+}
+
 func failingShape(fd *ast.FuncDecl) bool {
-	if !fd.Fallible || len(fd.ReturnTypes) != 1 {
+	if !fd.Fallible || len(fd.ReturnTypes) != 1 || fd.ResultName == "" {
 		return false
 	}
-	tag := fd.TagNamed("fails")
-	return tag != nil && len(tag.Args) == 2
+	tags := failTags(fd)
+	if len(tags) == 0 {
+		return false
+	}
+	for _, tag := range tags {
+		if len(tag.Args) != 2 {
+			return false
+		}
+	}
+	return true
+}
+
+func isNullCheck(cond ast.Expression, name string) bool {
+	binary, ok := cond.(*ast.BinaryExpr)
+	if !ok || binary.Operator != "==" {
+		return false
+	}
+	isName := func(e ast.Expression) bool {
+		ident, ok := e.(*ast.IdentLiteral)
+		return ok && ident.Value == name
+	}
+	isNull := func(e ast.Expression) bool {
+		_, ok := e.(*ast.NullLiteral)
+		return ok
+	}
+	return (isName(binary.Left) && isNull(binary.Right)) || (isNull(binary.Left) && isName(binary.Right))
 }
 
 func needsExternWrapper(fd *ast.FuncDecl) bool {
@@ -61,15 +89,16 @@ func needsExternWrapper(fd *ast.FuncDecl) bool {
 	if failingShape(fd) {
 		return true
 	}
-	return hasSliceParam(fd) && !fd.Fallible && fd.TagNamed("fails") == nil && len(fd.ReturnTypes) <= 1
+	return hasSliceParam(fd) && !fd.Fallible && len(failTags(fd)) == 0 && len(fd.ReturnTypes) <= 1
 }
 
 func (a *Analyser) splitExtern(fd *ast.FuncDecl) (*ast.FuncDecl, *ast.FuncDecl) {
-	tag := fd.TagNamed("fails")
+	tags := failTags(fd)
 	fails := failingShape(fd)
-	onNull := false
-	if fails {
-		_, onNull = tag.Args[0].(*ast.NullLiteral)
+	onNull := fails && len(tags) == 1 && isNullCheck(tags[0].Args[0], fd.ResultName)
+	resultName := fd.ResultName
+	if resultName == "" {
+		resultName = "result"
 	}
 
 	raw := ast.Clone(fd, ast.CloneOptions{})
@@ -79,8 +108,10 @@ func (a *Analyser) splitExtern(fd *ast.FuncDecl) (*ast.FuncDecl, *ast.FuncDecl) 
 	raw.Reach = ast.ReachNone
 	raw.Doc = ""
 	raw.Tags = nil
+	raw.ResultName = ""
 	raw.Params = nil
-	if onNull {
+	pointer := fails && pointerRef(fd.ReturnTypes[0])
+	if onNull || pointer {
 		raw.ReturnTypes[0].Layers = append([]ast.TypeLayer{{Optional: true}}, raw.ReturnTypes[0].Layers...)
 	}
 
@@ -115,9 +146,19 @@ func (a *Analyser) splitExtern(fd *ast.FuncDecl) (*ast.FuncDecl, *ast.FuncDecl) 
 	}
 	switch {
 	case fails && onNull:
-		fmt.Fprintf(&source, "func %s(%s) !%s {\n%s result = %s ?? { fail __wisp_failure; };\nreturn result;\n}\n", fd.Name, strings.Join(params, ", "), returns[1:], returns[1:], call)
+		fmt.Fprintf(&source, "func %s(%s) !%s {\n%s %s = %s ?? { fail __wisp_failure0; };\nreturn %s;\n}\n", fd.Name, strings.Join(params, ", "), returns[1:], returns[1:], resultName, call, resultName)
+	case fails && pointer:
+		var checks strings.Builder
+		for i := range tags {
+			fmt.Fprintf(&checks, "if __wisp_cond%d { fail __wisp_failure%d; }\n", i, i)
+		}
+		fmt.Fprintf(&source, "func %s(%s) !%s {\n?%s %s = %s;\n%sreturn %s?;\n}\n", fd.Name, strings.Join(params, ", "), returns[1:], returns[1:], resultName, call, checks.String(), resultName)
 	case fails:
-		fmt.Fprintf(&source, "func %s(%s) !%s {\n%s result = %s;\nif __wisp_cond { fail __wisp_failure; }\nreturn result;\n}\n", fd.Name, strings.Join(params, ", "), returns[1:], returns[1:], call)
+		var checks strings.Builder
+		for i := range tags {
+			fmt.Fprintf(&checks, "if __wisp_cond%d { fail __wisp_failure%d; }\n", i, i)
+		}
+		fmt.Fprintf(&source, "func %s(%s) !%s {\n%s %s = %s;\n%sreturn %s;\n}\n", fd.Name, strings.Join(params, ", "), returns[1:], returns[1:], resultName, call, checks.String(), resultName)
 	case returns == "":
 		fmt.Fprintf(&source, "func %s(%s) {\n%s;\n}\n", fd.Name, strings.Join(params, ", "), call)
 	default:
@@ -141,20 +182,22 @@ func (a *Analyser) splitExtern(fd *ast.FuncDecl) (*ast.FuncDecl, *ast.FuncDecl) 
 		if !isIdent || !fails {
 			return nil, false
 		}
-		switch ident.Value {
-		case "__wisp_cond":
-			return ast.Clone(tag.Args[0], ast.CloneOptions{}), true
-		case "__wisp_failure":
-			if _, isCall := tag.Args[1].(*ast.CallExpr); isCall {
-				return ast.Clone(tag.Args[1], ast.CloneOptions{}), true
+		for i, tag := range tags {
+			switch ident.Value {
+			case fmt.Sprintf("__wisp_cond%d", i):
+				return ast.Clone(tag.Args[0], ast.CloneOptions{}), true
+			case fmt.Sprintf("__wisp_failure%d", i):
+				if _, isCall := tag.Args[1].(*ast.CallExpr); isCall {
+					return ast.Clone(tag.Args[1], ast.CloneOptions{}), true
+				}
+				name := &ast.IdentLiteral{Value: "error", Synthetic: true}
+				call := &ast.CallExpr{Name: name, Args: []ast.Expression{ast.Clone(tag.Args[1], ast.CloneOptions{})}}
+				name.SetPos(at.Line, at.Col)
+				name.SetEndPos(at.EndLine, at.EndCol)
+				call.SetPos(at.Line, at.Col)
+				call.SetEndPos(at.EndLine, at.EndCol)
+				return call, true
 			}
-			name := &ast.IdentLiteral{Value: "error", Synthetic: true}
-			call := &ast.CallExpr{Name: name, Args: []ast.Expression{ast.Clone(tag.Args[1], ast.CloneOptions{})}}
-			name.SetPos(at.Line, at.Col)
-			name.SetEndPos(at.EndLine, at.EndCol)
-			call.SetPos(at.Line, at.Col)
-			call.SetEndPos(at.EndLine, at.EndCol)
-			return call, true
 		}
 		return nil, false
 	}})

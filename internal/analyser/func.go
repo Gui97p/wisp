@@ -271,7 +271,10 @@ func (a *Analyser) checkCExport(fd *ast.FuncDecl, params, returns []Type, variad
 func (a *Analyser) checkCSignature(fd *ast.FuncDecl, what string, params, returns []Type, variadic bool) {
 	if fd.Fallible && fd.TagNamed("fails") == nil {
 		a.errorf(fd, "%s cannot be fallible: C has no Wisp error values", what).
-			WithHelp("an extern function becomes fallible with #fails(result < 0), which tests what C returned")
+			WithHelp("an extern function becomes fallible with #fails(code < 0, ...) and a name for the result, as in !c_int code, which tests what C returned")
+	}
+	if fd.ResultName != "" && fd.TagNamed("fails") == nil {
+		a.errorf(fd, "%s has a name for its result, which only #fails uses", what)
 	}
 	if variadic {
 		a.errorf(fd, "%s cannot be variadic yet", what)

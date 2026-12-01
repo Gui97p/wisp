@@ -57,11 +57,15 @@ extern "stats_" {
 	func totalScore([]c_int values) c_int;
 
 	// A function that reports failure in its result becomes a Wisp error: `!` in
-	// the declaration and `#fails(condition, kind)` for when it failed, where
-	// `result` is what C returned. A pointer result can use `null` as the
-	// condition, and then comes out as a pointer that is never null.
-	#fails(null, errors.Kind.NotFound)
-	func grade(c_int score) !*c_char;
+	// the declaration, a name for the result after its type, and
+	// `#fails(condition, kind)` for when it failed, where the condition uses that
+	// name for what C returned. The name is what C returned, so a pointer is
+	// optional there and can be compared with `null`: that makes it come out as a
+	// pointer that is never null. Several `#fails` can be stacked
+	// for a function with several failure codes: the first condition that holds
+	// gives its error.
+	#fails(letter == null, errors.Kind.NotFound)
+	func grade(c_int score) !*c_char letter;
 }
 
 // C calls back into Wisp: a public function with `#symbol` has a C-visible name
@@ -91,8 +95,8 @@ extern "inv_" {
 	func count(*Inventory inv, *c_char name) c_int;
 	func kinds(*Inventory inv) c_int;
 
-	#fails(result < 0, errors.Kind.Invalid)
-	func remove(*Inventory inv, *c_char name, c_int quantity) !c_int;
+	#fails(left < 0, errors.Kind.Invalid)
+	func remove(*Inventory inv, *c_char name, c_int quantity) !c_int left;
 }
 
 // ---------------------------------------------------------------------------
@@ -113,8 +117,8 @@ extern "textkit_" {
 	func checksum(*c_char data, c_size length) c_uint;
 	func upper([]byte buffer);
 
-	#fails(result != 0, errors.Kind.Invalid)
-	func reverse(*byte buffer, c_size length) !c_int;
+	#fails(status != 0, errors.Kind.Invalid)
+	func reverse(*byte buffer, c_size length) !c_int status;
 }
 
 // A string and a C string are different types: `(*c_char)(text)` gives the
