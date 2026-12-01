@@ -97,13 +97,14 @@ func codeActions(uri protocol.DocumentUri, diagnostics []protocol.Diagnostic, on
 	}
 	for _, d := range diagnostics {
 		actions = append(actions, implementsActions(uri, d)...)
-		actions = append(actions, importActions(uri, d)...)
+		imports := importActions(uri, d)
+		actions = append(actions, imports...)
 		if action := removeImportAction(uri, d); action != nil {
 			actions = append(actions, *action)
 		}
 
 		m := suggestionPattern.FindStringSubmatch(diagnosticText(d))
-		if m == nil {
+		if m == nil || len(imports) > 0 {
 			continue
 		}
 		kind := protocol.CodeActionKindQuickFix

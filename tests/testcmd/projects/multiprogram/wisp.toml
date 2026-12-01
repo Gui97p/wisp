@@ -1,0 +1,17 @@
+default = "app"
+
+[output]
+bin = "out/{os}"
+
+[program.tools]
+name = "mytools"
+
+[program.tools.run.env]
+GREETING = "hello from the tools"
+
+[export.exported]
+modules = ["lib"]
+shared = true
+
+[profiles.release]
+checks = false

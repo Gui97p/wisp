@@ -324,3 +324,23 @@ func TestTestsInTheMainFileOfTheRoot(t *testing.T) {
 	expect(t, out, "a test in the main file", "a test in a folder", "standalone file", "sibling in the tools folder", "4 passed")
 	refuse(t, out, "one of the files of the module")
 }
+
+func TestSeveralProgramsAndAnExport(t *testing.T) {
+	out, code := run(t, "multiprogram", "build")
+	if code != 0 {
+		t.Fatalf("exit code %d, want 0:\n%s", code, out)
+	}
+	expect(t, out, "-> out/linux/app", "-> out/linux/mytools", "-> out/linux/exported.a")
+
+	out, code = run(t, "multiprogram", "run")
+	if code != 0 {
+		t.Fatalf("exit code %d, want 0:\n%s", code, out)
+	}
+	expect(t, out, "app 1.0 on linux")
+
+	out, code = run(t, "multiprogram", "run", "tools")
+	if code != 0 {
+		t.Fatalf("exit code %d, want 0:\n%s", code, out)
+	}
+	expect(t, out, "hello from the tools (core 1.0)")
+}

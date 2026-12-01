@@ -1,0 +1,8 @@
+import "core";
+import "std/fmt";
+import "std/os";
+
+func main() {
+	string greeting = os.env("GREETING") ?? "no greeting";
+	fmt.println("{} (core {})", greeting, core.version());
+}
