@@ -36,7 +36,7 @@ func (*Raw r) realloc(?*void p, int old, int n) !*void {
 	return grown;
 }
 
-func (*Raw) free(?*void p) => if p | block | => release(block);
+func (*Raw) free(?*void p) => if p |block| => release(block);
 
 var<debug> Debug checked;
 let<debug> hookPending = true;

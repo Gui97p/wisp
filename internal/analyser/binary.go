@@ -128,10 +128,10 @@ func (a *Analyser) checkLogical(node ast.Node, op string, left, right Type) Type
 	boolType := PrimitiveType{Name: "bool"}
 
 	if _, ok := left.(InvalidType); !ok && !left.Equals(boolType) {
-		a.errorf(node, "operator %s expects bool, got %s", op, left.String())
+		a.errorf(node, "operator %s expects bool, got %s", op, left.String()).WithHelp("%s", boolHelp(left))
 	}
 	if _, ok := right.(InvalidType); !ok && !right.Equals(boolType) {
-		a.errorf(node, "operator %s expects bool, got %s", op, right.String())
+		a.errorf(node, "operator %s expects bool, got %s", op, right.String()).WithHelp("%s", boolHelp(right))
 	}
 
 	return boolType
@@ -240,4 +240,11 @@ func optionalOf(left, right Type) Type {
 		return left
 	}
 	return right
+}
+
+func boolHelp(t Type) string {
+	if _, optional := optionalElement(t); optional {
+		return "a value that can be null is not a bool: compare it with null (`x != null`); a cast such as `(?T)(x)` gives a ?T, so test it in an `if (?T)(x) |v|` and nest the other condition inside"
+	}
+	return "write a comparison, or a call that gives a bool"
 }

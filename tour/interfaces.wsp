@@ -114,10 +114,27 @@ func values() {
 
 func inspect(Shape s) int {
 	match type s {
-		*Square square => return square.side;
-		*Disk disk => return disk.radius;
+		*Square |square| => return square.side;
+		*Disk |disk| => return disk.radius;
 		_ => return -1;
 	}
+}
+
+// For one type, a conversion is shorter: `(*Square)(s)` gives a `?*Square`, which
+// is null when the interface holds something else. Use it like any optional:
+// `if (*Square)(s) |q| { ... }`, or `?? default`. A `?` after it says the value
+// has to be there, and stops the program with a message that names the interface
+// and the type when it is not: `(*Square)(s)?`.
+//
+// A cast to an optional type is the general form: `(?T)(x)` tries to make `x` a
+// `T` and gives null when it cannot. For a pointer out of an interface that is the
+// check above, `(?*Square)(s)`. For an untyped argument it tests the type
+// (`(?int)(arg)`), and for numbers it checks the range instead of stopping the
+// program, as in `(?uint8)(300)`, which is null. See generics.wsp for generics.
+
+func sideIfSquare(Shape s) int {
+	if (*Square)(s) |q| => return q.side;
+	return -1;
 }
 
 func inspecting() {
@@ -128,6 +145,9 @@ func inspecting() {
 
 	int side = inspect(a);  // 3
 	int radius = inspect(b);  // 2
+	int found = sideIfSquare(a);  // 3
+	int absent = sideIfSquare(b);  // -1
+	int sure = (*Square)(a)?.side;  // 3
 }
 
 // ---------------------------------------------------------------------------
@@ -202,7 +222,7 @@ func sets() {
 // variadic argument (`...args`), where all that is known is the type of each
 // value. For that the interface is declared `#dynamic`, and the types that
 // implement it have to say so with `implements`: a type that only has the methods
-// is not found. Then `Shape s` in a match on types matches the values of
+// is not found. Then `Shape |s|` in a match on types matches the values of
 // those types, and `s` is the interface value, as in `Shape s = &square`. A value
 // of a struct is passed by its address, so what the method sees is the struct
 // itself. An interface that is not `#dynamic` cannot be an arm there, and the
@@ -222,8 +242,8 @@ func (*Crate c) describe() int => c.items * 10;
 
 func summary(...args) int {
 	match type args[0] {
-		Describable d => return d.describe();
-		int n => return n;
+		Describable |d| => return d.describe();
+		int |n| => return n;
 		_ => return -1;
 	}
 }

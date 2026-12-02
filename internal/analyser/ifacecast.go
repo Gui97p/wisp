@@ -7,9 +7,7 @@ import (
 
 const castPlaceholder = "__WispCastType"
 
-const optionalCastTemplate = "{ ?*" + castPlaceholder + " wispcast; match type wispsubject { *" + castPlaceholder + " wispfound => wispcast = wispfound; _ => {} } yield wispcast; }"
-
-const assertedCastTemplate = "{ ?*" + castPlaceholder + " wispcast; match type wispsubject { *" + castPlaceholder + " wispfound => wispcast = wispfound; _ => {} } yield wispcast?; }"
+const optionalCastTemplate = "{ ?*" + castPlaceholder + " wispcast; match type wispsubject { *" + castPlaceholder + " |wispfound| => wispcast = wispfound; _ => {} } yield wispcast; }"
 
 func (a *Analyser) lowerInterfaceCast(expr *ast.ConvExpr, arg ast.Expression, held *InterfaceType, pointer PointerType, result Type) (Type, bool) {
 	if isVoidPointer(pointer) {
@@ -25,11 +23,7 @@ func (a *Analyser) lowerInterfaceCast(expr *ast.ConvExpr, arg ast.Expression, he
 		return result, true
 	}
 
-	template := assertedCastTemplate
-	if pointer.Nullable {
-		template = optionalCastTemplate
-	}
-	parsed, problem := parser.ParseExpressionText(template)
+	parsed, problem := parser.ParseExpressionText(optionalCastTemplate)
 	if parsed == nil {
 		a.errorf(expr, "internal error lowering a conversion from %s: %s", held.Name, problem)
 		return result, true
@@ -98,5 +92,6 @@ func (a *Analyser) lowerInterfaceCast(expr *ast.ConvExpr, arg ast.Expression, he
 	if isInvalidType(got) {
 		return InvalidType{}, true
 	}
-	return result, true
+	a.info.CastSites[expr] = CastSite{Interface: held.Name, Target: plain.String()}
+	return PointerType{Element: pointer.Element, Nullable: true}, true
 }

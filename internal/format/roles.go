@@ -356,7 +356,7 @@ func isCapture(tokens []token, roles []role, i int) bool {
 	if prev == lexer.TOKEN_DEFER {
 		return true
 	}
-	return j+1 < len(tokens) && tokens[j+1].kind == lexer.TOKEN_LBRACE
+	return j+1 < len(tokens) && (tokens[j+1].kind == lexer.TOKEN_LBRACE || tokens[j+1].kind == lexer.TOKEN_ARROW)
 }
 
 func captureCloses(tokens []token, roles []role, i int) bool {

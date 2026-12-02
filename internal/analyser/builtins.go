@@ -5,6 +5,9 @@ import "github.com/Gui97p/wisp/internal/target"
 func (a *Analyser) registerBuiltins() {
 	a.universe.Define(&Symbol{Name: "Comparable", Kind: INTERFACE, Type: &InterfaceType{Name: "Comparable", builtin: "comparable", key: "Comparable"}, Used: true})
 	a.universe.Define(&Symbol{Name: "Orderable", Kind: INTERFACE, Type: &InterfaceType{Name: "Orderable", builtin: "orderable", key: "Orderable"}, Used: true})
+	a.universe.Define(&Symbol{Name: "Hashable", Kind: INTERFACE, Type: &InterfaceType{Name: "Hashable", builtin: "hashable", key: "Hashable"}, Used: true})
+	a.universe.Define(&Symbol{Name: "Enum", Kind: INTERFACE, Type: &InterfaceType{Name: "Enum", builtin: "enum", key: "Enum"}, Used: true})
+	a.universe.Define(&Symbol{Name: "Pointer", Kind: INTERFACE, Type: &InterfaceType{Name: "Pointer", builtin: "pointer", key: "Pointer"}, Used: true})
 	intType := PrimitiveType{Name: "int"}
 	strType := PrimitiveType{Name: "string"}
 

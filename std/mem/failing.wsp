@@ -22,7 +22,7 @@ inline func (*Failing f) source() Allocator => f.parent ?? heap;
 
 func (*Failing f) permit() ! {
 	f.attempts++;
-	if f.after | limit | => errors.ensure(f.attempts <= limit, errors.Kind.OutOfMemory)!;
+	if f.after |limit| => errors.ensure(f.attempts <= limit, errors.Kind.OutOfMemory)!;
 }
 
 /// Counts the call, then fails with `OutOfMemory` if the limit is passed;

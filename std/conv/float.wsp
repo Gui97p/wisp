@@ -105,7 +105,7 @@ func layoutExp([]byte buf, bool neg, *Decimal dec, int decimals, bool upper) !st
 }
 
 func shortestText([]byte buf, float x, bool single) !string {
-	if special(buf, x) | view | => return view;
+	if special(buf, x) |view| => return view;
 
 	bool neg = math.signbit(x);
 	Decimal dec;
@@ -136,7 +136,7 @@ inline func float32Text([]byte buf, float32 x) !string => shortestText(buf, x, t
 /// point is written. NaN, `inf` and `-inf` are written by name. Fails with
 /// `NoSpace` when `buf` is too small.
 func fixedText([]byte buf, float x, int n) !string {
-	if special(buf, x) | view | => return view;
+	if special(buf, x) |view| => return view;
 
 	bool neg = math.signbit(x);
 	Decimal dec;
@@ -152,7 +152,7 @@ func fixedText([]byte buf, float x, int n) !string {
 /// even digit. NaN, `inf` and `-inf` are written by name. Fails with `NoSpace` when
 /// `buf` is too small.
 func expText([]byte buf, float x, int n, bool upper) !string {
-	if special(buf, x) | view | => return view;
+	if special(buf, x) |view| => return view;
 
 	bool neg = math.signbit(x);
 	Decimal dec;

@@ -69,7 +69,7 @@ var Tags = []TagSpec{
 	},
 	{
 		Name: "dynamic", Usage: "#dynamic",
-		Doc:     "An interface whose values can be told apart at run time. A value that is passed as an untyped variadic argument (`...args`) and whose type declares `implements` this interface can be picked out with `Interface v =>` in a `match type`, and `v` is then the interface value. The interface has to be declared with #dynamic for that: without it an arm cannot name it. It takes nothing for the types that do not implement it, and cannot be generic.",
+		Doc:     "An interface whose values can be told apart at run time. A value that is passed as an untyped variadic argument (`...args`) and whose type declares `implements` this interface can be picked out with `Interface |v| =>` in a `match type`, and `v` is then the interface value. The interface has to be declared with #dynamic for that: without it an arm cannot name it. It takes nothing for the types that do not implement it, and cannot be generic.",
 		Targets: []string{"interface"},
 	},
 	{

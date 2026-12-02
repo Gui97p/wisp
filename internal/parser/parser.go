@@ -32,6 +32,7 @@ type Parser struct {
 	elseColon          bool
 	nameResults        bool
 	externHeader       bool
+	arrowCapture       bool
 	resultNames        []ast.Param
 	results            []ast.Param
 }

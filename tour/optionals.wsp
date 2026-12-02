@@ -100,7 +100,7 @@ func captures() {
 // gives `a`, where `name` has the plain type, or `b` when there is no value. The
 // source can be any expression, and it is evaluated once.
 
-func wordLength(string text) int => if firstWord(text) | word | => len(word) : -1;
+func wordLength(string text) int => if firstWord(text) |word| => len(word) : -1;
 
 func valueCaptures() {
 	int hello = wordLength("hello world");  // 5

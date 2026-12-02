@@ -1,0 +1,32 @@
+#standalone
+import "std/testing";
+
+interface Shape {
+	func area() int;
+}
+
+struct Square implements Shape {
+	int side;
+}
+
+struct Disk implements Shape {
+	int radius;
+}
+
+func (*Square s) area() int => s.side * s.side;
+func (*Disk d) area() int => d.radius * d.radius * 3;
+
+#test("asserting the wrong type says what the interface holds")
+func wrong() {
+	Disk d = Disk{radius: 2};
+	Shape s = &d;
+	*Square sq = (*Square)(s)?;
+	testing.report("{}", sq.side);
+}
+
+#test("the right type passes")
+func right() ! {
+	Square q = Square{side: 3};
+	Shape s = &q;
+	testing.expectEqual(3, ((*Square)(s)?).side)!;
+}

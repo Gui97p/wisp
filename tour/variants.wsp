@@ -39,8 +39,8 @@ enum Shape {
 
 func area(Shape shape) float {
 	return match shape {
-		.Circle c => 3.14 * c.radius * c.radius;
-		.Rect r => r.w * r.h;
+		.Circle |c| => 3.14 * c.radius * c.radius;
+		.Rect |r| => r.w * r.h;
 		.Empty => 0;
 		_ => -1;
 	};
@@ -97,8 +97,8 @@ func asking() {
 
 func (*Shape shape) grow(float factor) {
 	match shape {
-		.Circle c => c.radius *= factor;
-		.Rect r => {
+		.Circle |c| => c.radius *= factor;
+		.Rect |r| => {
 			r.w *= factor;
 			r.h *= factor;
 		}
@@ -114,7 +114,7 @@ func changing() {
 	// Matching on a value gives the arm a copy: this changes nothing.
 	Shape box = .Rect{w: 2, h: 5};
 	match box {
-		.Rect r => r.w = 100;
+		.Rect |r| => r.w = 100;
 		_ => {}
 	}
 	float copied = area(box);  // 10
@@ -122,7 +122,7 @@ func changing() {
 	// Matching on a pointer gives the arm a pointer to the data inside: this
 	// changes the box itself.
 	match &box {
-		.Rect r => r.w = 100;
+		.Rect |r| => r.w = 100;
 		_ => {}
 	}
 	float through = area(box);  // 500

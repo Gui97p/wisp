@@ -40,6 +40,7 @@ type Analyser struct {
 	spreadArgs     map[ast.Expression]bool
 	anonOrigin     map[ast.Expression]*ast.AnonLiteral
 	outlineNext    bool
+	absentCaptures map[string]bool
 	unspread       map[*ast.CallExpr][]ast.Expression
 	inferSize      bool
 	voidCallOK     bool

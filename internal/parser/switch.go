@@ -21,7 +21,7 @@ func (p *Parser) parseSwitchHeader(line, col int) (*ast.BlockStmt, ast.Expressio
 		typed = true
 		p.advance()
 		if p.current.Type == lexer.TOKEN_LET {
-			p.error("a match on types does not name the value, name it in each arm: int v => ...")
+			p.error("a match on types does not name the value, name it in each arm: int |v| => ...")
 			return nil, nil, false
 		}
 	}
@@ -85,20 +85,27 @@ func (p *Parser) startsTypeLabel(typed bool) bool {
 	if p.peek.Type == lexer.TOKEN_ARROW || p.peek.Type == lexer.TOKEN_COMMA {
 		return true
 	}
-	return typed && p.peek.Type == lexer.TOKEN_IDENT
+	return typed && (p.peek.Type == lexer.TOKEN_IDENT || p.peek.Type == lexer.TOKEN_PIPE)
 }
 
 func (p *Parser) parseTypeBind(typed bool) (*ast.TypeBind, bool) {
-	if !typed || p.peek.Type != lexer.TOKEN_IDENT {
-		return nil, true
+	if p.peek.Type == lexer.TOKEN_PIPE && p.atCapture() {
+		p.advance()
+		p.advance()
+		name := p.current.Literal
+		line, col, endLine, endCol := p.currentIdentPos()
+		if !p.checkReservedName(name) {
+			return nil, false
+		}
+		p.advance()
+		return &ast.TypeBind{Name: name, Line: line, Col: col, EndLine: endLine, EndCol: endCol}, true
 	}
-	p.advance()
-	name := p.current.Literal
-	line, col, endLine, endCol := p.currentIdentPos()
-	if !p.checkReservedName(name) {
+	if p.peek.Type == lexer.TOKEN_IDENT && p.peek.Literal != "_" {
+		p.advance()
+		p.errorf("the name of what an arm matched is written between pipes: `Type |%s| => ...`", p.current.Literal)
 		return nil, false
 	}
-	return &ast.TypeBind{Name: name, Line: line, Col: col, EndLine: endLine, EndCol: endCol}, true
+	return nil, true
 }
 
 func (p *Parser) atDefaultArm() bool {
@@ -170,12 +177,15 @@ func (p *Parser) parseOneCaseExpression(value ast.Expression, line, col int, typ
 		return match
 	}
 
+	savedCapture := p.captureAllowed
+	p.captureAllowed = true
 	expr := p.parseExpressionPratt(RANGE)
+	p.captureAllowed = savedCapture
 	if expr == nil {
 		return nil
 	}
 
-	if !typed && p.peek.Type == lexer.TOKEN_IDENT && isVariantName(expr) {
+	if !typed && (p.peek.Type == lexer.TOKEN_IDENT || p.peek.Type == lexer.TOKEN_PIPE) && isVariantName(expr) {
 		bind, ok := p.parseTypeBind(true)
 		if !ok {
 			return nil

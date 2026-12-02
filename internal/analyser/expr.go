@@ -1189,6 +1189,11 @@ func (a *Analyser) checkPropagate(expr *ast.PropagateExpr) []Type {
 
 	if element, optional := optionalElement(operand); optional {
 		if expr.Null {
+			if conv, isConv := expr.Value.(*ast.ConvExpr); isConv {
+				if site, known := a.info.CastSites[conv]; known {
+					a.info.AssertMessages[expr] = site.Message()
+				}
+			}
 			return []Type{element}
 		}
 		if expr.Assert {

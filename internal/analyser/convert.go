@@ -619,6 +619,9 @@ func isWideInteger(t Type) bool {
 
 func (a *Analyser) checkConvExpr(expr *ast.ConvExpr) Type {
 	expr.Lowered = nil
+	if t, handled := a.checkOptionalCast(expr); handled {
+		return t
+	}
 	result := a.resolveTypeRef(expr, a.scope, expr.Type)
 	if isInvalidType(result) {
 		for _, arg := range expr.Args {

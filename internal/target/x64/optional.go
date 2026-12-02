@@ -82,7 +82,7 @@ func (t *X64Target) compileOptionalUnwrap(expr *ast.PropagateExpr) ([]Operand, e
 			okLabel := t.newLabel("unwrap_ok")
 			t.text.printft("test %s, %s\n", regStr, regStr)
 			t.text.printft("jnz %s\n", okLabel)
-			t.panic("unwrapped null")
+			t.panic(t.nullMessage(expr))
 			t.text.printf("%s:\n", okLabel)
 		}
 		return []Operand{Reg{reg, 8}}, nil
@@ -93,7 +93,7 @@ func (t *X64Target) compileOptionalUnwrap(expr *ast.PropagateExpr) ([]Operand, e
 		okLabel := t.newLabel("unwrap_ok")
 		t.text.printft("test %s, %s\n", regStr, regStr)
 		t.text.printft("jnz %s\n", okLabel)
-		t.panic("unwrapped null")
+		t.panic(t.nullMessage(expr))
 		t.text.printf("%s:\n", okLabel)
 		t.ctx.FreeRegister(reg)
 	}
@@ -244,4 +244,11 @@ func (t *X64Target) compileVariant(lit *ast.StructLiteral, dst Mem, variant *ana
 		}
 	}
 	return nil
+}
+
+func (t *X64Target) nullMessage(expr *ast.PropagateExpr) string {
+	if message, ok := t.info.AssertMessages[expr]; ok {
+		return message
+	}
+	return "unwrapped null"
 }

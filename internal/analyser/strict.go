@@ -356,6 +356,9 @@ func (a *Analyser) opaqueFor(g *GenericDecl, param ast.TypeParam, expr *Constrai
 	methods := map[string]*FuncType{}
 	comparable := false
 	orderable := false
+	hashable := false
+	kindPointer := false
+	kindEnum := false
 
 	if expr != nil {
 		walkConstraintAtoms(expr, func(atom *ConstraintExpr) {
@@ -370,12 +373,28 @@ func (a *Analyser) opaqueFor(g *GenericDecl, param ast.TypeParam, expr *Constrai
 				orderable = true
 				return
 			}
+			if atom.Iface.builtin == "hashable" {
+				hashable = true
+				comparable = true
+				return
+			}
+			if atom.Iface.builtin == "enum" {
+				kindEnum = true
+				comparable = true
+				return
+			}
+			if atom.Iface.builtin == "pointer" {
+				kindPointer = true
+				return
+			}
 			impl.add(atom.Iface)
 		})
 	}
 
 	var result Type
-	if orderable {
+	if kindPointer {
+		result = PointerType{Element: VoidType{}}
+	} else if orderable {
 		nt := NamedType{Name: param.Name, Underlying: PrimitiveType{Name: "int"}, Methods: methods, Module: g.Module, Dir: filepath.Dir(g.File), Exported: true, Impl: impl}
 		impl.typ = nt
 		result = nt
@@ -399,6 +418,20 @@ func (a *Analyser) opaqueFor(g *GenericDecl, param ast.TypeParam, expr *Constrai
 		st.complete = true
 		impl.typ = st
 		result = st
+	}
+
+	if kindEnum {
+		methods["name"] = &FuncType{
+			Name: "name", Returns: []Type{PrimitiveType{Name: "string"}},
+			Receiver: result, Exported: true, Module: g.Module,
+		}
+	}
+
+	if hashable {
+		methods["hash"] = &FuncType{
+			Name: "hash", Returns: []Type{PrimitiveType{Name: "uint64"}},
+			Receiver: result, Exported: true, Module: g.Module,
+		}
 	}
 
 	if expr != nil {

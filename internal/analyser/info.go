@@ -40,6 +40,9 @@ type Info struct {
 	DynamicImpls       []*IfaceConversion
 	TypeCases          map[*ast.BinaryExpr]*TypeCase
 	Narrowed           map[*Symbol]*Symbol
+	CastSites          map[*ast.ConvExpr]CastSite
+	StaticAbsent       map[*ast.ConvExpr]bool
+	AssertMessages     map[*ast.PropagateExpr]string
 	SwitchValues       map[*ast.SwitchExpr][]Type
 	Variants           map[ast.Expression]*VariantInfo
 	SumTests           map[*ast.BinaryExpr]*SumTest
@@ -113,6 +116,9 @@ func NewInfo() *Info {
 		SpreadBoxes:      make(map[ast.Expression][]Type),
 		TypeCases:        make(map[*ast.BinaryExpr]*TypeCase),
 		Narrowed:         make(map[*Symbol]*Symbol),
+		CastSites:        make(map[*ast.ConvExpr]CastSite),
+		StaticAbsent:     make(map[*ast.ConvExpr]bool),
+		AssertMessages:   make(map[*ast.PropagateExpr]string),
 		SwitchValues:     make(map[*ast.SwitchExpr][]Type),
 		GenericFuncs:     make(map[*ast.GenericExpr]*Symbol),
 		IfaceConversions: make(map[*ast.CastExpr]*IfaceConversion),
@@ -182,4 +188,13 @@ func (i *Info) RenderErrorBlocks(buffers map[string][]byte) {
 		}
 		lit.Block = diag.RuntimeBlock(header, lit.File, source, lit.Line, lit.Col, lit.EndLine, lit.EndCol, "raised here")
 	}
+}
+
+type CastSite struct {
+	Interface string
+	Target    string
+}
+
+func (c CastSite) Message() string {
+	return fmt.Sprintf("this %s does not hold a %s", c.Interface, c.Target)
 }

@@ -214,3 +214,162 @@ func TestResultWithAStartingValueNeedsABlock(t *testing.T) {
 		}
 	}
 }
+
+func TestHashableConstraint(t *testing.T) {
+	c := start(t)
+	pre := "enum Color {\n\tRed;\n}\nstruct Point {\n\tint x, y;\n}\nfunc (Point a) eq(Point b) bool => a.x == b.x;\nfunc (Point a) hash() uint64 => uint64(a.x);\nstruct NoHash {\n\tint x;\n}\nfunc (NoHash a) eq(NoHash b) bool => a.x == b.x;\nstruct Plain {\n\tint x;\n}\nfunc key<Hashable K>(K a, K b) bool => a == b;\n"
+	valid := []string{"key(1, 2)", "key(\"a\", \"b\")", "key(true, false)", "key(1.5, 2.5)", "key<float32>(1.0, 2.0)", "key(Color.Red, Color.Red)", "key(Point{x: 1, y: 2}, Point{x: 1, y: 2})", "key(&n, &n)", "key<uint8>(1, 2)"}
+	for _, use := range valid {
+		src := pre + "func main() {\n\tint n = 1;\n\t" + use + ";\n}\n"
+		for _, d := range c.open(map[string]string{"main.wsp": src}).diagnostics() {
+			if d.Severity == 1 && strings.Contains(d.Message, "Hashable") {
+				t.Errorf("%s reported: %s", use, d.Message)
+			}
+		}
+	}
+	cases := map[string]string{
+		"key(NoHash{x: 1}, NoHash{x: 1})": "func (NoHash a) hash() uint64",
+		"key(Plain{x: 1}, Plain{x: 1})":   "to be hashed",
+		"key([2]int{1, 2}, [2]int{1, 2})": "cannot be hashed",
+	}
+	for use, want := range cases {
+		src := pre + "func main() {\n\t" + use + ";\n}\n"
+		found := false
+		for _, d := range c.open(map[string]string{"main.wsp": src}).diagnostics() {
+			if d.Severity == 1 && strings.Contains(strings.Join(append([]string{d.Message}, relatedTexts(d)...), " "), want) {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("%s did not report %q", use, want)
+		}
+	}
+}
+
+func relatedTexts(d diagnostic) []string {
+	return []string{d.Message}
+}
+
+func TestKindConstraints(t *testing.T) {
+	c := start(t)
+	pre := "enum Color {\n\tRed;\n}\nenum Shape {\n\tCircle { int r; };\n\tDot;\n}\nfunc label<Enum E>(E e) string => e.name();\nfunc address<Pointer P>(P p) uint => uint(p);\nfunc same<Pointer P>(P a, b) bool => a == b;\n"
+	for _, use := range []string{"label(Color.Red)", "address(&n)", "same(&n, &n)", "label<Color>(Color.Red)"} {
+		src := pre + "func main() {\n\tint n = 1;\n\t" + use + ";\n}\n"
+		for _, d := range c.open(map[string]string{"main.wsp": src}).diagnostics() {
+			if d.Severity == 1 {
+				t.Errorf("%s reported: %s", use, d.Message)
+			}
+		}
+	}
+	cases := map[string]string{
+		"label(3)":                  "int does not satisfy Enum",
+		"label(Shape.Dot)":          "does not satisfy Enum",
+		"address(3)":                "int does not satisfy Pointer",
+		"address(maybe)":            "does not satisfy Pointer",
+		"address<Color>(Color.Red)": "Color does not satisfy Pointer",
+	}
+	for use, want := range cases {
+		src := pre + "func main() {\n\tint n = 1;\n\t?*int maybe = &n;\n\t" + use + ";\n}\n"
+		found := false
+		for _, d := range c.open(map[string]string{"main.wsp": src}).diagnostics() {
+			if d.Severity == 1 && strings.Contains(d.Message, want) {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("%s did not report %q", use, want)
+		}
+	}
+}
+
+func TestUnselectedArmsOfAGenericMatchAreChecked(t *testing.T) {
+	c := start(t)
+	src := "func of<Hashable K>(K key) uint64 {\n\tmatch type key {\n\t\tsigned |k| => return truncate(uint64, k);\n\t\tPointer |k| => return uint64(p);\n\t\tEnum |k| => return nothing(k);\n\t\t_ => return missing;\n\t}\n}\nfunc main() {\n\tint x = int(of(3));\n}\n"
+	want := map[string]bool{"identifier p not declared": false, "identifier nothing not declared": false, "identifier missing not declared": false}
+	for _, d := range c.open(map[string]string{"main.wsp": src}).diagnostics() {
+		for message := range want {
+			if d.Severity == 1 && strings.Contains(d.Message, message) {
+				want[message] = true
+			}
+		}
+	}
+	for message, found := range want {
+		if !found {
+			t.Errorf("no error with %q", message)
+		}
+	}
+
+	valid := "func of<Hashable K>(K key) uint64 {\n\tmatch type key {\n\t\tsigned |k| => return truncate(uint64, k);\n\t\tPointer |k| => return uint64(uint(k));\n\t\t_ => return 0;\n\t}\n}\nfunc main() {\n\tint x = int(of(3));\n}\n"
+	for _, d := range c.open(map[string]string{"main.wsp": valid}).diagnostics() {
+		if d.Severity == 1 {
+			t.Errorf("a valid generic match reported: %s", d.Message)
+		}
+	}
+}
+
+func TestHashMethodOfAPrivateTypeIsCallableByGenericCode(t *testing.T) {
+	c := start(t)
+	lib := "public func key<Hashable K>(K k) uint64 => k.hash();\n"
+	main := "import \"lib\";\n\nstruct P {\n\tint x;\n}\n\nfunc (P a) eq(P b) bool => a.x == b.x;\nfunc (P a) hash() uint64 => uint64(a.x);\n\nfunc main() {\n\tuint64 h = lib.key(P{x: 1});\n}\n"
+	s := openSweep(t, c, "main.wsp", map[string]string{"main.wsp": main, "lib/lib.wsp": lib})
+	for _, name := range []string{"main.wsp", "lib/lib.wsp"} {
+		for _, d := range s.errorsOf(name) {
+			t.Errorf("%s: a private type with a hash method was refused: %s", name, d.Message)
+		}
+	}
+}
+
+func TestGenericInlineKeepsTheImportsOfItsOwnFile(t *testing.T) {
+	c := start(t)
+	lib := "import \"std/hash\";\n\npublic struct Box<Hashable K> {\n\tpublic K value;\n}\n\npublic inline func (*Box<K> b) code(K key) uint64 => hash.of(key);\npublic inline func codeFree<Hashable K>(K key) uint64 => hash.of(key);\n"
+	other := "public func unrelated() int => 1;\n"
+	main := "import \"lib\";\n\nfunc main() {\n\tlib.Box<int> b = lib.Box<int>{value: 1};\n\tuint64 x = lib.codeFree(5);\n\tuint64 y = b.code(5);\n}\n"
+	s := openSweep(t, c, "main.wsp", map[string]string{"main.wsp": main, "lib/lib.wsp": lib, "lib/other.wsp": other})
+	for _, name := range []string{"main.wsp", "lib/lib.wsp"} {
+		for _, d := range s.errorsOf(name) {
+			t.Errorf("%s: %s", name, d.Message)
+		}
+	}
+}
+
+func TestBindingsInArmsUsePipesAndCastsToOptional(t *testing.T) {
+	c := start(t)
+	errorsOf := func(src string) []string {
+		var out []string
+		for _, d := range c.open(map[string]string{"main.wsp": src}).diagnostics() {
+			if d.Severity == 1 {
+				out = append(out, d.Message)
+			}
+		}
+		return out
+	}
+	old := "func f(int x) int {\n\tmatch type x {\n\t\tint n => return n;\n\t\t_ => return 0;\n\t}\n}\nfunc main() {}\n"
+	if got := errorsOf(old); len(got) == 0 || !strings.Contains(got[0], "written between pipes") {
+		t.Errorf("the old binding was not refused: %v", got)
+	}
+	current := "func f(int x) int {\n\tmatch type x {\n\t\tint |n| => return n;\n\t\t_ => return 0;\n\t}\n}\nfunc main() {}\n"
+	for _, message := range errorsOf(current) {
+		t.Errorf("the new binding reported: %s", message)
+	}
+
+	pruned := "func f<Hashable K>(K key) bool {\n\tif (?Enum)(key) |e| {\n\t\treturn nothing(e);\n\t}\n\treturn false;\n}\nfunc main() {\n\tbool b = f(3);\n}\n"
+	found := false
+	for _, message := range errorsOf(pruned) {
+		if strings.Contains(message, "identifier nothing not declared") {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("a typo in the branch of a cast that no instance takes was not found")
+	}
+
+	viaInstance := "func f<Hashable K>(K key) bool {\n\tif (?Enum)(key) |e| {\n\t\treturn int(e) > 0;\n\t}\n\treturn false;\n}\nfunc main() {\n\tbool a = f(3);\n\tbool b = f(\"s\");\n}\n"
+	for _, message := range errorsOf(viaInstance) {
+		t.Errorf("the body of a cast that no instance takes was analysed: %s", message)
+	}
+
+	valid := "interface Shape {\n\tfunc area() int;\n}\nstruct Square implements Shape {\n\tint side;\n}\nfunc (*Square s) area() int => s.side;\nfunc f(Shape s) int {\n\tif (?*Square)(s) |q| {\n\t\treturn q.side;\n\t}\n\treturn 0;\n}\nfunc main() {}\n"
+	for _, message := range errorsOf(valid) {
+		t.Errorf("a valid is reported: %s", message)
+	}
+}

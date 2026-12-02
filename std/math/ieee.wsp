@@ -23,6 +23,22 @@ func fromWords(uint high, low) float {
 	return f;
 }
 
+/// Returns the 64 bits of `x` as they are stored in an IEEE 754 double: the sign
+/// in the top bit, then 11 bits of exponent and 52 of fraction. It is a reading of
+/// the bits, not a conversion, so 1.0 gives 0x3FF0000000000000. Two floats that
+/// are equal can have different bits (+0 and -0), and NaN has many.
+public inline func float64bits(float x) uint64 => (*uint64)(&x)@;
+
+/// Returns the float whose IEEE 754 bits are `bits`: the inverse of `float64bits`.
+public inline func float64frombits(uint64 bits) float => (*float)(&bits)@;
+
+/// Returns the 32 bits of `x` as they are stored in an IEEE 754 single: the sign
+/// in the top bit, then 8 bits of exponent and 23 of fraction.
+public inline func float32bits(float32 x) uint32 => (*uint32)(&x)@;
+
+/// Returns the float32 whose IEEE 754 bits are `bits`: the inverse of `float32bits`.
+public inline func float32frombits(uint32 bits) float32 => (*float32)(&bits)@;
+
 /// Returns the largest whole number not greater than `x`. The sign of zero is kept,
 /// and NaN and infinities are returned unchanged.
 public inline func floor<Float T>(T x) T => T(floorCore(float(x)));

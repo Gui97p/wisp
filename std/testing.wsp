@@ -29,7 +29,7 @@ public func report(...args) {
 	if len(args) == 0 => return;
 
 	match type args[0] {
-		string format => {
+		string |format| => {
 			warn(format, args[1..]...);
 			warn("\n");
 		}

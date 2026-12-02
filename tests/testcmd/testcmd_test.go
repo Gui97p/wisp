@@ -344,3 +344,12 @@ func TestSeveralProgramsAndAnExport(t *testing.T) {
 	}
 	expect(t, out, "hello from the tools (core 1.0)")
 }
+
+func TestFailedInterfaceCastSaysWhatItHolds(t *testing.T) {
+	out, code := run(t, "ifacecast", "test")
+	if code != 1 {
+		t.Errorf("exit code %d, want 1:\n%s", code, out)
+	}
+	expect(t, out, "this Shape does not hold a *Square", "ok    cast.test  the right type passes", "1 passed, 1 failed")
+	refuse(t, out, "unwrapped null")
+}

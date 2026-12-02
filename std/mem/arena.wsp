@@ -117,7 +117,7 @@ public func (*Arena a) reset() {
 }
 
 /// Remembers the current position of the arena, to go back to it with `rewind`.
-public inline func (*Arena a) mark() Mark => .{chunk: a.head, used: if a.head | head | => head.used : 0};
+public inline func (*Arena a) mark() Mark => .{chunk: a.head, used: if a.head |head| => head.used : 0};
 
 /// Frees everything allocated after `m` was taken, returning the extra chunks to
 /// the parent. Blocks allocated after the mark are invalid. A mark taken from an
@@ -132,7 +132,7 @@ public func (*Arena a) rewind(Mark m) {
 		c = next;
 	}
 	a.head = m.chunk;
-	if m.chunk | kept | => kept.used = m.used;
+	if m.chunk |kept| => kept.used = m.used;
 }
 
 /// Resizes a block. The block of the last allocation grows or shrinks in place;

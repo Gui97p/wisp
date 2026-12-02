@@ -419,6 +419,7 @@ func (p *Parser) endJump(stmt ast.Statement, line, col int) ast.Statement {
 }
 
 func (p *Parser) parseArrowBody(owner string) (*ast.BlockStmt, bool) {
+	hasCapture := p.arrowCapture
 	p.advance()
 	p.advance()
 	line, col := p.current.Line, p.current.Column
@@ -440,8 +441,12 @@ func (p *Parser) parseArrowBody(owner string) (*ast.BlockStmt, bool) {
 		return nil, false
 	}
 	if _, nested := stmt.(*ast.IfStmt); nested && owner == "if" {
+		help := "join the conditions with &&, or use braces"
+		if hasCapture {
+			help = "the name between pipes only exists in the body, so the second condition cannot be joined with &&: use braces"
+		}
 		p.errorAt(ast.Position{Line: line, Col: col, EndLine: line, EndCol: col + 1}, "the body of an `if c =>` is not another if").
-			WithHelp("join the conditions with &&, or use braces")
+			WithHelp("%s", help)
 		return nil, false
 	}
 
@@ -631,7 +636,9 @@ func (p *Parser) parseIfStatement() ast.Statement {
 	stmt.Condition = cond
 
 	if p.peek.Type == lexer.TOKEN_ARROW {
+		p.arrowCapture = capture != ""
 		body, ok := p.parseArrowBody("if")
+		p.arrowCapture = false
 		if !ok {
 			return nil
 		}

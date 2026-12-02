@@ -432,8 +432,21 @@ func (a *Analyser) boundGuarantees(recv Type, name string) bool {
 				return true
 			}
 		}
+		if name == "hash" && hasBuiltinAtom(expr, "hashable") {
+			return true
+		}
 	}
 	return false
+}
+
+func hasBuiltinAtom(expr *ConstraintExpr, builtin string) bool {
+	found := false
+	walkConstraintAtoms(expr, func(atom *ConstraintExpr) {
+		if atom.Iface != nil && atom.Iface.builtin == builtin {
+			found = true
+		}
+	})
+	return found
 }
 
 func unwrapPointer(t Type) Type {

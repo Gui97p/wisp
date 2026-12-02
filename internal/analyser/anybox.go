@@ -214,7 +214,7 @@ func (a *Analyser) checkBoxedArgs(expr *ast.CallExpr, argTypes []Type, fixed int
 func (a *Analyser) checkTypeCase(expr *ast.BinaryExpr) Type {
 	if !expr.TypeTest {
 		a.errorf(expr, "an any value is inspected with a match on types").
-			WithHelp("write `match type a { int v => ... }`")
+			WithHelp("write `match type a { int |v| => ... }`")
 		return InvalidType{}
 	}
 
@@ -299,7 +299,7 @@ func (a *Analyser) labelType(label ast.Expression) (Type, bool) {
 	}
 
 	a.error(label, "an any value is only compared with a type, in a match").
-		WithHelp("write `match type a { int v => ... }`")
+		WithHelp("write `match type a { int |v| => ... }`")
 	return nil, false
 }
 

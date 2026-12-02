@@ -527,7 +527,7 @@ func TestSwitchTypeSharedBodyInLSP(t *testing.T) {
 	c := start(t)
 	head := "struct Circle {\n\tint radius;\n\tbool visible;\n}\nstruct Square {\n\tint side;\n\tbool visible;\n}\n"
 	body := func(use string) string {
-		return head + "func f(...args) int {\n\tmatch type args[0] {\n\t\t*Circle, *Square s => {\n\t\t\t" + use + "\n\t\t}\n\t\t_ => return 0;\n\t}\n}\n"
+		return head + "func f(...args) int {\n\tmatch type args[0] {\n\t\t*Circle, *Square |s| => {\n\t\t\t" + use + "\n\t\t}\n\t\t_ => return 0;\n\t}\n}\n"
 	}
 
 	t.Run("completion offers only what the types share", func(t *testing.T) {
@@ -685,7 +685,7 @@ func TestConvertingAnInterfaceBackToItsType(t *testing.T) {
 		}
 		return out
 	}
-	if got := errorsOf("func main() {\n\tSquare sq = Square{side: 1};\n\tShape sh = &sq;\n\t?*Square a = (?*Square)(sh);\n\t*Square b = (*Square)(sh);\n}\n"); len(got) != 0 {
+	if got := errorsOf("func main() {\n\tSquare sq = Square{side: 1};\n\tShape sh = &sq;\n\t?*Square a = (?*Square)(sh);\n\t?*Square b = (*Square)(sh);\n\t*Square c = (*Square)(sh)?;\n}\n"); len(got) != 0 {
 		t.Errorf("valid conversions: %v", got)
 	}
 	if got := errorsOf("func main() {\n\tSquare sq = Square{side: 1};\n\tShape sh = &sq;\n\t?*Plain p = (?*Plain)(sh);\n}\n"); len(got) != 1 || !strings.Contains(got[0], "can never be what Shape holds") {
@@ -831,7 +831,7 @@ func fine<T>(Box<T> b) T {
 
 func describe<T>(T v) string {
 	match type v {
-		int i => return "int";
+		int |i| => return "int";
 		_ => return "other";
 	}
 }
@@ -1120,8 +1120,8 @@ func TestInterfaceValuesInLSP(t *testing.T) {
 		{"a method that does not exist", "interface Writer { func write(int n) int; }\nfunc use(Writer w) {\n  w.missing();\n}\nfunc main() {}\n", "interface Writer has no method missing"},
 		{"a field of an interface", "interface Writer { func write(int n) int; }\nfunc use(Writer w) int {\n  return w.total;\n}\nfunc main() {}\n", "has methods and no fields"},
 		{"comparing interface values", "interface Writer { func write(int n) int; }\nfunc same(Writer a, Writer b) bool {\n  return a == b;\n}\nfunc main() {}\n", "is not defined for Writer"},
-		{"a case that can never match", "interface Writer { func write(int n) int; }\nstruct P { int x; }\nfunc use(Writer w) int {\n  match type w {\n    *P p => return p.x;\n    _ => return 0;\n  }\n}\nfunc main() {}\n", "can never be what Writer holds"},
-		{"a case that is not a pointer", "interface Writer { func write(int n) int; }\nstruct B implements Writer { int t; }\nfunc (*B b) write(int n) int { return n; }\nfunc use(Writer w) int {\n  match type w {\n    B b => return b.t;\n    _ => return 0;\n  }\n}\nfunc main() {}\n", "names a pointer to a type"},
+		{"a case that can never match", "interface Writer { func write(int n) int; }\nstruct P { int x; }\nfunc use(Writer w) int {\n  match type w {\n    *P |p| => return p.x;\n    _ => return 0;\n  }\n}\nfunc main() {}\n", "can never be what Writer holds"},
+		{"a case that is not a pointer", "interface Writer { func write(int n) int; }\nstruct B implements Writer { int t; }\nfunc (*B b) write(int n) int { return n; }\nfunc use(Writer w) int {\n  match type w {\n    B |b| => return b.t;\n    _ => return 0;\n  }\n}\nfunc main() {}\n", "names a pointer to a type"},
 	}
 	for _, tc := range cases {
 		p := c.open(map[string]string{"main.wsp": tc.src})
@@ -1136,7 +1136,7 @@ func TestInterfaceValuesInLSP(t *testing.T) {
 		}
 	}
 
-	good := "interface Writer { func write(int n) int; }\ninterface Closer { func close(); }\ninterface WriteCloser { Writer & Closer }\nstruct B implements WriteCloser { int total; }\nfunc (*B b) write(int n) int { b.total += n; return b.total; }\nfunc (*B b) close() { b.total = 0; }\nstruct Log { Writer out; ?Writer backup; }\nfunc emit(Writer w, int n) int { return w.write(n); }\nfunc pick(bool first, Writer a, Writer b) Writer { if first => return a; return b; }\nfunc total(Writer w) int {\n  match type w {\n    *B b => return b.total;\n    _ => return -1;\n  }\n}\nfunc main() {\n  B b;\n  Writer w = &b;\n  WriteCloser wc = &b;\n  wc.close();\n  Log log = Log{out: &b, backup: &b};\n  int r = w.write(1) + emit(&b, 2) + log.out.write(3);\n  Writer chosen = pick(true, &b, &b);\n  int t = total(chosen);\n  [2]Writer pair = .{&b, &b};\n  if log.backup |x| {\n    x.write(1);\n  }\n}\n"
+	good := "interface Writer { func write(int n) int; }\ninterface Closer { func close(); }\ninterface WriteCloser { Writer & Closer }\nstruct B implements WriteCloser { int total; }\nfunc (*B b) write(int n) int { b.total += n; return b.total; }\nfunc (*B b) close() { b.total = 0; }\nstruct Log { Writer out; ?Writer backup; }\nfunc emit(Writer w, int n) int { return w.write(n); }\nfunc pick(bool first, Writer a, Writer b) Writer { if first => return a; return b; }\nfunc total(Writer w) int {\n  match type w {\n    *B |b| => return b.total;\n    _ => return -1;\n  }\n}\nfunc main() {\n  B b;\n  Writer w = &b;\n  WriteCloser wc = &b;\n  wc.close();\n  Log log = Log{out: &b, backup: &b};\n  int r = w.write(1) + emit(&b, 2) + log.out.write(3);\n  Writer chosen = pick(true, &b, &b);\n  int t = total(chosen);\n  [2]Writer pair = .{&b, &b};\n  if log.backup |x| {\n    x.write(1);\n  }\n}\n"
 	p := c.open(map[string]string{"main.wsp": good})
 	for _, d := range p.diagnostics() {
 		if d.Severity == 1 {
@@ -1368,9 +1368,9 @@ func TestCompletionInTypedContexts(t *testing.T) {
 		{"optional return match arm", "func f(Token k) ?Token {\n\treturn match k {\n\t\t.Number => .¦;\n\t\t_ => null;\n\t};\n}\n", tokens},
 		{"variant fields in an arm", "func f(Token k) ?AST {\n\treturn match k {\n\t\t.Number => .Literal{¦};\n\t\t_ => null;\n\t};\n}\n", []string{"value"}},
 		{"member after a line without a semicolon", "func main() {\n\tLit a = .{value: 1.0}\n\ta.¦\n}\n", []string{"value", "node"}},
-		{"binding of a type match arm", "func f(Node n) {\n\tmatch type n {\n\t\t*Lit l => l.¦\n\t\t_ => {}\n\t}\n}\n", []string{"value", "node"}},
-		{"binding of a type match block arm", "func f(Node n) {\n\tmatch type n {\n\t\t*Lit l => {\n\t\t\tl.¦\n\t\t}\n\t\t_ => {}\n\t}\n}\n", []string{"value", "node"}},
-		{"binding of a variant arm", "func f(AST a) {\n\tmatch a {\n\t\t.Literal l => l.¦\n\t\t_ => {}\n\t}\n}\n", []string{"value"}},
+		{"binding of a type match arm", "func f(Node n) {\n\tmatch type n {\n\t\t*Lit |l| => l.¦\n\t\t_ => {}\n\t}\n}\n", []string{"value", "node"}},
+		{"binding of a type match block arm", "func f(Node n) {\n\tmatch type n {\n\t\t*Lit |l| => {\n\t\t\tl.¦\n\t\t}\n\t\t_ => {}\n\t}\n}\n", []string{"value", "node"}},
+		{"binding of a variant arm", "func f(AST a) {\n\tmatch a {\n\t\t.Literal |l| => l.¦\n\t\t_ => {}\n\t}\n}\n", []string{"value"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -2223,7 +2223,7 @@ func TestDiagnosticsKeepTheLineShort(t *testing.T) {
 
 func TestDynamicInterfacesInTheEditor(t *testing.T) {
 	c := start(t)
-	src := "interface Plain {\n\tfunc area() int;\n}\n\nfunc describe(...args) int {\n\tmatch type args[0] {\n\t\tPlain s => return s.area();\n\t\t_ => return 0;\n\t}\n}\n\nfunc main() {\n\tint n = describe(1);\n\tn++;\n}\n"
+	src := "interface Plain {\n\tfunc area() int;\n}\n\nfunc describe(...args) int {\n\tmatch type args[0] {\n\t\tPlain |s| => return s.area();\n\t\t_ => return 0;\n\t}\n}\n\nfunc main() {\n\tint n = describe(1);\n\tn++;\n}\n"
 	var messages []string
 	for _, d := range c.open(map[string]string{"main.wsp": src}).diagnostics() {
 		if d.Severity == 1 {
@@ -2513,7 +2513,7 @@ func TestMatchAndEachErrors(t *testing.T) {
 	c := start(t)
 	cases := []struct{ name, src, want string }{
 		{"each as a value", "func main() {\n\tint n = 3;\n\tint a = each { n > 1 => 1; };\n}\n", "each runs statements and gives no value"},
-		{"each on types", "func main() {\n\tint n = 3;\n\teach type n {\n\t\tint v => n++;\n\t}\n}\n", "use match type here"},
+		{"each on types", "func main() {\n\tint n = 3;\n\teach type n {\n\t\tint |v| => n++;\n\t}\n}\n", "use match type here"},
 		{"the old case word", "func main() {\n\tint n = 3;\n\tmatch n {\n\t\tcase 1 => n++;\n\t}\n}\n", "`case` is gone"},
 		{"the old default word", "func main() {\n\tint n = 3;\n\tmatch n {\n\t\tdefault => n++;\n\t}\n}\n", "`default` is gone"},
 		{"an arm after the last one", "func main() {\n\tint n = 3;\n\tmatch n {\n\t\t_ => n--;\n\t\t2 => n++;\n\t}\n}\n", "nothing can come after it"},

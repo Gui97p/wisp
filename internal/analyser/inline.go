@@ -198,7 +198,7 @@ func (a *Analyser) expandInlineWith(expr *ast.CallExpr, ft *FuncType, force bool
 		a.module = savedModule
 	}
 	a.currentFile = ft.DeclFile
-	restoreFile := ft.Scope.BindFile(&a.currentFile)
+	restoreFile := ft.Scope.bindFiles(&a.currentFile)
 	a.currentReturns, a.currentFallible = ft.Returns, ft.Fallible
 	a.loopFrames, a.yieldFrames, a.untilScope = nil, nil, nil
 	a.currentInline = call

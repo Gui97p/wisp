@@ -1,6 +1,9 @@
 package analyser
 
-import "path/filepath"
+import (
+	"path/filepath"
+	"slices"
+)
 
 type SymbolKind int
 
@@ -175,6 +178,20 @@ func (s *Scope) BindFile(file *string) (restore func()) {
 	saved := s.file
 	s.file = file
 	return func() { s.file = saved }
+}
+
+func (s *Scope) bindFiles(file *string) (restore func()) {
+	var restores []func()
+	for scope := s; scope != nil; scope = scope.parent {
+		if scope.privates != nil || scope == s {
+			restores = append(restores, scope.BindFile(file))
+		}
+	}
+	return func() {
+		for _, restore := range slices.Backward(restores) {
+			restore()
+		}
+	}
 }
 
 func (s *Scope) BoundFile() string {

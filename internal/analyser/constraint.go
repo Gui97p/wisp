@@ -295,6 +295,50 @@ func comparableType(t Type) bool {
 	return false
 }
 
+func hashableProblem(t Type) string {
+	switch v := definedBase(t).(type) {
+	case PrimitiveType:
+		return ""
+	case PointerType:
+		return ""
+	case NamedType:
+		if v.Enum {
+			return ""
+		}
+	case *StructType:
+		if _, ok := structValue(t); ok && hasOperatorMethod(t, "eq", returnsBool) && hasHashMethod(t) {
+			return ""
+		}
+		return fmt.Sprintf("%s needs `func (%s a) eq(%s b) bool` and `func (%s a) hash() uint64` to be hashed", t, t, t, t)
+	}
+	return fmt.Sprintf("%s cannot be hashed: use integers, bool, enums, strings, pointers, or a struct with eq and hash methods", t)
+}
+
+func enumKindProblem(t Type) string {
+	if named, ok := t.(NamedType); ok && named.Enum {
+		return ""
+	}
+	if st, ok := t.(*StructType); ok && st.Sum != nil {
+		return fmt.Sprintf("%s is an enum with data, and Enum is for the ones that are only a number", t)
+	}
+	return fmt.Sprintf("%s is not an enum", t)
+}
+
+func pointerKindProblem(t Type) string {
+	if p, ok := t.(PointerType); ok && !p.Nullable {
+		return ""
+	}
+	if p, ok := t.(PointerType); ok && p.Nullable {
+		return fmt.Sprintf("%s can be null, and Pointer is for pointers that never are: unwrap it first", t)
+	}
+	return fmt.Sprintf("%s is not a pointer", t)
+}
+
+func hasHashMethod(t Type) bool {
+	ft := operatorMethod(t, "hash")
+	return ft != nil && !ft.Fallible && len(ft.Params) == 0 && len(ft.Returns) == 1 && ft.Returns[0].Equals(PrimitiveType{Name: "uint64"})
+}
+
 func orderableType(t Type) bool {
 	switch v := definedBase(t).(type) {
 	case PrimitiveType:
@@ -382,6 +426,15 @@ func (a *Analyser) satisfiesInterface(t Type, i *InterfaceType) string {
 			return ""
 		}
 		return fmt.Sprintf("%s cannot be ordered with <", t)
+	}
+	if i.builtin == "hashable" {
+		return hashableProblem(t)
+	}
+	if i.builtin == "enum" {
+		return enumKindProblem(t)
+	}
+	if i.builtin == "pointer" {
+		return pointerKindProblem(t)
 	}
 	if held, isInterface := t.(*InterfaceType); isInterface {
 		return coverProblem(held, i)

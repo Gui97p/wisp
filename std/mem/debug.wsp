@@ -156,7 +156,7 @@ func (*Debug d) obtain(int n, bool zero) !*void {
 		d.source().free(raw);
 		fail error(errors.Kind.OutOfMemory);
 	};
-	if d.head | first | => first.prev = h;
+	if d.head |first| => first.prev = h;
 	d.head = h;
 	if !zero => fill(dataOf(h), 0xCD, n);
 	fill(dataOf(h) + n, 0xFD, CANARY);
@@ -193,8 +193,8 @@ public func (*Debug d) free(?*void p) {
 	}
 	*Header h = headerOf(block);
 	verifyCanary(h);
-	if h.prev | before | => before.next = h.next : d.head = h.next;
-	if h.next | after | => after.prev = h.prev;
+	if h.prev |before| => before.next = h.next : d.head = h.next;
+	if h.next |after| => after.prev = h.prev;
 	d.untrack(at);
 	h.freed = site();
 	fill(dataOf(h), 0xDD, h.size);

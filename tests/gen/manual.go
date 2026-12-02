@@ -1699,7 +1699,7 @@ public func enumA() int {
 private enum Shape { Circle{int r;}; Square{int s;}; }
 public func sumA() int {
 	Shape s = Shape.Circle{r: 3};
-	return match s { .Circle c => c.r; .Square q => q.s; _ => 0; };
+	return match s { .Circle |c| => c.r; .Square |q| => q.s; _ => 0; };
 }
 
 private type Meters int;
@@ -1736,7 +1736,7 @@ public func enumB() int {
 private enum Shape { Circle{int r;}; Square{int s;}; Dot; }
 public func sumB() int {
 	Shape s = Shape.Square{s: 4};
-	return match s { .Circle c => c.r; .Square q => q.s; _ => 0; };
+	return match s { .Circle |c| => c.r; .Square |q| => q.s; _ => 0; };
 }
 
 private type Meters float;
@@ -3102,8 +3102,8 @@ enum Level {
 
 func (*Shape s) scale(float k) {
     match s {
-        .Circle c => c.radius *= k;
-        .Rect r => {
+        .Circle |c| => c.radius *= k;
+        .Rect |r| => {
             r.w *= k;
             r.h *= k;
         }
@@ -3115,8 +3115,8 @@ func (Shape s) isEmpty() bool => s == .Empty;
 
 func area(Shape s) float {
     match s {
-        .Circle c => return 3.0 * c.radius * c.radius;
-        .Rect r => return r.w * r.h;
+        .Circle |c| => return 3.0 * c.radius * c.radius;
+        .Rect |r| => return r.w * r.h;
         .Empty => return 0;
     }
     return -1;
@@ -3124,8 +3124,8 @@ func area(Shape s) float {
 
 inline func width(Shape s) float {
     return match s {
-        .Circle c => c.radius * 2;
-        .Rect r => r.w;
+        .Circle |c| => c.radius * 2;
+        .Rect |r| => r.w;
         .Empty => 0;
     };
 }
@@ -3140,9 +3140,9 @@ func rect(float w, float h) Shape {
 
 func show(Token t) int {
     match t {
-        .Number n => return n.value;
-        .Word w => return len(w.text);
-        .Pair p => return p.a + p.b;
+        .Number |n| => return n.value;
+        .Word |w| => return len(w.text);
+        .Pair |p| => return p.a + p.b;
         .End => return -1;
     }
     return -2;
@@ -3186,14 +3186,14 @@ func main() {
 
     Shape p = rect(1, 1);
     match &p {
-        .Rect r => r.w = 100;
+        .Rect |r| => r.w = 100;
         _ => {}
     }
     check(width(p) == 100, "switching on a pointer binds a pointer to the data");
 
     Shape q = rect(1, 1);
     match q {
-        .Rect r => r.w = 100;
+        .Rect |r| => r.w = 100;
         _ => {}
     }
     check(width(q) == 1, "switching on a value binds a copy");
@@ -4587,9 +4587,9 @@ func main() ! {
     int total;
     for _, arg in args {
         match type arg {
-            float32 v => total += int(v * 10.0);
-            float64 v => total += int(v);
-            signed v => total += v;
+            float32 |v| => total += int(v * 10.0);
+            float64 |v| => total += int(v);
+            signed |v| => total += v;
         }
     }
     return total;
@@ -10199,7 +10199,7 @@ func pick(int m) Kind {
     };
 }
 
-func is(Kind k, Kind want) bool {
+func same(Kind k, Kind want) bool {
     return k == want;
 }
 
@@ -10216,7 +10216,7 @@ func main() {
     Kind u = Kind.File;
     u = if m == 1 => .File : .Other;
     check(u == Kind.Other, "a ternary infers .Member in an assignment");
-    check(is(Kind.Other, if m == 2 => .Other : .File), "a ternary infers .Member as an argument");
+    check(same(Kind.Other, if m == 2 => .Other : .File), "a ternary infers .Member as an argument");
     check(pick(2) == (if m > 1 => .Dir : .File), "a ternary infers .Member on the side of a comparison");
 }
 `, expected: []string{"a switch expression infers .Member from the declared type", "a switch expression infers .Member from the return type", "a ternary infers .Member from the declared type", "a ternary infers .Member in an assignment", "a ternary infers .Member as an argument", "a ternary infers .Member on the side of a comparison"}},
@@ -10815,7 +10815,7 @@ struct Label {
 
 func shown(...args) int {
     match type args[0] {
-        *Circle, *Square, *Label s => {
+        *Circle, *Square, *Label |s| => {
             if !s.visible {
                 return 0;
             }
@@ -10827,7 +10827,7 @@ func shown(...args) int {
 
 func pick(...args) string {
     return match type args[0] {
-        *Circle, *Square c => if c.visible => "visible" : "hidden";
+        *Circle, *Square |c| => if c.visible => "visible" : "hidden";
         int, string => "plain";
         _ => "other";
     };
@@ -11052,16 +11052,19 @@ func main() {
     }
     check(sq.side == 4, "it is a pointer to the original, not a copy");
 
-    *Disc back = (*Disc)(b);
-    check(back.r == 2 && back == &d, "the asserted form gives the pointer");
+    *Disc back = (*Disc)(b)?;
+    check(back.r == 2 && back == &d, "a ? after the conversion asserts, and gives the pointer");
+    ?*Disc plain = (*Disc)(b);
+    ?*Disc other = (*Disc)(a);
+    check(plain != null && other == null, "the conversion alone gives an optional, null for another type");
 
     check(asSquare(b) == null && asSquare(a) == &sq, "a function can return the optional form");
     let fallback = (?*Square)(b) ?? &sq;
     check(fallback == &sq, "?? gives a default when the type is another");
-    int total = (*Square)(a).area() + (*Disc)(b).area();
+    int total = (*Square)(a)?.area() + (*Disc)(b)?.area();
     check(total == 16 + 12, "the result is usable in an expression");
 }
-`, expected: []string{"the optional form tells the types apart", "the pointer reaches the same object", "it is a pointer to the original, not a copy", "the asserted form gives the pointer", "a function can return the optional form", "?? gives a default when the type is another", "the result is usable in an expression"}},
+`, expected: []string{"the optional form tells the types apart", "the pointer reaches the same object", "it is a pointer to the original, not a copy", "a ? after the conversion asserts, and gives the pointer", "the conversion alone gives an optional, null for another type", "a function can return the optional form", "?? gives a default when the type is another", "the result is usable in an expression"}},
 
 	{dir: "switch_block_exit_arm", src: `func size(int a) int {
     return a;
@@ -12301,8 +12304,8 @@ func (*Counter c) sum(string label, ...args) int {
     int total = 0;
     for _, a in args {
         match type a {
-            signed v => total += v;
-            string v => total += len(v);
+            signed |v| => total += v;
+            string |v| => total += len(v);
         }
     }
     return total + len(label);
@@ -12858,11 +12861,11 @@ func kind(int index, ...args) int {
         int8 => return 8;
         Color => return 77;
         Meters => return 88;
-        signed v => return v + 1000;
+        signed |v| => return v + 1000;
         byte => return 55;
         unsigned => return 2000;
-        string v => return len(v);
-        bool v => return if v => 1 : 0;
+        string |v| => return len(v);
+        bool |v| => return if v => 1 : 0;
         float => return 99;
         _ => return -1;
     }
@@ -12870,11 +12873,11 @@ func kind(int index, ...args) int {
 
 func exact(...args) int {
     match type args[0] {
-        int v => return 1;
-        int16 v => return 2;
-        signed v => return 3;
-        uint v => return 4;
-        unsigned v => return 5;
+        int |v| => return 1;
+        int16 |v| => return 2;
+        signed |v| => return 3;
+        uint |v| => return 4;
+        unsigned |v| => return 5;
         _ => return 0;
     }
 }
@@ -12891,8 +12894,8 @@ func sumInts(string label, ...xs) int {
     int total = 0;
     for _, x in xs {
         match type x {
-            signed v => total += v;
-            string v => total += len(v);
+            signed |v| => total += v;
+            string |v| => total += len(v);
         }
     }
     return total;
@@ -13612,7 +13615,7 @@ func sumInts(...args) int {
     int total;
     for _i, a in args {
         match type a {
-            signed v => total += v;
+            signed |v| => total += v;
             _ => {}
         }
     }
@@ -13632,7 +13635,7 @@ inline func describe(string tag, ...args) string {
         return tag;
     }
     match type args[0] {
-        string first => return first;
+        string |first| => return first;
         _ => return tag;
     }
 }
@@ -14004,6 +14007,473 @@ func main() {
     check(again.z == 9.0 && v.z == 3.0, "assigning a returned Vec3 to an existing one");
 }
 `, expected: []string{"two float32 come back in one register", "three float32 come back in two registers", "four float32 come back in two registers", "float32 and int32 mixed in a struct", "an int32 and a float32 share one register class", "three float64 come back through memory", "a Vec3 goes in and comes out", "a Vec3 built in a local and returned", "a Vec3 inside a larger struct", "calls that return a Vec3 nest", "assigning a returned Vec3 to an existing one"}},
+	{dir: "kind_constraints", src: `enum Color int8 {
+    Red = -2;
+    Green;
+}
+
+struct P {
+    int x;
+}
+
+func (P a) eq(P b) bool => a.x == b.x;
+func (P a) hash() uint64 => uint64(a.x) *% 7;
+
+func mix(uint64 v) uint64 => (v ^ (v >> 33)) *% 0xff51afd7ed558ccd;
+
+func of<Hashable K>(K key) uint64 {
+    match type key {
+        signed => return mix(truncate(uint64, key));
+        unsigned => return mix(uint64(key));
+        bool => return if key => 1 : 2;
+        string => return uint64(len(key));
+        Enum |e| => return mix(truncate(uint64, int(e)));
+        Pointer |p| => return mix(uint64(uint(p)));
+        _ => return mix(key.hash());
+    }
+}
+
+func label<Enum E>(E e) string => e.name();
+func number<Enum E>(E e) int => int(e);
+func sameEnum<Enum E>(E a, E b) bool => a == b;
+func address<Pointer P>(P p) uint => uint(p);
+func samePointer<Pointer P>(P a, P b) bool => a == b;
+
+func kind<T>(T v) string {
+    match type v {
+        Enum |e| => return "enum";
+        Pointer |p| => return "pointer";
+        string => return "string";
+        signed => return "signed";
+        _ => return "other";
+    }
+}
+
+func main() {
+    int n = 5;
+    int m = 6;
+    check(label(Color.Green) == "Green" && number(Color.Red) == -2, "an Enum parameter keeps name and number");
+    check(sameEnum(Color.Red, Color.Red) && !sameEnum(Color.Red, Color.Green), "Enum values compare");
+    check(address(&n) != 0 && samePointer(&n, &n) && !samePointer(&n, &m), "a Pointer parameter compares and gives its address");
+    check(kind(Color.Red) == "enum" && kind(&n) == "pointer" && kind("s") == "string" && kind(3) == "signed" && kind(2.5) == "other", "Enum and Pointer as arms of match type");
+    check(of(Color.Red) != of(Color.Green) && of(&n) != of(&m), "an enum and a pointer hash by their value");
+    check(of(-3) != of(3) && of(true) == 1 && of("abc") == 3 && of(P{x: 2}) == mix(14), "the other hashable types go through their own arms");
+}
+`, expected: []string{"an Enum parameter keeps name and number", "Enum values compare", "a Pointer parameter compares and gives its address", "Enum and Pointer as arms of match type", "an enum and a pointer hash by their value", "the other hashable types go through their own arms"}},
+	{dir: "math_float_bits", src: `import "std/math";
+
+func main() {
+    check(math.float64bits(1.0) == 0x3FF0000000000000 && math.float64bits(2.5) == 0x4004000000000000, "the bits of a float64");
+    check(math.float64bits(-0.0) == 0x8000000000000000 && math.float64bits(0.0) == 0, "the two zeros have different bits");
+    check(math.float64bits(math.inf(1)) == 0x7FF0000000000000 && math.float64bits(math.inf(-1)) == 0xFFF0000000000000, "infinities");
+    check((math.float64bits(math.nan()) >> 52 & 0x7FF) == 0x7FF, "NaN has the exponent all ones");
+    check(math.float32bits(1.0) == 0x3F800000 && math.float32bits(-2.0) == 0xC0000000, "the bits of a float32");
+    check(math.float64frombits(0x4004000000000000) == 2.5 && math.float32frombits(0x3F800000) == 1.0, "bits back to a float");
+    float x = -123.456;
+    float32 y = 0.1;
+    check(math.float64frombits(math.float64bits(x)) == x && math.float32frombits(math.float32bits(y)) == y, "a round trip keeps the value");
+}
+`, expected: []string{"the bits of a float64", "the two zeros have different bits", "infinities", "NaN has the exponent all ones", "the bits of a float32", "bits back to a float", "a round trip keeps the value"}},
+	{dir: "seq_map_basic", src: `import "std/errors";
+import "std/math";
+import "std/mem";
+import "std/seq";
+
+enum Color {
+    Red;
+    Green;
+    Blue;
+}
+
+struct Point {
+    int x, y;
+}
+
+func (Point a) eq(Point b) bool => a.x == b.x && a.y == b.y;
+func (Point a) hash() uint64 => uint64(a.x) *% 31 +% uint64(a.y);
+
+type UserID int;
+
+func main() {
+    seq.Map<int, int> numbers = seq.map<int, int>(mem.heap);
+    check(numbers.len() == 0 && !numbers.has(1) && !numbers.has(1), "a new map is empty");
+    for i in 0..1000 {
+        numbers.set(i, i * 3)!!;
+    }
+    check(numbers.len() == 1000 && (numbers.get(0) ?? -1) == 0 && (numbers.get(999) ?? -1) == 2997 && !numbers.has(1000), "a thousand keys, across several growths");
+    numbers.set(5, -7)!!;
+    check(numbers.len() == 1000 && (numbers.get(5) ?? 0) == -7, "setting a key again replaces its value");
+    check((numbers.remove(5) ?? 0) == -7 && !numbers.has(5) && (numbers.remove(5) ?? 0) == 0 && numbers.len() == 999, "remove gives the value once");
+    numbers.set(5, 50)!!;
+    check((numbers.get(5) ?? -1) == 50 && numbers.len() == 1000, "a removed key can be set again");
+    if numbers.ptr(7) |q| {
+        q@ = 700;
+    }
+    bool missing = false;
+    if numbers.ptr(100000) |q| {
+        missing = true;
+    }
+    check((numbers.get(7) ?? -1) == 700 && !missing, "ptr changes a value in place, and is null for a missing key");
+    numbers.clear();
+    check(numbers.len() == 0 && !numbers.has(7) && !numbers.has(3), "clear empties it");
+    numbers.set(1, 10)!!;
+    check(numbers.len() == 1 && (numbers.get(1) ?? -1) == 10, "a map is usable after clear");
+    numbers.release();
+    check(numbers.len() == 0 && !numbers.has(1), "release leaves an empty map");
+    numbers.set(2, 20)!!;
+    check((numbers.get(2) ?? -1) == 20, "and one that can be used again");
+    numbers.release();
+
+    seq.Map<string, int> words;
+    words.set("one", 1)!!;
+    words.set("two", 2)!!;
+    words.set("one", 11)!!;
+    check(words.len() == 2 && (words.get("one") ?? -1) == 11 && !words.has("three"), "the zero value of a map is ready to use, with string keys");
+    words.release();
+
+    seq.Map<Point, string> points = seq.map<Point, string>(mem.heap);
+    points.set(Point{x: 1, y: 2}, "a")!!;
+    points.set(Point{x: 2, y: 1}, "b")!!;
+    check((points.get(Point{x: 1, y: 2}) ?? "") == "a" && (points.get(Point{x: 2, y: 1}) ?? "") == "b" && !points.has(Point{x: 3, y: 3}), "a struct with eq and hash is a key");
+    points.release();
+
+    seq.Map<Color, int> colors = seq.map<Color, int>(mem.heap);
+    colors.set(.Red, 1)!!;
+    colors.set(.Blue, 3)!!;
+    check((colors.get(.Red) ?? -1) == 1 && (colors.get(.Blue) ?? -1) == 3 && !colors.has(.Green), "an enum is a key");
+    colors.release();
+
+    seq.Map<UserID, int> ids = seq.map<UserID, int>(mem.heap);
+    ids.set(UserID(7), 70)!!;
+    check((ids.get(UserID(7)) ?? -1) == 70 && !ids.has(UserID(8)), "a named integer type is a key");
+    ids.release();
+
+    seq.Map<float, int> floats = seq.map<float, int>(mem.heap);
+    floats.set(2.5, 1)!!;
+    floats.set(2.9, 2)!!;
+    floats.set(-1.5, 3)!!;
+    floats.set(0.0, 4)!!;
+    check((floats.get(2.5) ?? -1) == 1 && (floats.get(2.9) ?? -1) == 2 && (floats.get(-1.5) ?? -1) == 3, "floats that differ are different keys");
+    check((floats.get(-0.0) ?? -1) == 4 && floats.len() == 4, "zero and negative zero are the same key");
+    let refused = floats.set(math.nan(), 9);
+    check(refused == errors.Kind.Invalid && floats.len() == 4 && !floats.has(math.nan()), "a NaN key is refused with Invalid, and nothing is added");
+    floats.release();
+
+    int a = 1;
+    int b = 2;
+    seq.Map<*int, int> pointers = seq.map<*int, int>(mem.heap);
+    pointers.set(&a, 10)!!;
+    pointers.set(&b, 20)!!;
+    check((pointers.get(&a) ?? -1) == 10 && (pointers.get(&b) ?? -1) == 20 && pointers.len() == 2, "a pointer is a key");
+    pointers.release();
+}
+`, expected: []string{"a new map is empty", "a thousand keys, across several growths", "setting a key again replaces its value", "remove gives the value once", "a removed key can be set again", "ptr changes a value in place, and is null for a missing key", "clear empties it", "a map is usable after clear", "release leaves an empty map", "and one that can be used again", "the zero value of a map is ready to use, with string keys", "a struct with eq and hash is a key", "an enum is a key", "a named integer type is a key", "floats that differ are different keys", "zero and negative zero are the same key", "a NaN key is refused with Invalid, and nothing is added", "a pointer is a key"}},
+	{dir: "seq_map_random", src: `import "std/mem";
+import "std/seq";
+
+struct Key {
+    int x;
+}
+
+func (Key a) eq(Key b) bool => a.x == b.x;
+func (Key a) hash() uint64 => uint64(a.x % 7);
+
+func main() {
+    seq.Map<Key, int> m = seq.map<Key, int>(mem.heap);
+    [64]int model;
+    [64]bool present;
+    int size = 0;
+    uint64 x = 88172645463325252;
+    int bad = 0;
+    int iterationBad = 0;
+    for step in 0..30000 {
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        int k = int(x % 64);
+        int op = int((x >> 8) % 4);
+        if op == 0 || op == 3 {
+            m.set(Key{x: k}, step)!!;
+            if !present[k] {
+                size++;
+            }
+            present[k] = true;
+            model[k] = step;
+        } else if op == 1 {
+            let got = m.remove(Key{x: k});
+            if present[k] {
+                if (got ?? -1) != model[k] {
+                    bad++;
+                }
+                present[k] = false;
+                size--;
+            } else if got != null {
+                bad++;
+            }
+        } else {
+            let got = m.get(Key{x: k});
+            if present[k] {
+                if (got ?? -1) != model[k] {
+                    bad++;
+                }
+            } else if got != null {
+                bad++;
+            }
+        }
+        if m.len() != size {
+            bad++;
+        }
+        if step % 5000 == 4999 {
+            int seen = 0;
+            for e in m {
+                if !present[e.key.x] || model[e.key.x] != e.value {
+                    iterationBad++;
+                }
+                seen++;
+            }
+            if seen != size {
+                iterationBad++;
+            }
+        }
+    }
+    check(bad == 0, "30000 random operations agree with a simple model, with keys that collide a lot");
+    check(iterationBad == 0, "iterating gives every key present, once, with its value");
+    m.release();
+}
+`, expected: []string{"30000 random operations agree with a simple model, with keys that collide a lot", "iterating gives every key present, once, with its value"}},
+	{dir: "seq_map_clone_iter", src: `import "std/mem";
+import "std/seq";
+
+func main() {
+    seq.Map<int, int> m = seq.map<int, int>(mem.heap);
+    for i in 0..10 {
+        m.set(i, i * 10)!!;
+    }
+    m.remove(3);
+    m.remove(7);
+
+    int count = 0;
+    int sum = 0;
+    for e in m {
+        count++;
+        sum += e.value;
+    }
+    check(count == 8 && sum == 350, "for over a map gives each entry that is still in it");
+
+    int keys = 0;
+    int values = 0;
+    for k in m.keys() {
+        keys += k;
+    }
+    for v in m.values() {
+        values += v;
+    }
+    check(keys == 35 && values == 350, "keys and values");
+
+    int previous = -1;
+    bool ordered = true;
+    for e in m {
+        if e.key <= previous {
+            ordered = false;
+        }
+        previous = e.key;
+    }
+    check(ordered, "entries come in the order they were put in");
+
+    m.set(3, 30)!!;
+    int last = -1;
+    for e in m {
+        last = e.key;
+    }
+    check(last == 3, "a key put back after a remove comes last");
+
+    seq.Map<int, int> c = m.clone()!!;
+    check(c.len() == m.len() && (c.get(5) ?? -1) == 50 && !c.has(7), "a clone has the same entries");
+    for i in 100..200 {
+        c.set(i, i)!!;
+    }
+    check(c.len() == 109 && (c.get(150) ?? -1) == 150 && (c.get(5) ?? -1) == 50, "a clone can grow");
+    check(m.len() == 9 && !m.has(150), "and the original is not touched");
+    c.release();
+
+    seq.Map<int, int> empty = seq.map<int, int>(mem.heap);
+    seq.Map<int, int> copy = empty.clone()!!;
+    check(copy.len() == 0 && !copy.has(1), "a clone of an empty map is empty");
+    copy.set(1, 1)!!;
+    check((copy.get(1) ?? -1) == 1, "and it works");
+    copy.release();
+
+    seq.Map<int, int> room = seq.map<int, int>(mem.heap);
+    room.reserve(1000)!!;
+    for i in 0..1000 {
+        room.set(i, i)!!;
+    }
+    check(room.len() == 1000 && (room.get(999) ?? -1) == 999, "reserve makes room for the entries that come");
+    room.release();
+    m.release();
+}
+`, expected: []string{"for over a map gives each entry that is still in it", "keys and values", "entries come in the order they were put in", "a key put back after a remove comes last", "a clone has the same entries", "a clone can grow", "and the original is not touched", "a clone of an empty map is empty", "and it works", "reserve makes room for the entries that come"}},
+	{dir: "seq_set_basic", src: `import "std/mem";
+import "std/seq";
+
+func main() {
+    seq.Set<string> s = seq.set<string>(mem.heap);
+    s.add("a")!!;
+    s.add("b")!!;
+    s.add("a")!!;
+    check(s.len() == 2 && s.has("a") && s.has("b") && !s.has("z"), "adding twice keeps one");
+    check(s.remove("a") && !s.remove("a") && s.len() == 1 && !s.has("a"), "remove tells whether it was there");
+    s.add("c")!!;
+    int total = 0;
+    int items = 0;
+    for x in s {
+        total += len(x);
+        items++;
+    }
+    check(items == 2 && total == 2, "for gives each member");
+    s.clear();
+    check(s.len() == 0 && !s.has("b"), "clear empties it");
+    s.release();
+
+    seq.Set<int> numbers = seq.set<int>(mem.heap);
+    for i in 0..500 {
+        numbers.add(i % 100)!!;
+    }
+    check(numbers.len() == 100 && numbers.has(99) && !numbers.has(100), "a set of integers keeps each once");
+    numbers.release();
+}
+`, expected: []string{"adding twice keeps one", "remove tells whether it was there", "for gives each member", "clear empties it", "a set of integers keeps each once"}},
+	{dir: "hash_of", src: `import "std/hash";
+
+type UserID int;
+type Tag string;
+type Flag bool;
+
+enum Color {
+    Red;
+    Green;
+}
+
+struct Point {
+    int x, y;
+}
+
+func (Point a) eq(Point b) bool => a.x == b.x && a.y == b.y;
+func (Point a) hash() uint64 => hash.combine(hash.of(a.x), hash.of(a.y));
+
+func spread(int step) int {
+    [1024]bool used;
+    int distinct = 0;
+    for i in 0..4096 {
+        int slot = int(hash.of(i * step) & 1023);
+        if !used[slot] {
+            used[slot] = true;
+            distinct++;
+        }
+    }
+    return distinct;
+}
+
+func main() {
+    int n = 5;
+    check(hash.of(7) == hash.of(7) && hash.of(7) != hash.of(8) && hash.of(-1) != hash.of(1), "integers hash by value, and a sign matters");
+    check(hash.of(UserID(4)) == hash.of(4) && hash.of(Tag("ab")) == hash.of("ab") && hash.of(Flag(true)) == hash.of(true), "a named type hashes like the type under it");
+    check(hash.of("abc") != hash.of("abd") && hash.of("") != hash.of("a") && hash.of("ab") != hash.of("ba"), "strings hash by their bytes, in order");
+    check(hash.of(2.5) != hash.of(2.9) && hash.of(0.0) == hash.of(-0.0) && hash.of(-1.5) != hash.of(1.5), "floats hash by their bits, with the two zeros alike");
+    check(hash.of(Color.Red) != hash.of(Color.Green) && hash.of(true) != hash.of(false), "enums and booleans");
+    check(hash.of(&n) == hash.of(&n) && hash.of(&n) != 0, "a pointer hashes by its address");
+    check(hash.of(Point{x: 1, y: 2}) == hash.of(Point{x: 1, y: 2}) && hash.of(Point{x: 1, y: 2}) != hash.of(Point{x: 2, y: 1}), "a struct combines its fields, and order matters");
+    check(hash.combine(1, 2) != hash.combine(2, 1) && hash.bytes([]byte("abc")) == hash.of("abc"), "combine is not symmetric, and bytes agrees with strings");
+    check(spread(1) > 900 && spread(16) > 900 && spread(1024) > 900, "sequential keys and keys that step by 16 or 1024 spread over the table");
+}
+`, expected: []string{"integers hash by value, and a sign matters", "a named type hashes like the type under it", "strings hash by their bytes, in order", "floats hash by their bits, with the two zeros alike", "enums and booleans", "a pointer hashes by its address", "a struct combines its fields, and order matters", "combine is not symmetric, and bytes agrees with strings", "sequential keys and keys that step by 16 or 1024 spread over the table"}},
+	{dir: "optional_cast", src: `import "std/math";
+
+interface Shape {
+    func area() int;
+}
+
+struct Square implements Shape {
+    int side;
+}
+
+struct Disk implements Shape {
+    int radius;
+}
+
+func (*Square s) area() int => s.side * s.side;
+func (*Disk d) area() int => d.radius * d.radius * 3;
+
+func sideOf(Shape s) int {
+    if (*Square)(s) |q| {
+        return q.side;
+    } else {
+        return -1;
+    }
+}
+
+func isNan<T>(T key) bool {
+    if (?math.Float)(key) |f| {
+        return math.isNaN(f);
+    }
+    return false;
+}
+
+func kind<T>(T key) int {
+    if (?math.Float)(key) |f| {
+        return 1;
+    } else if (?math.Signed)(key) |n| {
+        return 2;
+    } else if (?string)(key) |text| {
+        return 3;
+    }
+    return 0;
+}
+
+func total(...args) int {
+    int sum = 0;
+    for arg in args {
+        if (?int)(arg) |n| => sum += n;
+        if (?string)(arg) |s| => sum += len(s);
+    }
+    return sum;
+}
+
+func main() {
+    Square q = Square{side: 3};
+    Disk d = Disk{radius: 2};
+    Shape a = &q;
+    Shape b = &d;
+    check(sideOf(a) == 3 && sideOf(b) == -1, "a cast of an interface value gives an optional, tested with |q|");
+    ?*Square first = (*Square)(a);
+    ?*Square second = (*Square)(b);
+    check(first != null && second == null, "null when the interface holds another type");
+    *Square chosen = (?*Square)(b) ?? &q;
+    check(chosen.side == 3, "?? gives a default");
+    *Square sure = (*Square)(a)?;
+    check(sure.side == 3, "a ? after the cast says it has to be there");
+
+    int whole = 5;
+    ?int same = (?int)(whole);
+    ?uint8 fits = (?uint8)(whole);
+    ?uint8 big = (?uint8)(300);
+    ?uint8 negative = (?uint8)(-1);
+    ?int8 small = (?int8)(-5);
+    ?uint64 unsigned = (?uint64)(whole);
+    uint64 huge = 18446744073709551615;
+    ?int64 limit = (?int64)(huge);
+    check((same ?? -1) == 5 && (fits ?? 99) == 5 && (small ?? 99) == -5, "a number that fits comes through");
+    check((big ?? 99) == 99 && (negative ?? 99) == 99, "a number that does not fit is null, instead of stopping the program");
+    check((unsigned ?? 0) == 5, "an int to an unsigned one");
+    check((limit ?? 7) == 7, "an unsigned that is too big for a signed one");
+    ?float widened = (?float)(whole);
+    check((widened ?? -1.0) == 5.0, "an integer becomes a float");
+
+    check(isNan(math.nan()) && !isNan(2.5) && !isNan(7) && !isNan("x"), "in a generic, a cast to a family runs the body only where the type belongs to it");
+    check(kind(1.5) == 1 && kind(7) == 2 && kind("s") == 3 && kind(true) == 0, "a chain of casts over a family, a type and the rest");
+    check(total(5, "abc", 2.5, 10) == 18, "a cast of an untyped argument tests its type");
+}
+`, expected: []string{"a cast of an interface value gives an optional, tested with |q|", "null when the interface holds another type", "?? gives a default", "a ? after the cast says it has to be there", "a number that fits comes through", "a number that does not fit is null, instead of stopping the program", "an int to an unsigned one", "an unsigned that is too big for a signed one", "an integer becomes a float", "in a generic, a cast to a family runs the body only where the type belongs to it", "a chain of casts over a family, a type and the rest", "a cast of an untyped argument tests its type"}},
 	{dir: "variadic_spread", src: `func total(int base, int ...rest) int {
     int sum = base;
     for _i, v in rest {
@@ -14403,12 +14873,12 @@ type Op<T> (T, T) => T;
 
 func describe(...args) string {
     match type args[0] {
-        *Box<int> b => return "box of int";
-        *Box<string> b => return "box of string";
-        Id<int> i => return "id of int";
-        Id<int64> j => return "id of int64";
-        UserID u => return "user id";
-        int n => return "plain int";
+        *Box<int> |b| => return "box of int";
+        *Box<string> |b| => return "box of string";
+        Id<int> |i| => return "id of int";
+        Id<int64> |j| => return "id of int64";
+        UserID |u| => return "user id";
+        int |n| => return "plain int";
         _ => return "other";
     }
 }
@@ -14493,7 +14963,7 @@ func (*Maybe<T> m) isJust() bool {
 
 func (*Maybe<T> m) orElse(T fallback) T {
     match m {
-        .Just j => return j.value;
+        .Just |j| => return j.value;
         _ => return fallback;
     }
 }
@@ -14507,8 +14977,8 @@ func divide(int a, int b) Result<int, string> {
 
 func text(Result<int, string> r) string {
     return match r {
-        .Ok o => "ok";
-        .Fail f => f.reason;
+        .Ok |o| => "ok";
+        .Fail |f| => f.reason;
     };
 }
 
@@ -14523,15 +14993,15 @@ func (*Slots<T, N> s) capacity() int {
 
 func (*Slots<T, N> s) first(T fallback) T {
     match s {
-        .Full f => return f.items[0];
+        .Full |f| => return f.items[0];
         _ => return fallback;
     }
 }
 
 func which(...args) string {
     match type args[0] {
-        *Maybe<int> m => return "maybe of int";
-        *Maybe<string> m => return "maybe of string";
+        *Maybe<int> |m| => return "maybe of int";
+        *Maybe<string> |m| => return "maybe of string";
         _ => return "other";
     }
 }
@@ -14949,9 +15419,9 @@ struct Q { int z; }
 
 func hashOf<K>(K k) uint {
     match type k {
-        Number n => return uint(n);
-        string s => return uint(len(s));
-        Hashable h => return h.hash();
+        Number |n| => return uint(n);
+        string |s| => return uint(len(s));
+        Hashable |h| => return h.hash();
         _ => return 999;
     }
 }
@@ -15789,8 +16259,8 @@ func fetch(Source<int> s) int {
 
 func which(Measure m) int {
     match type m {
-        *Rect r => return r.side;
-        *Disk d => return d.radius + 1000;
+        *Rect |r| => return r.side;
+        *Disk |d| => return d.radius + 1000;
         _ => return -1;
     }
 }
@@ -15839,17 +16309,17 @@ func main() {
 
 func (*Wrapper<T> w) describe() string {
     match type w.value {
-        int n => return "int";
-        string s => return s;
-        float f => return "float";
+        int |n| => return "int";
+        string |s| => return s;
+        float |f| => return "float";
         _ => return "other";
     }
 }
 
 func twice<T>(T x) T {
     match type x {
-        signed v => return x + x;
-        string s => return x;
+        signed |v| => return x + x;
+        string |s| => return x;
         _ => return x;
     }
 }
@@ -15875,8 +16345,8 @@ func bytesOf<T>() int {
 
 func label<T>(T x) string {
     return match type x {
-        string s => s;
-        int n => "number";
+        string |s| => s;
+        int |n| => "number";
         _ => "other";
     };
 }
@@ -16993,8 +17463,8 @@ func (*Structural s) area() int => 1000;
 
 func shapeArea(...args) int {
     match type args[0] {
-        shapes.Shape s => return s.area();
-        int n => return -n;
+        shapes.Shape |s| => return s.area();
+        int |n| => return -n;
         string => return -1;
         _ => return 0;
     }
@@ -17003,15 +17473,15 @@ func shapeArea(...args) int {
 func kinds(...args) int {
     int total = 0;
     match type args[0] {
-        shapes.Shape s => total += s.area();
+        shapes.Shape |s| => total += s.area();
         _ => total += 0;
     }
     match type args[0] {
-        shapes.Named n => total += n.tag();
+        shapes.Named |n| => total += n.tag();
         _ => total += 0;
     }
     match type args[0] {
-        Local l => total += l.local();
+        Local |l| => total += l.local();
         _ => total += 0;
     }
     return total;
@@ -18783,8 +19253,8 @@ func describe(...args) int {
     int seen = 0;
     for _, arg in args {
         match type arg {
-            signed v => seen += v;
-            Error v => {
+            signed |v| => seen += v;
+            Error |v| => {
                 if v == null {
                     check(true, "a null error is held as null");
                 } else {

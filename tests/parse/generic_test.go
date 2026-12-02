@@ -191,8 +191,8 @@ func f() {
 	Maybe<int> a = Maybe<int>.Just{value: 1};
 	Maybe<int> b = Maybe<int>.Nothing;
 	match type x {
-		Id<int> i => return;
-		*Maybe<int> m => return;
+		Id<int> |i| => return;
+		*Maybe<int> |m| => return;
 	}
 }
 `)

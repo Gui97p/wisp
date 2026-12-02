@@ -185,6 +185,9 @@ func (a *Analyser) checkIfStmt(stmt *ast.IfStmt) {
 		defer a.popLoop()
 	}
 
+	if stmt.Capture != "" && a.captureIsAbsent(stmt) {
+		a.pruneAbsentCapture(stmt)
+	}
 	if stmt.Capture != "" {
 		a.lowerCapture(stmt)
 	}
@@ -380,6 +383,13 @@ func (a *Analyser) checkLoopStmt(stmt *ast.LoopStmt) {
 
 func (a *Analyser) checkVarStmt(stmt *ast.VarStmt) {
 	a.checkVarsAndValues(stmt, stmt.Vars, stmt.Values, VAR)
+	if len(stmt.Vars) == 1 && len(stmt.Values) == 1 && strings.HasPrefix(stmt.Vars[0].Name, "__wisp_capture_") {
+		conv, isConv := stmt.Values[0].(*ast.ConvExpr)
+		if a.absentCaptures == nil {
+			a.absentCaptures = map[string]bool{}
+		}
+		a.absentCaptures[stmt.Vars[0].Name] = isConv && a.info.StaticAbsent[conv]
+	}
 }
 
 func (a *Analyser) checkConstStmt(stmt *ast.ConstStmt) {

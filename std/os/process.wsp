@@ -96,7 +96,7 @@ public func runExitHooks() {
 	running = true;
 	loop pending > 0 {
 		pending--;
-		if hooks[pending].run | hook | => hook();
+		if hooks[pending].run |hook| => hook();
 	}
 	running = false;
 }

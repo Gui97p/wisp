@@ -18,16 +18,17 @@
 // ---------------------------------------------------------------------------
 //
 // `match type args[i] { ... }` dispatches on the type of the value, and each
-// arm names it with the type it matched: `int v =>` gives a `v` that is an
-// `int`, `string s =>` an `s` that is a `string`. The name is optional,
+// arm names it with the type it matched: `int |v| =>` gives a `v` that is an
+// `int`, `string |s| =>` an `s` that is a `string`. The name is written between pipes,
+// like every other name that a condition produces (`if x |v|`, `?? |e|`), and it is optional:
 // `bool =>` just tests. `_` runs for anything else and has no name.
 //
 // An arm is exactly the type it names, so `int` is only `int`, and `int8`,
 // `Color` (an enum) or `Meters` (a type of your own, such as `type Meters int`)
 // are each their own arm, in any order.
 //
-// Two groups cover the integers that arrive in any size: `signed v` matches
-// every signed integer and `unsigned v` every unsigned one, and `v` is an `int`
+// Two groups cover the integers that arrive in any size: `signed |v|` matches
+// every signed integer and `unsigned |v|` every unsigned one, and `v` is an `int`
 // or a `uint`. A group is the one thing that depends on order: put a specific
 // arm before the group that contains it. `signed` and
 // `unsigned` are not reserved words, a type of your own may use them.
@@ -44,9 +45,9 @@ func describe(...args) int {
 	for _, arg in args {
 		match type arg {
 			Color => total += 100;
-			signed v => total += v;
-			string v => total += len(v);
-			bool v => total += if v => 1 : 0;
+			signed |v| => total += v;
+			string |v| => total += len(v);
+			bool |v| => total += if v => 1 : 0;
 		}
 	}
 	return total;

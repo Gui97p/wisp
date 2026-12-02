@@ -1316,6 +1316,10 @@ func (a *Analyser) pruneTypeSwitch(stmt *ast.IfStmt) bool {
 		}
 	}
 
+	if a.phantomBuilding && a.currentInline == nil {
+		a.shadowSkippedArms(stmt, chosen, subjectExpr)
+	}
+
 	line, col := stmt.Position()
 	endLine, endCol := stmt.EndPosition()
 	cond := &ast.BoolLiteral{Value: chosen != nil}
@@ -1339,6 +1343,58 @@ func (a *Analyser) pruneTypeSwitch(stmt *ast.IfStmt) bool {
 	stmt.Else = nil
 	stmt.SwitchLink, stmt.SwitchDefault = false, false
 	return true
+}
+
+func (a *Analyser) shadowSkippedArms(stmt *ast.IfStmt, chosen *ast.BlockStmt, subject *ast.IdentLiteral) {
+	arm := stmt
+	for arm != nil {
+		tests, isTest := typeTests(arm.Condition)
+		if !isTest {
+			return
+		}
+		if arm.Then != chosen {
+			a.shadowArm(arm.Then, tests[0].Bind, subject)
+		}
+		next, linked := arm.Else.(*ast.BlockStmt)
+		switch {
+		case arm.Else == nil:
+			return
+		case linked && len(next.Statements) == 1 && isSwitchLink(next.Statements[0]):
+			arm = next.Statements[0].(*ast.IfStmt)
+		default:
+			if linked && next != chosen {
+				a.shadowArm(next, nil, subject)
+			}
+			return
+		}
+	}
+}
+
+func (a *Analyser) shadowArm(body *ast.BlockStmt, bind *ast.TypeBind, subject *ast.IdentLiteral) {
+	if body == nil {
+		return
+	}
+	clone := ast.Clone(body, ast.CloneOptions{})
+	block := &ast.BlockStmt{Statements: clone.Statements}
+	block.SetPos(body.Position())
+	block.SetEndPos(body.EndPosition())
+	if bind != nil {
+		value := ast.Clone(subject, ast.CloneOptions{})
+		decl := &ast.VarStmt{Vars: []ast.Param{{Name: bind.Name, Line: bind.Line, Col: bind.Col, EndLine: bind.EndLine, EndCol: bind.EndCol}}, Values: []ast.Expression{value}}
+		decl.SetPos(bind.Line, bind.Col)
+		decl.SetEndPos(bind.EndLine, bind.EndCol)
+		block.Statements = append([]ast.Statement{decl}, block.Statements...)
+	}
+
+	before := len(a.errors)
+	a.checkBlock(block)
+	kept := a.errors[:before]
+	for _, d := range a.errors[before:] {
+		if d.Severity == diag.SeverityError && (strings.Contains(d.Message, "not declared in this scope") || strings.HasPrefix(d.Message, "unknown type")) {
+			kept = append(kept, d)
+		}
+	}
+	a.errors = kept
 }
 
 func (a *Analyser) pruneTypeSwitchExpr(expr *ast.SwitchExpr) Type {

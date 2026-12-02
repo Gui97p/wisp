@@ -8,6 +8,8 @@
 // `List<string>` are two different structs, as if each had been written by hand.
 // The comment at the end of a line shows the value that line gives.
 
+import "std/math";
+
 // ---------------------------------------------------------------------------
 // 1. What a type parameter is promised to have
 // ---------------------------------------------------------------------------
@@ -149,13 +151,13 @@ func rings() {
 //
 // `match type` on a value that is not an `any` is decided by the compiler: each
 // copy keeps only the arm of its own type, and the other arms are not even
-// analysed, so an arm may do what only its type can do. `signed v` and
-// `unsigned v` stand for every integer of that kind.
+// analysed, so an arm may do what only its type can do. `signed |v|` and
+// `unsigned |v|` stand for every integer of that kind.
 
 func describe<T>(T value) string {
 	match type value {
-		string text => return text;
-		signed _number => return "an integer";
+		string |text| => return text;
+		signed |_number| => return "an integer";
 		bool => return "a bool";
 		_ => return "something else";
 	}
@@ -173,7 +175,27 @@ func bytesOf<T>() int {
 	};
 }
 
+// When only one case matters, a cast to an optional type is shorter than a `match
+// type`: `if (?T)(x) |v|` runs the block when `x` can be a `T`, with `v` named
+// between pipes as in any other condition, and it takes an `else`. In a generic
+// function the test is made by the compiler for a family of types such as
+// `math.Float`, `math.Signed`, `Enum` or `Pointer`: the block exists only in the
+// copies where the type belongs to the family, and it may use what only that
+// kind of type has: here, what a float has. A family is not a type of value, so
+// there is no conversion to it: the cast is only a test, and `v` is `x` itself.
+// A cast to a type that is not a family, such as `(?float)(x)`, converts instead.
+
+func isNaN<T>(T x) bool {
+	if (?math.Float)(x) |f| {
+		return f != f;
+	}
+	return false;
+}
+
 func choosing() {
+	bool nan = isNaN(math.nan());  // true
+	bool notNan = isNaN(2.5);  // false
+	bool whole = isNaN(7);  // false
 	string text = describe("text");  // "text"
 	string integer = describe(42);  // "an integer"
 	string flag = describe(true);  // "a bool"
@@ -215,7 +237,7 @@ enum Maybe<T> {
 
 func (*Maybe<T> m) orElse(T fallback) T {
 	match m {
-		.Just j => return j.value;
+		.Just |j| => return j.value;
 		_ => return fallback;
 	}
 }

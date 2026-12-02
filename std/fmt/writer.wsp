@@ -228,15 +228,15 @@ public func format(io.Writer out, string pattern, ...args) !int {
 		bool ok;
 		Error bad = error(FormatError.WrongType);
 		match type args[argIndex] {
-			Display v => ok = w.putDisplay(v, s)!;
-			signed v => ok = w.putInt(v, s)!;
-			unsigned v => ok = w.putUint(v, s)!;
-			bool v => ok = w.putBool(v, s)!;
-			string v => ok = w.putString(v, s)!;
-			*void v => ok = w.putPointer(v, s)!;
-			float64 v => ok = w.putFloat(v, s, false)!;
-			float32 v => ok = w.putFloat(v, s, true)!;
-			Error v => ok = w.putError(v, s)!;
+			Display |v| => ok = w.putDisplay(v, s)!;
+			signed |v| => ok = w.putInt(v, s)!;
+			unsigned |v| => ok = w.putUint(v, s)!;
+			bool |v| => ok = w.putBool(v, s)!;
+			string |v| => ok = w.putString(v, s)!;
+			*void |v| => ok = w.putPointer(v, s)!;
+			float64 |v| => ok = w.putFloat(v, s, false)!;
+			float32 |v| => ok = w.putFloat(v, s, true)!;
+			Error |v| => ok = w.putError(v, s)!;
 			null => ok = w.putString("null", s)!;
 			_ => bad = error(FormatError.UnsupportedType);
 		}
