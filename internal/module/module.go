@@ -463,8 +463,13 @@ func loadModule(path, dir string, files []string, overrides map[string][]byte) *
 		mod.Files = append(mod.Files, program)
 		mod.Buffers = append(mod.Buffers, buffer)
 
-		if p.HasErrors() {
-			failure := &SourceError{Path: f, Buffer: buffer, Errors: p.Errors()}
+		parseErrors := p.Errors()
+		if program.Target == "" || target.MatchesText(currentTarget(), program.Target) {
+			resolveEmbeds(f, program, &parseErrors)
+		}
+
+		if parseErrors.HasErrors() {
+			failure := &SourceError{Path: f, Buffer: buffer, Errors: parseErrors}
 			mod.ParseErrors = append(mod.ParseErrors, failure)
 			if mod.ParseError == nil {
 				mod.ParseError = failure

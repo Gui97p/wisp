@@ -57,6 +57,17 @@ type Program struct {
 	Allow        []string
 	Allowed      map[string]map[string]bool
 	Doc          string
+	Embeds       []Embed
+}
+
+type Embed struct {
+	Name    string
+	Path    string
+	Limit   int64
+	Public  bool
+	At      Position
+	PathAt  Position
+	LimitAt Position
 }
 
 func (p *Program) Tree(indent string) string {

@@ -3,6 +3,7 @@ package parser
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/Gui97p/wisp/internal/ast"
@@ -18,6 +19,7 @@ type Directive struct {
 var Directives = []Directive{
 	{Name: "target", Doc: "Restricts the file to the targets that match the expression that follows, such as #target x64 & linux."},
 	{Name: "standalone", Doc: "Makes the file a module of its own, imported by its path, instead of one of the files that make the module of its folder."},
+	{Name: "embed", Doc: "Puts the bytes of a file in a constant string at compile time: #embed LOGO \"logo.txt\". Write public before the name to share it with the other modules. The path is relative to this file. `limit` is the most bytes the file may have, and the compilation stops when it has more: #embed DATA \"data.bin\" limit 4096. Without it the limit is 16 MB."},
 	{Name: "allow", Doc: "Turns off warnings in this file, by name: #allow unused_variables, dead_code. The names are unused_variables, unused_imports, dead_code, unreachable_code, redundant_arrow, large_locals, and warnings for every warning."},
 }
 
@@ -230,6 +232,11 @@ func (p *Parser) parseDirectives(program *ast.Program) {
 
 		if name == "allow" {
 			p.parseAllow(program, line)
+			continue
+		}
+
+		if name == "embed" {
+			p.parseEmbed(program, line)
 			continue
 		}
 
@@ -453,4 +460,49 @@ func (p *Parser) finishNative(decl *ast.FuncDecl) *ast.FuncDecl {
 	decl.Body = body
 	decl.Native = true
 	return decl
+}
+
+func (p *Parser) parseEmbed(program *ast.Program, line int) {
+	fail := func(message string) {
+		p.errorAt(p.currentAt(), "%s", message)
+		p.skipLine(line)
+		p.advance()
+	}
+	public := false
+	if p.peek.Type == lexer.TOKEN_PUBLIC && p.peek.Line == line {
+		public = true
+		p.advance()
+	}
+	if p.peek.Type != lexer.TOKEN_IDENT || p.peek.Line != line {
+		fail("#embed takes a name and a path, as in #embed LOGO \"logo.txt\"")
+		return
+	}
+	p.advance()
+	embed := ast.Embed{Name: p.current.Literal, At: p.currentAt(), Public: public}
+	if p.peek.Type != lexer.TOKEN_STRING_LITERAL || p.peek.Line != line {
+		fail("#embed takes a name and a path, as in #embed LOGO \"logo.txt\"")
+		return
+	}
+	p.advance()
+	embed.Path, embed.PathAt = p.current.Literal, p.currentAt()
+	if p.peek.Type == lexer.TOKEN_IDENT && p.peek.Line == line && p.peek.Literal == "limit" {
+		p.advance()
+		if p.peek.Type != lexer.TOKEN_INT_LITERAL || p.peek.Line != line {
+			fail("limit takes the most bytes the file may have, as in limit 4096")
+			return
+		}
+		p.advance()
+		limit, err := strconv.ParseInt(strings.ReplaceAll(p.current.Literal, "_", ""), 0, 64)
+		if err != nil || limit < 0 {
+			fail("the limit of an #embed is a number of bytes")
+			return
+		}
+		embed.Limit, embed.LimitAt = limit, p.currentAt()
+	}
+	if p.peek.Line == line && p.peek.Type != lexer.TOKEN_EOF {
+		p.errorAt(p.currentAt(), "expected the end of the line after #embed")
+		p.skipLine(line)
+	}
+	program.Embeds = append(program.Embeds, embed)
+	p.advance()
 }

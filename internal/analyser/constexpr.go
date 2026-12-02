@@ -696,13 +696,14 @@ func (a *Analyser) evalIndex(e *ast.IndexExpr) (ConstValue, bool) {
 		}
 		return base.Elems[i], true
 	case ConstString:
-		if i < 0 || i >= int64(len(base.Str)) {
+		text := stringBytes(base.Str)
+		if i < 0 || i >= int64(len(text)) {
 			if !a.quiet && a.staticVars != nil {
-				a.errorf(e, "index %d is out of range: the string has %d bytes", i, len(base.Str))
+				a.errorf(e, "index %d is out of range: the string has %d bytes", i, len(text))
 			}
 			return ConstValue{}, false
 		}
-		return constInt(big.NewInt(int64(base.Str[i]))), true
+		return constInt(big.NewInt(int64(text[i]))), true
 	}
 	return ConstValue{}, false
 }
@@ -735,7 +736,7 @@ func (a *Analyser) evalLen(e *ast.CallExpr) (ConstValue, bool) {
 	}
 	switch value.Kind {
 	case ConstString:
-		return constInt(big.NewInt(int64(len(value.Str)))), true
+		return constInt(big.NewInt(int64(len(stringBytes(value.Str))))), true
 	case ConstArray:
 		return constInt(big.NewInt(int64(len(value.Elems)))), true
 	}
