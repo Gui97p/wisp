@@ -400,7 +400,12 @@ func paramHoverText(param *ast.Param, owner ast.Node, idx int, program *ast.Prog
 		if _, isFunc := owner.(*ast.FuncDecl); isFunc {
 			doc = "Parameter."
 		}
-		return renderDoc(fmt.Sprintf("%s %s", param.Type.String(), param.Name), doc)
+		name := param.Name
+		if loweredResultName(name) {
+			name = "_"
+			doc = "The result of the function, which has no name."
+		}
+		return renderDoc(fmt.Sprintf("%s %s", param.Type.String(), name), doc)
 	}
 	for _, sym := range info.VarSymbols[owner] {
 		if sym.Name == param.Name && sym.Line == param.Line && sym.Col == param.Col {

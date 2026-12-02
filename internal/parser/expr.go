@@ -721,6 +721,9 @@ func (p *Parser) parseLiteralElements() ([]ast.Expression, ast.Expression, bool)
 			break
 		}
 		p.advance()
+		if p.peek.Type == lexer.TOKEN_RBRACE {
+			break
+		}
 	}
 	if !p.expect(lexer.TOKEN_RBRACE) {
 		return nil, nil, false
@@ -796,6 +799,9 @@ func (p *Parser) parseAnonLiteral() ast.Expression {
 			break
 		}
 		p.advance()
+		if p.peek.Type == lexer.TOKEN_RBRACE {
+			break
+		}
 	}
 	if !p.expect(lexer.TOKEN_RBRACE) {
 		return nil
@@ -907,6 +913,9 @@ func (p *Parser) parseStructLiteral(left ast.Expression) ast.Expression {
 			break
 		}
 		p.advance()
+		if p.peek.Type == lexer.TOKEN_RBRACE {
+			break
+		}
 	}
 
 	if !p.expect(lexer.TOKEN_RBRACE) {

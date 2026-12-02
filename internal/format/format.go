@@ -28,6 +28,7 @@ func Source(src []byte) ([]byte, error) {
 
 	tokens, gaps = sortImports(tokens, gaps)
 	roles := classify(tokens)
+	tokens, gaps, roles = addTrailingCommas(tokens, gaps, roles)
 	pr := &printer{src: src, tokens: tokens, roles: roles, gaps: gaps, natives: nativeBlocks(tokens)}
 	out := pr.print()
 
@@ -219,4 +220,75 @@ func nativeBlocks(tokens []token) map[int]int {
 		}
 	}
 	return blocks
+}
+
+func addTrailingCommas(tokens []token, gaps []gap, roles []role) ([]token, []gap, []role) {
+	var outTokens []token
+	var outGaps []gap
+	var outRoles []role
+	for i, t := range tokens {
+		if roles[i] == roleLiteralClose && t.kind == lexer.TOKEN_RBRACE && i > 1 && tokens[i-1].kind == lexer.TOKEN_COMMA &&
+			gaps[i].nlAfter == 0 && len(gaps[i].comments) == 0 && gaps[i-1].nlAfter == 0 && len(gaps[i-1].comments) == 0 &&
+			listLiteral(tokens, i) {
+			n := len(outTokens) - 1
+			outTokens, outGaps, outRoles = outTokens[:n], outGaps[:n], outRoles[:n]
+		}
+		if roles[i] == roleLiteralClose && i > 0 && gaps[i].nlAfter > 0 &&
+			t.kind == lexer.TOKEN_RBRACE &&
+			tokens[i-1].kind != lexer.TOKEN_COMMA && roles[i-1] != roleLiteralOpen && listLiteral(tokens, i) {
+			prev := tokens[i-1]
+			outTokens = append(outTokens, token{kind: lexer.TOKEN_COMMA, text: ",", start: prev.end, end: prev.end, line: prev.endLine, endLine: prev.endLine})
+			outGaps = append(outGaps, gap{})
+			outRoles = append(outRoles, roleWord)
+		}
+		outTokens = append(outTokens, t)
+		outGaps = append(outGaps, gaps[i])
+		outRoles = append(outRoles, roles[i])
+	}
+	if len(gaps) > len(tokens) {
+		outGaps = append(outGaps, gaps[len(tokens):]...)
+	}
+	return outTokens, outGaps, outRoles
+}
+
+func listLiteral(tokens []token, closer int) bool {
+	depth := 0
+	open := -1
+	for j := closer; j >= 0; j-- {
+		switch tokens[j].kind {
+		case lexer.TOKEN_RBRACE, lexer.TOKEN_RPAREN, lexer.TOKEN_RBRACKET:
+			depth++
+		case lexer.TOKEN_LBRACE, lexer.TOKEN_LPAREN, lexer.TOKEN_LBRACKET:
+			depth--
+		}
+		if depth == 0 {
+			open = j
+			break
+		}
+	}
+	if open < 0 || tokens[open].kind != lexer.TOKEN_LBRACE {
+		return false
+	}
+	commas := false
+	depth = 0
+	for j := open + 1; j < closer; j++ {
+		switch tokens[j].kind {
+		case lexer.TOKEN_LBRACE, lexer.TOKEN_LPAREN, lexer.TOKEN_LBRACKET:
+			depth++
+		case lexer.TOKEN_RBRACE, lexer.TOKEN_RPAREN, lexer.TOKEN_RBRACKET:
+			depth--
+		case lexer.TOKEN_SEMICOLON, lexer.TOKEN_ARROW:
+			if depth == 0 {
+				return false
+			}
+		case lexer.TOKEN_COMMA:
+			if depth == 0 {
+				commas = true
+			}
+		}
+	}
+	if commas {
+		return true
+	}
+	return open+2 < closer && tokens[open+1].kind == lexer.TOKEN_IDENT && tokens[open+2].kind == lexer.TOKEN_COLON
 }

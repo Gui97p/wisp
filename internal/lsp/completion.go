@@ -404,7 +404,7 @@ func infoCandidates(path string, pos protocol.Position) []*analyser.Info {
 	program, fresh, clean := analyseEntryChecked(path)
 	if clean && fresh != nil {
 		candidates := []*analyser.Info{currentInfo(path)}
-		if insideLiteralOrComment(textBefore(path, int(pos.Line), int(pos.Character))) {
+		if insideLiteralOrComment(textBefore(path, int(pos.Line), int(pos.Character))) || cursorAfterArrow(path, pos) {
 			if info := patchedInfo(path, pos); info != nil {
 				candidates = append([]*analyser.Info{info}, candidates...)
 			}
@@ -432,7 +432,22 @@ func patchedInfo(path string, pos protocol.Position) *analyser.Info {
 		return nil
 	}
 	offset := cursorOffset(text, int(pos.Line), int(pos.Character))
-	if offset <= 0 || text[offset-1] != '.' {
+	if offset <= 0 {
+		return nil
+	}
+	if text[offset-1] != '.' {
+		if !afterArrow(text, offset) {
+			return nil
+		}
+		fillers := []string{"_;", "return;"}
+		if isIdentByte(text[offset-1]) {
+			fillers = []string{";"}
+		}
+		for _, filler := range fillers {
+			if info := patchedWith(path, text, offset, -1, filler); info != nil {
+				return info
+			}
+		}
 		return nil
 	}
 
@@ -447,29 +462,46 @@ func patchedInfo(path string, pos protocol.Position) *analyser.Info {
 	}
 	for _, repair := range repairs {
 		for _, filler := range fillers {
-			patched := make([]byte, 0, len(text)+len(filler)+1)
-			if repair >= 0 {
-				patched = append(patched, text[:repair]...)
-				patched = append(patched, ';')
-				patched = append(patched, text[repair:offset]...)
-			} else {
-				patched = append(patched, text[:offset]...)
-			}
-			patched = append(patched, filler...)
-			patched = append(patched, text[offset:]...)
-
-			buffers := maps.Clone(fileBuffer)
-			buffers[path] = patched
-			pa, err := runProjectAnalysis(path, buffers)
-			if err != nil || pa == nil {
-				continue
-			}
-			if m := pa.moduleOf(path); m != nil && m.mod.ParseError == nil {
-				return m.info
+			if info := patchedWith(path, text, offset, repair, filler); info != nil {
+				return info
 			}
 		}
 	}
 	return nil
+}
+
+func patchedWith(path string, text []byte, offset, repair int, filler string) *analyser.Info {
+	patched := make([]byte, 0, len(text)+len(filler)+1)
+	if repair >= 0 {
+		patched = append(patched, text[:repair]...)
+		patched = append(patched, ';')
+		patched = append(patched, text[repair:offset]...)
+	} else {
+		patched = append(patched, text[:offset]...)
+	}
+	patched = append(patched, filler...)
+	patched = append(patched, text[offset:]...)
+
+	buffers := maps.Clone(fileBuffer)
+	buffers[path] = patched
+	pa, err := runProjectAnalysis(path, buffers)
+	if err != nil || pa == nil {
+		return nil
+	}
+	if m := pa.moduleOf(path); m != nil && m.mod.ParseError == nil {
+		return m.info
+	}
+	return nil
+}
+
+func afterArrow(text []byte, offset int) bool {
+	lineStart := bytes.LastIndexByte(text[:offset], '\n') + 1
+	before := bytes.TrimRight(text[lineStart:offset], " \t")
+	for len(before) > 0 && isIdentByte(before[len(before)-1]) {
+		before = before[:len(before)-1]
+	}
+	before = bytes.TrimRight(before, " \t")
+	return bytes.HasSuffix(before, []byte("=>")) || bytes.HasSuffix(before, []byte("=> return"))
 }
 
 func startsWithCondition(text []byte, offset int) bool {
@@ -1374,4 +1406,13 @@ func builtinRank(name string) string {
 		return "8y"
 	}
 	return "7"
+}
+
+func cursorAfterArrow(path string, pos protocol.Position) bool {
+	text, ok := fileBuffer[path]
+	if !ok {
+		return false
+	}
+	offset := cursorOffset(text, int(pos.Line), int(pos.Character))
+	return offset > 0 && afterArrow(text, offset)
 }

@@ -418,3 +418,35 @@ func TestImportGoesToTheMainFileOfTheModule(t *testing.T) {
 		}
 	}
 }
+
+func TestBindingIsOfferedInAnArrowBody(t *testing.T) {
+	c := start(t)
+	pre := "func g(?int opt) int {\n\tint other = 1;\n"
+	post := "\n\treturn 0;\n}\nfunc main() {}\n"
+	for _, line := range []string{
+		"\tif opt |val| => return v¦",
+		"\tif opt |val| => v¦",
+		"\tif opt |val| => ¦",
+		"\tif opt |val| => return v¦;",
+	} {
+		got := c.openAs("main.wsp", map[string]string{"main.wsp": pre + line + post}).completion()
+		found := false
+		for _, name := range got {
+			if name == "val" {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("%q does not offer the binding", line)
+		}
+	}
+}
+
+func TestHoverOfAnUnnamedResultInAGenericMethod(t *testing.T) {
+	c := start(t)
+	src := "struct S<K> {\n\tint n;\n}\nfunc (*S<K> s) f() ?K ¦_ {\n\treturn null;\n}\nfunc main() {}\n"
+	got := c.openAs("main.wsp", map[string]string{"main.wsp": src}).hover()
+	if strings.Contains(got, "_result") || !strings.Contains(got, "?K _") {
+		t.Errorf("the lowered name of the result leaked: %q", got)
+	}
+}

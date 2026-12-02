@@ -14074,6 +14074,29 @@ func main() {
     check(math.float64frombits(math.float64bits(x)) == x && math.float32frombits(math.float32bits(y)) == y, "a round trip keeps the value");
 }
 `, expected: []string{"the bits of a float64", "the two zeros have different bits", "infinities", "NaN has the exponent all ones", "the bits of a float32", "bits back to a float", "a round trip keeps the value"}},
+	{dir: "literal_trailing_comma", src: `struct P {
+    int x;
+    int y;
+}
+
+func main() {
+    P a = P{
+        x: 1,
+        y: 2,
+    };
+    P b = .{x: 3, y: 4,};
+    [3]int c = .{
+        5,
+        6,
+        7,
+    };
+    []int d = [_]int{8, 9,};
+    P e = P{x: 1,};
+    check(a.x == 1 && a.y == 2 && b.x == 3 && b.y == 4, "a struct literal may end with a comma");
+    check(c[0] == 5 && c[2] == 7 && d[1] == 9 && len(d) == 2, "an array literal may end with a comma");
+    check(e.x == 1 && e.y == 0, "a single field may be followed by a comma");
+}
+`, expected: []string{"a struct literal may end with a comma", "an array literal may end with a comma", "a single field may be followed by a comma"}},
 	{dir: "mem_equal_compare", src: `import "std/mem";
 
 func main() {
