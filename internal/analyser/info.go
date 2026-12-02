@@ -48,6 +48,7 @@ type Info struct {
 	SumTests           map[*ast.BinaryExpr]*SumTest
 	Natives            map[*ast.NativeStmt]*NativeInfo
 	LayoutValues       map[*ast.CallExpr]int
+	TypeNames          map[*ast.CallExpr]string
 	Statics            map[*ast.BlockExpr]ConstValue
 	StaticAsserts      map[*ast.CallExpr]bool
 	FormatSites        []FormatSite
@@ -125,6 +126,7 @@ func NewInfo() *Info {
 		Variants:         make(map[ast.Expression]*VariantInfo),
 		Natives:          make(map[*ast.NativeStmt]*NativeInfo),
 		LayoutValues:     make(map[*ast.CallExpr]int),
+		TypeNames:        make(map[*ast.CallExpr]string),
 		Statics:          make(map[*ast.BlockExpr]ConstValue),
 		StaticAsserts:    make(map[*ast.CallExpr]bool),
 		SumTests:         make(map[*ast.BinaryExpr]*SumTest),

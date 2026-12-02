@@ -433,6 +433,18 @@ func (a *Analyser) checkCallExpr(expr *ast.CallExpr) []Type {
 		return returns
 	}
 
+	if a.isBuiltinCall(expr, "memberCount") {
+		returns := []Type{a.checkMemberCount(expr)}
+		a.info.CallReturns[expr] = returns
+		return returns
+	}
+
+	if a.isBuiltinCall(expr, "typeName") {
+		returns := []Type{a.checkTypeName(expr)}
+		a.info.CallReturns[expr] = returns
+		return returns
+	}
+
 	if a.isBuiltinCall(expr, "alignof") {
 		returns := []Type{a.checkAlignof(expr)}
 		a.info.CallReturns[expr] = returns

@@ -108,10 +108,11 @@ func forwarding() {
 // is the way to write a check that holds unless something shows otherwise, such
 // as `isSorted`, whose result stays true and only a `return false;` changes it.
 // A result named `_` can have one too, and an extern function cannot, since its
-// result comes from C. The body of such a function is a block, never `=>`: after
-// `=>` the value is what follows, so a result that already has a value written
-// would read as if the body were it. A struct literal as the value goes in
-// parentheses, as in the condition of an `if`.
+// result comes from C. After `=>` the rule is the same as without a starting
+// value: a call that gives nothing is run and the function gives back its
+// variables, a statement is run, and any other expression is the value. So in
+// `int s = n + 1 => s * 2` the starting value is only a local that the value reads.
+// A struct literal as the value goes in parentheses, as in the condition of an `if`.
 
 func allBelow([]int items, int limit) bool _ = true {
 	for item in items => if item >= limit => return false;

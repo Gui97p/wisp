@@ -444,7 +444,7 @@ func (p *Parser) parseCallExpression(name ast.Expression) ast.Expression {
 	savedOperands := p.typeOperands
 	if id, ok := name.(*ast.IdentLiteral); ok {
 		switch id.Value {
-		case "sizeof", "alignof", "offsetof":
+		case "sizeof", "alignof", "offsetof", "typeName", "memberCount":
 			p.typeOperands = true
 		}
 	}

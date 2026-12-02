@@ -25,6 +25,14 @@ func (a *Analyser) registerBuiltins() {
 		Name: "sizeof", Params: []Type{AnyType{}}, Returns: []Type{intType},
 	}})
 
+	a.universe.Define(&Symbol{Name: "memberCount", Kind: FUNC, Type: &FuncType{
+		Name: "memberCount", Params: []Type{AnyType{}}, Returns: []Type{intType},
+	}})
+
+	a.universe.Define(&Symbol{Name: "typeName", Kind: FUNC, Type: &FuncType{
+		Name: "typeName", Params: []Type{AnyType{}}, Returns: []Type{strType},
+	}})
+
 	a.universe.Define(&Symbol{Name: "alignof", Kind: FUNC, Type: &FuncType{
 		Name: "alignof", Params: []Type{AnyType{}}, Returns: []Type{intType},
 	}})

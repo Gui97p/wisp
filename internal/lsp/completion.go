@@ -1402,7 +1402,7 @@ func genericTypeItems(path string, pos protocol.Position, info *analyser.Info, l
 
 func builtinRank(name string) string {
 	switch name {
-	case "alignof", "offsetof", "staticAssert", "saturate", "truncate":
+	case "alignof", "offsetof", "typeName", "memberCount", "staticAssert", "saturate", "truncate":
 		return "8y"
 	}
 	return "7"

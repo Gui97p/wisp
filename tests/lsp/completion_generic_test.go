@@ -194,20 +194,9 @@ func TestDotCompletionAfterAGenericCall(t *testing.T) {
 	}
 }
 
-func TestResultWithAStartingValueNeedsABlock(t *testing.T) {
+func TestResultWithAStartingValueAndAnArrow(t *testing.T) {
 	c := start(t)
-	arrow := "func a(int n) int r = n * 2 => r += 1;\nfunc main() {}\n"
-	found := false
-	for _, d := range c.open(map[string]string{"main.wsp": arrow}).diagnostics() {
-		if d.Severity == 1 && strings.Contains(d.Message, "needs a block") {
-			found = true
-		}
-	}
-	if !found {
-		t.Errorf("a result with a starting value and => was accepted")
-	}
-
-	valid := "func a(int n) int r = n * 2 {\n\tr += 1;\n}\nfunc b(int n) int => n + 1;\nfunc c(int n) int plain => n + 1;\nfunc main() {}\n"
+	valid := "import \"std/mem\";\nfunc twice(int x) int => x * 2;\nfunc a(int n) int r = n * 2 {\n\tr += 1;\n}\nfunc b(int n) int => n + 1;\nfunc c(int n) int plain => n + 1;\nfunc d(int n) int s = n + 1 => if s > 3 => s : 0;\nfunc e(int n) int s = n => s += 5;\nfunc f(int n) int s = n => twice(s);\nfunc g(int n) int s = n + 1 => s * 2;\nfunc h([]byte dst, []byte src) int n = len(src) => mem.copy(dst, src, n);\nfunc main() {}\n"
 	for _, d := range c.open(map[string]string{"main.wsp": valid}).diagnostics() {
 		if d.Severity == 1 {
 			t.Errorf("a valid declaration reported: %s", d.Message)

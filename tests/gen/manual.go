@@ -11161,7 +11161,6 @@ func main() {
     check(math.isqrt(0) == 0 && math.isqrt(1) == 1 && math.isqrt(2) == 1 && math.isqrt(15) == 3 && math.isqrt(16) == 4, "sqrt rounds down");
     check(math.isqrt(-9) == 0, "sqrt of a negative is zero");
     check(math.isqrt(math.MAX_INT) == 3037000499 && math.isqrt(9223372030926249001) == 3037000499, "sqrt at the top of the range");
-    check(math.leadingZeros(1) == 63 && math.leadingZeros(0) == 64 && math.leadingZeros(0x8000000000000000) == 0 && math.leadingZeros(255) == 56, "leadingZeros");
     check(math.MIN_INT8 == -128 && math.MAX_INT8 == 127 && math.MIN_INT16 == -32768 && math.MAX_INT16 == 32767 && math.MIN_INT32 == -2147483648 && math.MAX_INT32 == 2147483647, "the signed limits");
     check(math.MAX_UINT8 == 255 && math.MAX_UINT16 == 65535 && math.MAX_UINT32 == 4294967295 && math.MAX_UINT64 == 0xFFFFFFFFFFFFFFFF && math.MAX_UINT == math.MAX_UINT64, "the unsigned limits");
     check(math.checkedAdd(math.MAX_INT, -1)? == 9223372036854775806, "checkedAdd inside the range");
@@ -11190,7 +11189,7 @@ func main() {
     ?int ve52 = math.checkedPow(3, 40);
     check(ve52 == null, "pow 3 to the 40 is null");
 }
-`, expected: []string{"min and max of a single argument", "min and max of several arguments", "abs", "clamp", "mod is never negative", "gcd is not negative", "gcd with a zero", "sqrt rounds down", "sqrt of a negative is zero", "sqrt at the top of the range", "leadingZeros", "the signed limits", "the unsigned limits", "checkedAdd inside the range", "checkedSub inside the range", "checkedMul at the top of the range", "checkedMul of mixed signs", "checkedMul that lands on the minimum", "checkedMul by zero", "checkedAbs", "pow 2 to the 62", "pow 10 to the 18", "pow -2 to the 63 is the minimum", "pow with a zero", "lcm is not negative", "lcm with a zero", "checkedAdd past the top is null", "checkedMul of the minimum by -1 is null", "checkedMul of -1 by the minimum is null", "checkedMul past the top is null", "checkedAbs of the minimum is null", "pow 3 to the 40 is null"}},
+`, expected: []string{"min and max of a single argument", "min and max of several arguments", "abs", "clamp", "mod is never negative", "gcd is not negative", "gcd with a zero", "sqrt rounds down", "sqrt of a negative is zero", "sqrt at the top of the range", "the signed limits", "the unsigned limits", "checkedAdd inside the range", "checkedSub inside the range", "checkedMul at the top of the range", "checkedMul of mixed signs", "checkedMul that lands on the minimum", "checkedMul by zero", "checkedAbs", "pow 2 to the 62", "pow 10 to the 18", "pow -2 to the 63 is the minimum", "pow with a zero", "lcm is not negative", "lcm with a zero", "checkedAdd past the top is null", "checkedMul of the minimum by -1 is null", "checkedMul of -1 by the minimum is null", "checkedMul past the top is null", "checkedAbs of the minimum is null", "pow 3 to the 40 is null"}},
 
 	{dir: "math_core_wide", src: `import "std/math";
 import "std/errors";
@@ -11206,9 +11205,6 @@ func main() {
     check(math.isqrt(0) == 0 && math.isqrt(1) == 1 && math.isqrt(2) == 1 && math.isqrt(15) == 3 && math.isqrt(16) == 4, "sqrt rounds down");
     check(math.isqrt(-9) == 0, "sqrt of a negative is zero");
     check(math.isqrt(math.MAX_INT) == 3037000499 && math.isqrt(9223372030926249001) == 3037000499, "sqrt at the top of the range");
-    check(math.popCount(0) == 0 && math.popCount(255) == 8 && math.popCount(0xFFFFFFFFFFFFFFFF) == 64, "popCount");
-    check(math.trailingZeros(8) == 3 && math.trailingZeros(1) == 0 && math.trailingZeros(0) == 64 && math.trailingZeros(0x8000000000000000) == 63, "trailingZeros");
-    check(math.leadingZeros(1) == 63 && math.leadingZeros(0) == 64 && math.leadingZeros(0x8000000000000000) == 0 && math.leadingZeros(255) == 56, "leadingZeros");
     check(math.MIN_INT == -0x8000000000000000 && math.MAX_INT == 0x7FFFFFFFFFFFFFFF && math.MIN_INT -% 1 == math.MAX_INT, "the 64-bit limits wrap around");
     check(math.MIN_INT8 == -128 && math.MAX_INT8 == 127 && math.MIN_INT16 == -32768 && math.MAX_INT16 == 32767 && math.MIN_INT32 == -2147483648 && math.MAX_INT32 == 2147483647, "the signed limits");
     check(math.MAX_UINT8 == 255 && math.MAX_UINT16 == 65535 && math.MAX_UINT32 == 4294967295 && math.MAX_UINT64 == 0xFFFFFFFFFFFFFFFF && math.MAX_UINT == math.MAX_UINT64, "the unsigned limits");
@@ -11250,7 +11246,7 @@ func main() {
     ?int ve52 = math.checkedPow(3, 40);
     check(ve52 == null, "pow 3 to the 40 is null");
 }
-`, expected: []string{"min and max of a single argument", "min and max of several arguments", "abs", "clamp", "mod is never negative", "gcd is not negative", "gcd with a zero", "sqrt rounds down", "sqrt of a negative is zero", "sqrt at the top of the range", "popCount", "trailingZeros", "leadingZeros", "the 64-bit limits wrap around", "the signed limits", "the unsigned limits", "checkedAdd inside the range", "checkedSub inside the range", "checkedMul at the top of the range", "checkedMul of mixed signs", "checkedMul that lands on the minimum", "checkedMul by zero", "checkedAbs", "pow 2 to the 62", "pow 10 to the 18", "pow -2 to the 63 is the minimum", "pow with a zero", "lcm is not negative", "lcm with a zero", "checkedAdd past the top is null", "checkedAdd below the bottom is null", "checkedSub below the bottom is null", "checkedSub of the minimum from zero is null", "checkedMul of the minimum by -1 is null", "checkedMul of -1 by the minimum is null", "checkedMul past the top is null", "checkedMul 2^62 by 2 is null", "checkedMul of two negatives past the top is null", "checkedAbs of the minimum is null", "pow past the top is null", "pow 3 to the 40 is null"}},
+`, expected: []string{"min and max of a single argument", "min and max of several arguments", "abs", "clamp", "mod is never negative", "gcd is not negative", "gcd with a zero", "sqrt rounds down", "sqrt of a negative is zero", "sqrt at the top of the range", "the 64-bit limits wrap around", "the signed limits", "the unsigned limits", "checkedAdd inside the range", "checkedSub inside the range", "checkedMul at the top of the range", "checkedMul of mixed signs", "checkedMul that lands on the minimum", "checkedMul by zero", "checkedAbs", "pow 2 to the 62", "pow 10 to the 18", "pow -2 to the 63 is the minimum", "pow with a zero", "lcm is not negative", "lcm with a zero", "checkedAdd past the top is null", "checkedAdd below the bottom is null", "checkedSub below the bottom is null", "checkedSub of the minimum from zero is null", "checkedMul of the minimum by -1 is null", "checkedMul of -1 by the minimum is null", "checkedMul past the top is null", "checkedMul 2^62 by 2 is null", "checkedMul of two negatives past the top is null", "checkedAbs of the minimum is null", "pow past the top is null", "pow 3 to the 40 is null"}},
 
 	{dir: "switch_tagless", src: `func classify(int a, int b) string {
     return match {
@@ -14097,6 +14093,148 @@ func main() {
     check(e.x == 1 && e.y == 0, "a single field may be followed by a comma");
 }
 `, expected: []string{"a struct literal may end with a comma", "an array literal may end with a comma", "a single field may be followed by a comma"}},
+	{dir: "inline_const_enum_param", src: `enum Fail {
+    Bad = 1;
+    Worse;
+}
+
+enum Other {
+    Odd = 7;
+}
+
+inline func ensure<Enum E>(bool condition, const E k) ! => if !condition => fail error(k);
+
+func first(bool ok) ! {
+    ensure(ok, Fail.Worse)!;
+}
+
+func second(bool ok) ! {
+    ensure(ok, Other.Odd)!;
+}
+
+func main() {
+    Error a = first(false);
+    Error b = second(false);
+    Error c = first(true);
+    check(a != null && a.code == 2, "a generic inline function takes a const enum member");
+    check(b != null && b.code == 7 && a.domain != b.domain, "each enum keeps its own domain");
+    check(c == null, "nothing fails when the condition holds");
+}
+`, expected: []string{"a generic inline function takes a const enum member", "each enum keeps its own domain", "nothing fails when the condition holds"}},
+	{dir: "type_name", src: `import "std/errors";
+
+enum Color {
+    Red = 1;
+}
+
+struct Point {
+    int x;
+}
+
+struct Box<T> {
+    T value;
+}
+
+func nameOf<T>(T value) string => typeName(T);
+
+func main() {
+    Point p;
+    Error e = error(Color.Red);
+    check(typeName(int) == "int" && typeName(string) == "string", "a primitive type is named as written");
+    check(typeName(Point) == "main.Point" && typeName(p) == "main.Point", "a type of a module has the module in front, and a value gives its type");
+    check(typeName(Color) == e.domain, "the name of an enum is the domain of its errors");
+    check(typeName(errors.Kind) == "std/errors.Kind", "a type of another module");
+    check(typeName(Box<int>) == "main.Box<int>", "a generic instance names its arguments");
+    check(nameOf(3) == "int" && nameOf(Color.Red) == "main.Color" && nameOf(p) == "main.Point", "inside a generic the name is the one of the copy");
+}
+`, expected: []string{"a primitive type is named as written", "a type of a module has the module in front, and a value gives its type", "the name of an enum is the domain of its errors", "a type of another module", "a generic instance names its arguments", "inside a generic the name is the one of the copy"}},
+	{dir: "member_count", src: `enum Color {
+    Red;
+    Green;
+    Blue;
+}
+
+enum Level {
+    Low = 10;
+    High = 20;
+}
+
+const COLORS = memberCount(Color);
+
+func countOf<Enum E>() int => memberCount(E);
+
+func main() {
+    [memberCount(Level)]int levels;
+    [COLORS]int table;
+    check(memberCount(Color) == 3 && COLORS == 3 && memberCount(Level) == 2, "the members of an enum are counted");
+    check(len(levels) == 2 && len(table) == 3, "the count is a constant that sizes an array");
+    check(countOf<Color>() == 3 && countOf<Level>() == 2, "inside a generic function the count is the one of each copy");
+}
+`, expected: []string{"the members of an enum are counted", "the count is a constant that sizes an array", "inside a generic function the count is the one of each copy"}},
+	{dir: "bits_basic", src: `import "std/bits";
+
+func main() {
+    check(bits.popCount(0) == 0 && bits.popCount(255) == 8 && bits.popCount(0xFFFFFFFFFFFFFFFF) == 64 && bits.popCount(0x8000000000000001) == 2, "popCount");
+    check(bits.leadingZeros(1) == 63 && bits.leadingZeros(0) == 64 && bits.leadingZeros(0x8000000000000000) == 0 && bits.leadingZeros(255) == 56 && bits.leadingZeros(0x100000000) == 31, "leadingZeros");
+    check(bits.trailingZeros(8) == 3 && bits.trailingZeros(1) == 0 && bits.trailingZeros(0) == 64 && bits.trailingZeros(0x8000000000000000) == 63, "trailingZeros");
+    check(bits.length(0) == 0 && bits.length(1) == 1 && bits.length(255) == 8 && bits.length(256) == 9, "length");
+    check(bits.rotateLeft(1, 1) == 2 && bits.rotateLeft(0x8000000000000000, 1) == 1 && bits.rotateLeft(5, 0) == 5 && bits.rotateLeft(5, 64) == 5, "rotateLeft");
+    check(bits.rotateLeft(1, -1) == 0x8000000000000000 && bits.rotateRight(1, 1) == 0x8000000000000000 && bits.rotateRight(0x8000000000000000, 63) == 1, "rotateRight and a negative count");
+    check(bits.rotateLeft32(0x80000001, 1) == 3 && bits.rotateRight32(1, 1) == 0x80000000 && bits.rotateLeft32(7, 32) == 7, "rotate of 32 bits");
+    check(bits.reverse(1) == 0x8000000000000000 && bits.reverse(0x8000000000000000) == 1 && bits.reverse(0xF0) == 0x0F00000000000000, "reverse");
+    check(bits.byteSwap(0x0102030405060708) == 0x0807060504030201 && bits.byteSwap(bits.byteSwap(0x1234567890ABCDEF)) == 0x1234567890ABCDEF, "byteSwap");
+    check(bits.byteSwap32(0x01020304) == 0x04030201 && bits.byteSwap16(0x0102) == 0x0201, "byteSwap of 32 and 16 bits");
+}
+`, expected: []string{"popCount", "leadingZeros", "trailingZeros", "length", "rotateLeft", "rotateRight and a negative count", "rotate of 32 bits", "reverse", "byteSwap", "byteSwap of 32 and 16 bits"}},
+	{dir: "embed_file", files: map[string]string{"assets/assets.wsp": `#embed public GREETING "greeting.txt"
+#embed public BINARY "binary.bin"
+#embed public WITHIN "nested/inner.txt" limit 5
+
+public func name() string => "assets";
+`, "assets/greeting.txt": "Hello, wisp\n\"quoted\" and a backslash \\\n", "assets/binary.bin": "\x00\x01\xff\xc3\xa9end", "assets/nested/inner.txt": "inner"}, src: `import "assets";
+
+func main() {
+    check(len(assets.GREETING) == 39 && assets.GREETING[0] == 'H' && assets.GREETING[11] == 10, "the bytes of a file become a string");
+    check(assets.GREETING[12] == '"' && assets.GREETING[len(assets.GREETING) - 2] == 92, "quotes and backslashes are kept");
+    check(len(assets.BINARY) == 8 && assets.BINARY[0] == 0 && assets.BINARY[2] == 255 && assets.BINARY[3] == 195 && assets.BINARY[4] == 169, "bytes that are not text are kept");
+    check(len(assets.WITHIN) == 5 && assets.WITHIN == "inner", "a file in a folder below, and a limit that fits");
+    [len(assets.GREETING)]byte table;
+    check(len(table) == 39, "the length of an embedded string is a constant");
+    check(assets.name() == "assets", "the module has its own code too");
+}
+`, expected: []string{"the bytes of a file become a string", "quotes and backslashes are kept", "bytes that are not text are kept", "a file in a folder below, and a limit that fits", "the length of an embedded string is a constant", "the module has its own code too"}},
+	{dir: "const_string_escapes", src: `const TEXT = "a\nb\x41\\";
+
+func main() {
+    [len(TEXT)]byte table;
+    check(len(table) == 5 && len(TEXT) == 5, "an escape is one byte in the length of a constant string");
+    check(TEXT[1] == 10 && TEXT[3] == 65 && TEXT[4] == 92, "an escape is one byte in the index of a constant string");
+}
+`, expected: []string{"an escape is one byte in the length of a constant string", "an escape is one byte in the index of a constant string"}},
+	{dir: "named_result_arrow", src: `import "std/mem";
+
+func twice(int x) int => x * 2;
+
+func pick(int n) int s = n + 1 => if s > 3 => s : 0;
+
+func scaled(int n) int s = n * 2 => s + 1;
+
+func bumped(int n) int s = n => s += 5;
+
+func forwarded(int n) int s = n => twice(s);
+
+func copied([]byte dst, []byte src) int n = len(src) => mem.copy(dst, src, n);
+
+func main() {
+    [4]byte a;
+    [4]byte b = .{1, 2, 3, 4};
+    check(pick(1) == 0 && pick(5) == 6, "a starting value is a local when the arrow gives the value");
+    check(scaled(3) == 7, "the arrow may read the starting value");
+    check(bumped(1) == 6, "a statement after the arrow changes the result");
+    check(forwarded(2) == 4, "a call that gives a value is the value");
+    check(copied(a[0..4], b[0..4]) == 4 && a[3] == 4, "a call that gives nothing is run and the result stays");
+}
+`, expected: []string{"a starting value is a local when the arrow gives the value", "the arrow may read the starting value", "a statement after the arrow changes the result", "a call that gives a value is the value", "a call that gives nothing is run and the result stays"}},
 	{dir: "mem_equal_compare", src: `import "std/mem";
 
 func main() {

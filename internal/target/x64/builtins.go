@@ -214,7 +214,17 @@ func (t *X64Target) compileBuiltin(name string, expr *ast.CallExpr) ([]Operand, 
 	case "sizeof":
 		tp := t.info.SizeOf[expr]
 		return []Operand{Imm(sizeOf(tp))}, nil
-	case "alignof", "offsetof":
+	case "typeName":
+		text, ok := t.info.TypeNames[expr]
+		if !ok {
+			return nil, fmt.Errorf("x86-64: typeName without a value")
+		}
+		operand, err := t.resolveStringLiteral(text)
+		if err != nil {
+			return nil, err
+		}
+		return []Operand{operand}, nil
+	case "alignof", "offsetof", "memberCount":
 		value, ok := t.info.LayoutValues[expr]
 		if !ok {
 			return nil, fmt.Errorf("x86-64: %s without a value", name)

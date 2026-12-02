@@ -400,6 +400,10 @@ func (a *Analyser) opaqueFor(g *GenericDecl, param ast.TypeParam, expr *Constrai
 		result = nt
 	} else if comparable {
 		nt := NamedType{Name: param.Name, Underlying: PrimitiveType{Name: "int"}, Enum: true, Methods: methods, Module: g.Module, Dir: filepath.Dir(g.File), Exported: true, Members: map[string]int64{}, MemberDocs: map[string]string{}, Impl: impl}
+		if kindEnum {
+			nt.Members["_member"] = 1
+			nt.MemberOrder = []string{"_member"}
+		}
 		impl.typ = nt
 		result = nt
 	} else {

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"github.com/Gui97p/wisp/internal/ast"
 	"github.com/Gui97p/wisp/internal/lexer"
-	"slices"
 )
 
 func (p *Parser) parseFuncDeclaration() *ast.FuncDecl {
@@ -278,13 +277,6 @@ func (p *Parser) parseFunc(extern bool) *ast.FuncDecl {
 	previous := p.results
 	p.results = lowered
 	defer func() { p.results = previous }()
-
-	if p.peek.Type == lexer.TOKEN_ARROW && slices.ContainsFunc(lowered, func(r ast.Param) bool { return r.Init != nil }) {
-		p.advance()
-		p.error("a result with a starting value needs a block: after `=>` the reader takes what follows as the value of the result, and here it is only what the function does")
-		p.skipDeclaration()
-		return nil
-	}
 
 	if p.peek.Type == lexer.TOKEN_ARROW {
 		p.advance()

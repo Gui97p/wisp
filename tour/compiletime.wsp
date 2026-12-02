@@ -1,6 +1,6 @@
 #standalone
 #allow unused_variables, dead_code
-// Tour - Compile time: sizeof, alignof, offsetof, staticAssert and `static`.
+// Tour - Compile time: sizeof, alignof, offsetof, typeName, memberCount, staticAssert and `static`.
 //
 // Some things are known before the program runs, and the compiler can check
 // them for you. The comment at the end of a line shows the value that line
@@ -43,6 +43,33 @@ func measuring() {
 
 	[HEADER_SIZE]byte raw;
 	int rawLength = len(raw);  // 24
+}
+
+// `typeName(T)` is the name of a type as a string: `int`, or the module and the
+// name for a type that is declared, as in `main.Header`. It also takes a value,
+// and it is the name that an enum gives to its errors as their domain. In a
+// generic function it names the type of each copy.
+
+func naming() {
+	string basic = typeName(int);  // "int"
+	string declared = typeName(Header);  // "main.Header"
+	Header header;
+	string ofValue = typeName(header);  // "main.Header"
+}
+
+// `memberCount(E)` is the number of members of an enum, a constant like the
+// measures above, so it can size a table with one slot per member.
+
+enum Suit {
+	Clubs;
+	Hearts;
+	Spades;
+}
+
+func counting() {
+	int suits = memberCount(Suit);  // 3
+	[memberCount(Suit)]int perSuit;
+	int slots = len(perSuit);  // 3
 }
 
 // ---------------------------------------------------------------------------
@@ -183,6 +210,8 @@ func tables() {
 
 public func demo() {
 	measuring();
+	naming();
+	counting();
 	computing();
 	holding();
 	tables();

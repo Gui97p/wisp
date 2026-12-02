@@ -187,6 +187,8 @@ func (a *Analyser) expandInlineWith(expr *ast.CallExpr, ft *FuncType, force bool
 	savedContext := a.instanceContext
 	if ft.Generic != nil {
 		a.instanceContext = &instanceContext{gen: ft.Generic.Decl, args: ft.Generic.Args}
+	} else if st, ok := unwrapPointer(ft.Receiver).(*StructType); ok && st.Instance != nil {
+		a.instanceContext = &instanceContext{gen: st.Instance.Decl, args: st.Instance.Args}
 	}
 
 	if a.siteFile == "" {
