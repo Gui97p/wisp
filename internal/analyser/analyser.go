@@ -425,6 +425,11 @@ func (a *Analyser) warnUnused(scope *Scope) {
 		return unused[i].Col < unused[j].Col
 	})
 	for _, sym := range unused {
+		if sym.Replaced {
+			a.errors.Warn(sym.File, sym.Line, sym.Col, sym.Line, sym.Col+len(sym.Name)-1, "the starting value of %s is never read: the value after => is the result", sym.Name).
+				WithHelp("use %s in that value, or write the body in braces", sym.Name).WithLint("unused_variables")
+			continue
+		}
 		a.errors.Warn(sym.File, sym.Line, sym.Col, sym.Line, sym.Col+len(sym.Name)-1, "%s %s is never used", sym.Kind, sym.Name).WithLint("unused_variables")
 	}
 }

@@ -769,6 +769,7 @@ func (a *Analyser) callGeneric(expr *ast.CallExpr, calleeType Type, explicit []a
 		return []Type{InvalidType{}}
 	}
 
+	a.expandFormatOf(expr, g.Func)
 	argTypes := a.evalArgTypes(expr)
 	bound := make([]*TypeValue, len(g.Params))
 

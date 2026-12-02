@@ -106,7 +106,7 @@ func boxable(t Type) (bool, string) {
 	case ArrayType, SpanType:
 		return false, "pass its address or a string instead"
 	case BoxedType:
-		return false, "an any value cannot be passed on, only the variadic itself with ..."
+		return false, "an any is what the variadic already holds: write the type it should be"
 	}
 	return false, ""
 }
@@ -147,6 +147,7 @@ func (a *Analyser) checkBoxedArgs(expr *ast.CallExpr, argTypes []Type, fixed int
 		}
 		ok, hint := boxable(t)
 		if !ok {
+			hint = variadicHint(node, t, hint)
 			d := a.errorf(node, "cannot pass %s as an untyped variadic argument", t.String())
 			if hint != "" {
 				d.WithHelp("%s", hint)
@@ -202,6 +203,10 @@ func (a *Analyser) checkBoxedArgs(expr *ast.CallExpr, argTypes []Type, fixed int
 			a.info.Types[address] = t
 			expr.Args[j] = address
 			arg = address
+		}
+
+		if _, held := t.(BoxedType); held {
+			continue
 		}
 
 		if !box(arg, t) {
@@ -385,4 +390,17 @@ func InstanceTag(t Type) (int64, bool) {
 
 func TypeKey(module, name string) string {
 	return qualifiedName(module, name)
+}
+
+func variadicHint(node ast.Node, t Type, fallback string) string {
+	switch v := t.(type) {
+	case SpanType:
+		if _, boxed := v.Element.(BoxedType); boxed {
+			if id, isIdent := node.(*ast.IdentLiteral); isIdent {
+				return "to pass the variadic on, add the dots after it: " + id.Value + "..."
+			}
+			return "to pass the variadic on, add ... after it"
+		}
+	}
+	return fallback
 }

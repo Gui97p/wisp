@@ -347,6 +347,11 @@ func (a *Analyser) checkUnaryExpr(expr *ast.UnaryExpr) Type {
 		if isPendingAnon(value) {
 			return AnonType{}
 		}
+		if _, held := value.(BoxedType); held {
+			a.error(expr, "an any cannot have its address taken: no type can name a pointer to it").
+				WithHelp("pass the any on, or tell what it holds with match type and take the address of that")
+			return InvalidType{}
+		}
 		if isLiteralTemporary(expr.Value) {
 			return PointerType{Element: value}
 		}

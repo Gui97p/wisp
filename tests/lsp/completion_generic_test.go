@@ -439,3 +439,24 @@ func TestHoverOfAnUnnamedResultInAGenericMethod(t *testing.T) {
 		t.Errorf("the lowered name of the result leaked: %q", got)
 	}
 }
+
+func TestStartingValueThatTheArrowReplaces(t *testing.T) {
+	c := start(t)
+	warnings := func(src string) []string {
+		var out []string
+		for _, d := range c.open(map[string]string{"main.wsp": src}).diagnostics() {
+			if d.Severity == 2 && strings.Contains(d.Message, "starting value") {
+				out = append(out, d.Message)
+			}
+		}
+		return out
+	}
+	unread := "func twice(int x) int => x * 2;\nfunc a(int k) int s = k => 7;\nfunc b(int k) int s = 0 => twice(k);\nfunc main() {}\n"
+	if got := warnings(unread); len(got) != 2 {
+		t.Errorf("two unread starting values were expected to be reported: %v", got)
+	}
+	read := "func twice(int x) int => x * 2;\nfunc a(int k) int s = k => s + 1;\nfunc b(int k) int s = k => s += 1;\nfunc c(int k) int plain => k + 1;\nfunc d(int k) int s = k => twice(s);\nfunc main() {}\n"
+	if got := warnings(read); len(got) != 0 {
+		t.Errorf("a starting value that is read was reported: %v", got)
+	}
+}

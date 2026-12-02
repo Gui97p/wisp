@@ -14235,6 +14235,45 @@ func main() {
     check(copied(a[0..4], b[0..4]) == 4 && a[3] == 4, "a call that gives nothing is run and the result stays");
 }
 `, expected: []string{"a starting value is a local when the arrow gives the value", "the arrow may read the starting value", "a statement after the arrow changes the result", "a call that gives a value is the value", "a call that gives nothing is run and the result stays"}},
+	{dir: "any_variadic_item", src: `func describe(...args) int {
+    int total = 0;
+    for _, arg in args {
+        match type arg {
+            signed |v| => total += v;
+            string |v| => total += len(v);
+            bool |v| => total += if v => 1 : 0;
+        }
+    }
+    return total;
+}
+
+inline func inlined(...args) int => describe(args[0], 5, args[1]);
+
+func eachOne(...args) int {
+    int total = 0;
+    for i in 0..len(args) {
+        total = total * 10 + describe(args[i]);
+    }
+    return total;
+}
+
+func mixed(...args) int => describe(100, args[1], "ab", args[0]);
+
+func twice(...args) int {
+    int total = 0;
+    for _, arg in args {
+        total += describe(arg, arg);
+    }
+    return total;
+}
+
+func main() {
+    check(eachOne(1, "ab", true) == 121, "a value of a variadic is passed on alone");
+    check(mixed(3, 4) == 109, "a value of a variadic is passed on among others");
+    check(twice(1, "ab") == 6, "the value of a for over a variadic is passed on");
+    check(inlined(10, 20) == 35, "a value of a variadic goes to an inline function");
+}
+`, expected: []string{"a value of a variadic is passed on alone", "a value of a variadic is passed on among others", "the value of a for over a variadic is passed on", "a value of a variadic goes to an inline function"}},
 	{dir: "mem_equal_compare", src: `import "std/mem";
 
 func main() {

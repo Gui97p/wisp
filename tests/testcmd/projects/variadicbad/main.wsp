@@ -1,0 +1,17 @@
+func g(...args) int => len(args);
+
+func f(...args) int {
+	int a = g(args);
+	int b = g(args[0]);
+	int c = g(args[0..1]...);
+	return a + b + c;
+}
+
+func h(...args) {
+	let d = args[0];
+	let p = &d;
+}
+
+func main() {
+	int n = f(1, "x");
+}

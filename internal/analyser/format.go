@@ -56,10 +56,17 @@ func formatParam(fd *ast.FuncDecl) int {
 }
 
 func (a *Analyser) expandFormat(expr *ast.CallExpr, ft *FuncType) {
-	if ft == nil || ft.Decl == nil || ft.Decl.TagNamed("format") == nil {
+	if ft == nil || ft.Decl == nil {
 		return
 	}
-	index := formatParam(ft.Decl)
+	a.expandFormatOf(expr, ft.Decl)
+}
+
+func (a *Analyser) expandFormatOf(expr *ast.CallExpr, decl *ast.FuncDecl) {
+	if decl == nil || decl.TagNamed("format") == nil {
+		return
+	}
+	index := formatParam(decl)
 	if index < 0 || index >= len(expr.Args) {
 		return
 	}

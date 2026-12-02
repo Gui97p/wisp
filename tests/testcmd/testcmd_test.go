@@ -353,3 +353,14 @@ func TestFailedInterfaceCastSaysWhatItHolds(t *testing.T) {
 	expect(t, out, "this Shape does not hold a *Square", "ok    cast.test  the right type passes", "1 passed, 1 failed")
 	refuse(t, out, "unwrapped null")
 }
+
+func TestHintWhenAVariadicIsPassedOnWithoutTheDots(t *testing.T) {
+	out, code := run(t, "variadicbad", "build")
+	if code == 0 {
+		t.Fatalf("a variadic passed on without the dots was accepted:\n%s", out)
+	}
+	expect(t, out, "add the dots after it: args...", "an any cannot have its address taken")
+	if strings.Contains(out, "args[0]") {
+		t.Fatalf("passing one value of the variadic was refused:\n%s", out)
+	}
+}

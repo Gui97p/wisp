@@ -63,14 +63,29 @@ func dispatching() {
 // 2. Passing them on
 // ---------------------------------------------------------------------------
 //
-// `rest...` passes a variadic on to another function that takes `...name`.
+// `rest...` passes a variadic on to another function that takes `...name`. The
+// dots are what pass it on: `describe(args)` is an error, since `args` alone is a
+// slice and not a list of arguments.
+//
+// One value of the variadic can be passed on by itself, alone or among others:
+// it is the same `any` that arrived, not wrapped a second time. `describe(args[i])`
+// and `describe(100, args[1], "ab")` both work, and so does the `arg` of a `for`.
 
 func twice(...args) int {
 	return describe(args...) * 2;
 }
 
+func eachOne(...args) int {
+	int total = 0;
+	for i in 0..len(args) {
+		total = total * 10 + describe(args[i]);
+	}
+	return total;
+}
+
 func passing() {
 	int doubled = twice(1, "ab");  // 6
+	int digits = eachOne(1, "ab", true);  // 121
 }
 
 public func demo() {

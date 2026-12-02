@@ -63,8 +63,10 @@ type Symbol struct {
 
 	ImportPath string
 
-	MustUse bool
-	Used    bool
+	MustUse  bool
+	Used     bool
+	Started  bool
+	Replaced bool
 
 	Deprecated *string
 

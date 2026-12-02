@@ -22,7 +22,7 @@ func (a *Analyser) checkBlock(block *ast.BlockStmt) {
 }
 
 func (a *Analyser) checkStatements(stmts []ast.Statement) {
-	terminated, warned := false, false
+	terminated, warned, valueArrow := false, false, false
 	var frees []freedVariable
 	defer func() { a.warnUseAfterFree(stmts, frees) }()
 	for i, stmt := range stmts {
@@ -32,7 +32,24 @@ func (a *Analyser) checkStatements(stmts []ast.Statement) {
 				warned = true
 			}
 		}
+		var unread []*Symbol
+		if ret, ok := stmt.(*ast.ReturnStmt); ok && ret.Implicit && valueArrow {
+			for _, v := range ret.Values {
+				if id, isIdent := v.(*ast.IdentLiteral); isIdent {
+					if sym, found := a.scope.Resolve(id.Value); found && sym.Started && !sym.Used {
+						unread = append(unread, sym)
+					}
+				}
+			}
+		}
 		a.checkStmt(stmt)
+		for _, sym := range unread {
+			sym.Used = false
+			sym.Replaced = true
+		}
+		if ret, isReturn := stmt.(*ast.ReturnStmt); isReturn && ret.Arrow && !ret.AsStmt && !ret.Fail && !ret.Implicit {
+			valueArrow = true
+		}
 		if ret, isReturn := stmt.(*ast.ReturnStmt); isReturn && ret.AsStmt {
 			asStmt := &ast.ExpressionStmt{Expr: ret.Values[0]}
 			asStmt.NodePos = ret.NodePos
@@ -383,6 +400,13 @@ func (a *Analyser) checkLoopStmt(stmt *ast.LoopStmt) {
 
 func (a *Analyser) checkVarStmt(stmt *ast.VarStmt) {
 	a.checkVarsAndValues(stmt, stmt.Vars, stmt.Values, VAR)
+	if stmt.Result && stmt.Named && len(stmt.Values) > 0 {
+		for _, v := range stmt.Vars {
+			if sym, found := a.scope.Resolve(v.Name); found {
+				sym.Started = true
+			}
+		}
+	}
 	if len(stmt.Vars) == 1 && len(stmt.Values) == 1 && strings.HasPrefix(stmt.Vars[0].Name, "__wisp_capture_") {
 		conv, isConv := stmt.Values[0].(*ast.ConvExpr)
 		if a.absentCaptures == nil {
