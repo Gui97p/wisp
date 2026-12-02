@@ -1,12 +1,12 @@
 /// Returns an `Error` of kind `k` if `condition` is false, and nothing
 /// otherwise. Meant for use as `ensure(ok, kind)!`.
-public inline func ensure(bool condition, const Kind k) ! => if !condition => fail error(k);
+public inline func ensure<Enum E>(bool condition, const E k) ! => if !condition => fail error(k);
 
 /// Like `ensure`, with a message written at run time, as `annotate` does:
 /// `ensuref(used <= size, Kind.NoSpace, "{used} bytes of {size}")!`. A format with
 /// nothing to write in it is a plain message. The kind must be a constant.
 #format
-public inline func ensuref(bool condition, const Kind k, string format, ...args) ! => if !condition => fail annotate(error(k), format, args...);
+public inline func ensuref<Enum E>(bool condition, const E k, string format, ...args) ! => if !condition => fail annotate(error(k), format, args...);
 
 /// Fails with `Range` unless `x` is from `low` up to but not including `high`.
 public inline func ensureRange<Orderable T>(T x, T low, T high) ! => if x < low || x >= high => fail error(Kind.Range);
@@ -16,7 +16,7 @@ public inline func ensureRange<Orderable T>(T x, T low, T high) ! => if x < low 
 public inline func ensureIndex(int i, int length) ! => if i < 0 || i >= length => fail error(Kind.Range);
 
 /// Returns the value of `value`, or fails with kind `k` when it is null.
-public inline func required<T>(?T value, const Kind k) !T => value ?? fail error(k);
+public inline func required<T, Enum E>(?T value, const E k) !T => value ?? fail error(k);
 
 /// Returns the first of the errors that is not null, or null when none is. It
 /// keeps the first failure when several steps of a cleanup can fail.
