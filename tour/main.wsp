@@ -24,7 +24,8 @@
 //   types         type aliases, enums, sizes, conversions
 //   variants      enums with data: variants, match with names, `x == .Name`
 //   overflow      `+ - *` stop on overflow, `+% -% *%` wrap, `+| -| *|` clamp, `truncate`, `saturate`
-//   compiletime   `sizeof`, `alignof`, `offsetof`, `staticAssert`, `static { }` blocks
+//   compiletime   `sizeof`, `alignof`, `offsetof`, `typeName`, `memberCount`, `staticAssert`, `static { }` blocks
+//   embedding     `#embed`: a file as a constant string, `public`, `limit`
 //   floats        float32 and float64, formatting
 //   numbers       std/conv: reading and writing numbers
 //   time          std/time: Duration, Stopwatch, the clocks
@@ -71,6 +72,7 @@ import "branching";
 import "cleanup";
 import "collections";
 import "compiletime";
+import "embedding";
 import "errors";
 import "files";
 import "floats";
@@ -125,6 +127,7 @@ func main() !int {
 	variants.demo();
 	overflow.demo();
 	compiletime.demo();
+	embedding.demo();
 
 	fmt.println("\n== floats ==");
 	floats.demo();

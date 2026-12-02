@@ -1,0 +1,4 @@
+The compiler read this file.
+It is not opened when the program runs:
+its bytes are already inside the program,
+as a string that cannot change.

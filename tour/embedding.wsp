@@ -1,0 +1,44 @@
+#standalone
+#allow unused_variables, dead_code
+#embed POEM "embedding.txt"
+#embed public SMALL "embedding.txt" limit 4096
+// Tour - Embedding files: #embed puts a file inside the program.
+//
+// `#embed NAME "path"` is a directive like `#target` and `#allow`, so it goes at
+// the top of the file, before the code. It reads the file when the program is
+// compiled and makes a constant string called NAME with its bytes: nothing is
+// opened when the program runs, and there is no file to ship beside it. The
+// bytes are kept as they are, so it works for text and for any other data.
+//
+// The path is relative to the file that writes the directive, and it must stay
+// in the same folder or below it: `../x.txt` and an absolute path are refused.
+// The name is private to its module, as any constant is, and `public` before it
+// shares it with the other modules: `#embed public NAME "path"`.
+//
+// A file bigger than 16 MB is refused, so a huge file is never embedded by
+// mistake. `limit` replaces that number with the most bytes the file may have, and
+// the compilation stops when the file has more: `#embed NAME "path" limit 4096`.
+// It is a ceiling, not a cut, so a file that grows past it is noticed.
+
+// ---------------------------------------------------------------------------
+// 1. Using what was embedded
+// ---------------------------------------------------------------------------
+//
+// The result is a constant string, so everything that works on a constant string
+// works here: `len`, indexing, slicing and comparing are known at compile time,
+// and its length can size an array.
+
+const FIRST_LINE = POEM[0..28];
+
+func reading() {
+	int size = len(POEM);  // 143
+	byte first = POEM[0];  // 'T'
+	string firstLine = FIRST_LINE;  // "The compiler read this file."
+	[len(SMALL)]byte copy;
+	int copied = len(copy);  // 143
+	bool same = POEM == SMALL;  // true
+}
+
+public func demo() {
+	reading();
+}

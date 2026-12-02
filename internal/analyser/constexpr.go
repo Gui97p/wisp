@@ -273,10 +273,11 @@ func evalBoolBinary(op string, l, r bool) (ConstValue, bool) {
 	return ConstValue{}, false
 }
 
-func evalStringBinary(op string, l, r string) (ConstValue, bool) {
+func evalStringBinary(op string, rawLeft, rawRight string) (ConstValue, bool) {
+	l, r := stringBytes(rawLeft), stringBytes(rawRight)
 	switch op {
 	case "+":
-		return ConstValue{Kind: ConstString, Str: l + r}, true
+		return ConstValue{Kind: ConstString, Str: rawLeft + rawRight}, true
 	case "==":
 		return ConstValue{Kind: ConstBool, Bool: l == r}, true
 	case "!=":
@@ -748,7 +749,8 @@ func (a *Analyser) evalStringSlice(e *ast.SliceExpr) (ConstValue, bool) {
 	if !ok || base.Kind != ConstString {
 		return ConstValue{}, false
 	}
-	start, end := int64(0), int64(len(base.Str))
+	text := stringBytes(base.Str)
+	start, end := int64(0), int64(len(text))
 	if e.Start != nil {
 		value, ok := a.evalConst(e.Start)
 		if !ok || value.Kind != ConstInt || !value.Int.IsInt64() {
@@ -763,13 +765,13 @@ func (a *Analyser) evalStringSlice(e *ast.SliceExpr) (ConstValue, bool) {
 		}
 		end = value.Int.Int64()
 	}
-	if start < 0 || end > int64(len(base.Str)) || start > end {
+	if start < 0 || end > int64(len(text)) || start > end {
 		if !a.quiet && a.staticVars != nil {
-			a.errorf(e, "the slice %d..%d is out of range: the string has %d bytes", start, end, len(base.Str))
+			a.errorf(e, "the slice %d..%d is out of range: the string has %d bytes", start, end, len(text))
 		}
 		return ConstValue{}, false
 	}
-	return ConstValue{Kind: ConstString, Str: base.Str[start:end]}, true
+	return ConstValue{Kind: ConstString, Str: ast.EscapeBytes([]byte(text[start:end]))}, true
 }
 
 func (c ConstValue) Preview(limit int) string {

@@ -14204,13 +14204,18 @@ func main() {
 }
 `, expected: []string{"the bytes of a file become a string", "quotes and backslashes are kept", "bytes that are not text are kept", "a file in a folder below, and a limit that fits", "the length of an embedded string is a constant", "the module has its own code too"}},
 	{dir: "const_string_escapes", src: `const TEXT = "a\nb\x41\\";
+const SLICE = TEXT[1..4];
+const SAME = "a\x0ab";
+const NOT = "x\x0ay";
 
 func main() {
     [len(TEXT)]byte table;
     check(len(table) == 5 && len(TEXT) == 5, "an escape is one byte in the length of a constant string");
     check(TEXT[1] == 10 && TEXT[3] == 65 && TEXT[4] == 92, "an escape is one byte in the index of a constant string");
+    check(SLICE == "\nbA" && len(SLICE) == 3, "a slice of a constant string cuts bytes, not escapes");
+    check(SAME == "a\nb" && "tab\x09" == "tab\t" && NOT != "x\n", "constant strings compare by their bytes");
 }
-`, expected: []string{"an escape is one byte in the length of a constant string", "an escape is one byte in the index of a constant string"}},
+`, expected: []string{"an escape is one byte in the length of a constant string", "an escape is one byte in the index of a constant string", "a slice of a constant string cuts bytes, not escapes", "constant strings compare by their bytes"}},
 	{dir: "named_result_arrow", src: `import "std/mem";
 
 func twice(int x) int => x * 2;
@@ -21150,8 +21155,10 @@ func main() {
     Error enumFail = error(Problem.Bad);
     check(errors.kindName(errors.notFound("x")) == "NotFound" && errors.kindName(nothing) == "" && errors.kindName(enumFail) == "main.Problem", "kindName");
     check(errors.exhausted(errors.noSpace("s")) && errors.exhausted(errors.busy("b")) && !errors.exhausted(errors.invalid("i")) && !errors.exhausted(nothing), "exhausted");
+    Error other = error(Problem.Bad);
+    check(!errors.temporary(other) && !errors.missing(other) && !errors.invalidInput(other) && !errors.exhausted(other), "an error of another enum is none of the kinds, whatever its number");
 }
-`, expected: []string{"ensureIndex", "ensureRange is open at the top", "required gives the value or fails", "ensuref keeps the kind and writes the message", "ensuref with a plain message", "first of no errors", "first is the first that is not null", "invalidInput", "kindName", "exhausted"}},
+`, expected: []string{"ensureIndex", "ensureRange is open at the top", "required gives the value or fails", "ensuref keeps the kind and writes the message", "ensuref with a plain message", "first of no errors", "first is the first that is not null", "invalidInput", "kindName", "exhausted", "an error of another enum is none of the kinds, whatever its number"}},
 
 	{dir: "result_alias_callee", src: `struct Big {
     [500000]int v;

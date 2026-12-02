@@ -459,7 +459,7 @@ func (r *staticRun) forRange(s *ast.ForStmt) staticFlow {
 	case ConstArray:
 		count = len(whole.Elems)
 	case ConstString:
-		count = len(whole.Str)
+		count = len(stringBytes(whole.Str))
 	default:
 		return r.fail(s.Range, "only an array or a string can be walked at compile time")
 	}
@@ -476,7 +476,7 @@ func (r *staticRun) forRange(s *ast.ForStmt) staticFlow {
 			if whole.Kind == ConstArray {
 				r.a.staticVars[symbols[1]] = whole.Elems[i].clone()
 			} else {
-				r.a.staticVars[symbols[1]] = constInt(big.NewInt(int64(whole.Str[i])))
+				r.a.staticVars[symbols[1]] = constInt(big.NewInt(int64(stringBytes(whole.Str)[i])))
 			}
 		}
 		stop, flow := r.loopBody(s.Body, s.Label)

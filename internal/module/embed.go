@@ -19,7 +19,7 @@ func resolveEmbeds(file string, program *ast.Program, errs *diag.List) {
 		if !ok {
 			continue
 		}
-		value := &ast.StringLiteral{Value: escapeBytes(data)}
+		value := &ast.StringLiteral{Value: ast.EscapeBytes(data)}
 		value.SetPos(e.PathAt.Line, e.PathAt.Col)
 		value.SetEndPos(e.PathAt.EndLine, e.PathAt.EndCol)
 
@@ -83,23 +83,4 @@ func byteCount(n int64) string {
 		return "1 byte"
 	}
 	return fmt.Sprintf("%d bytes", n)
-}
-
-func escapeBytes(data []byte) string {
-	var b strings.Builder
-	b.Grow(len(data))
-	for _, c := range data {
-		switch {
-		case c == '\\' || c == '"':
-			b.WriteByte('\\')
-			b.WriteByte(c)
-		case c == '\n':
-			b.WriteString(`\n`)
-		case c >= 0x20 && c < 0x7F:
-			b.WriteByte(c)
-		default:
-			fmt.Fprintf(&b, `\x%02x`, c)
-		}
-	}
-	return b.String()
 }
