@@ -1,3 +1,8 @@
+/// Memory: the `Allocator` interface, the heap that is the default one, the
+/// allocators that work on top of it (`Fixed`, `Arena`, `Pool`, `Counting`,
+/// `Failing` and `Debug`), and the typed functions that are used most: `make`,
+/// `makeDirty`, `create`, `resize` and `free`.
+
 import "std/errors";
 import<debug> "std/os";
 
@@ -111,3 +116,37 @@ public func move(*void dst, src, int n) => if dst > src && dst < (*byte) (src) +
 
 /// Sets n bytes from dst to the value.
 public inline func fill(*void dst, byte value, int n) => rawSet(dst, value, n);
+
+/// Reports whether the n bytes at a and the n bytes at b are the same. It reads
+/// eight bytes at a time.
+public func equal(*void a, b, int n) bool {
+	*byte x = (*byte)(a);
+	*byte y = (*byte)(b);
+	int i = 0;
+	loop i + 8 <= n {
+		if (*uint64)(x + i)@ != (*uint64)(y + i)@ => return false;
+		i += 8;
+	}
+	loop i < n {
+		if (x + i)@ != (y + i)@ => return false;
+		i++;
+	}
+	return true;
+}
+
+/// Compares the n bytes at a with the n bytes at b as unsigned numbers, in order:
+/// -1 when a comes first, 1 when b does, 0 when they are the same.
+public func compare(*void a, b, int n) int {
+	*byte x = (*byte)(a);
+	*byte y = (*byte)(b);
+	int i = 0;
+	loop i + 8 <= n {
+		if (*uint64)(x + i)@ != (*uint64)(y + i)@ => break;
+		i += 8;
+	}
+	loop i < n {
+		if (x + i)@ != (y + i)@ => return if (x + i)@ < (y + i)@ => -1 : 1;
+		i++;
+	}
+	return 0;
+}

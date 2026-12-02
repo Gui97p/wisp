@@ -1,0 +1,46 @@
+import "std/fmt";
+import "std/mem";
+import "std/seq";
+
+const COUNT = 500000;
+
+func main() {
+	[]byte text = mem.make<byte>(mem.heap, COUNT * 16)!!;
+	for i in 0..COUNT * 2 {
+		int at = i * 8;
+		text[at] = 'k';
+		int n = i;
+		for d in 0..7 {
+			text[at + 7 - d] = byte(int('0') + n % 10);
+			n /= 10;
+		}
+	}
+
+	seq.Map<string, int> m = seq.map<string, int>(mem.heap);
+	for i in 0..COUNT {
+		m.set(string(text[i * 8..i * 8 + 8]), i)!!;
+	}
+
+	int hits = 0;
+	for i in 0..COUNT {
+		hits += m.get(string(text[i * 8..i * 8 + 8])) ?? 0;
+	}
+
+	int misses = 0;
+	for i in COUNT..COUNT * 2 {
+		misses += m.get(string(text[i * 8..i * 8 + 8])) ?? 1;
+	}
+
+	for i in 0..COUNT {
+		if i % 2 == 0 => m.remove(string(text[i * 8..i * 8 + 8]));
+	}
+
+	int present = 0;
+	for i in 0..COUNT {
+		if m.has(string(text[i * 8..i * 8 + 8])) => present++;
+	}
+
+	fmt.println("{} {} {} {}", hits, misses, present, m.len());
+	m.release();
+	mem.free(mem.heap, text);
+}

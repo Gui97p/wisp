@@ -123,6 +123,11 @@ func hover(uri protocol.DocumentUri, pos protocol.Position) *protocol.Hover {
 		if noHoverHere(expr) {
 			return nil
 		}
+		if ident, isIdent := expr.(*ast.IdentLiteral); isIdent {
+			if text, rng := moduleQualifierHover(fileBuffer[path], ident, program, info, line, col); text != "" {
+				return markdownHover(text, rng)
+			}
+		}
 		switch expr.(type) {
 		case *ast.BinaryExpr, *ast.UnaryExpr:
 			if inGenericTemplate(local, line) {
@@ -620,7 +625,7 @@ func symbolHover(sym *analyser.Symbol, program *ast.Program) string {
 		}
 	case analyser.MODULE:
 		if mt, ok := sym.Type.(*analyser.ModuleType); ok {
-			return moduleHover(sym.Name, mt)
+			return moduleHover(sym.Name, sym.Doc, mt)
 		}
 	default:
 		return variableHover(sym)
@@ -738,21 +743,11 @@ func typeHover(sym *analyser.Symbol) string {
 	return renderHover(sym.Type.String())
 }
 
-func moduleHover(name string, mt *analyser.ModuleType) string {
-	names := make([]string, 0, len(mt.Exports))
-	for export := range mt.Exports {
-		names = append(names, export)
+func moduleHover(name, doc string, mt *analyser.ModuleType) string {
+	if doc == "" {
+		doc = "An imported module. Its exports are reached with a dot."
 	}
-	sort.Strings(names)
-
-	var b strings.Builder
-	fmt.Fprintf(&b, "module %s {\n", name)
-	for _, export := range names {
-		fmt.Fprintf(&b, "  %s\n", exportLine(export, mt.Exports[export]))
-	}
-	b.WriteString("}")
-
-	return renderDoc(b.String(), "An imported module. Its exports are reached with a dot.")
+	return renderDoc("module "+name, doc)
 }
 
 func exportLine(name string, sym *analyser.Symbol) string {
@@ -1122,4 +1117,40 @@ func propagateHover(prop *ast.PropagateExpr, info *analyser.Info) string {
 		text += "\n\nThe value here is `" + value + "`."
 	}
 	return renderDoc(operator, text)
+}
+
+func moduleQualifierHover(src []byte, ident *ast.IdentLiteral, program *ast.Program, info *analyser.Info, line, col int) (string, *protocol.Range) {
+	if ident.Synthetic || ident.Line != line {
+		return "", nil
+	}
+	lines := splitLines(src)
+	if line < 1 || line > len(lines) {
+		return "", nil
+	}
+	text := lines[line-1]
+	start := ident.Col - 1
+	end := start
+	for end < len(text) && isIdentByte(text[end]) {
+		end++
+	}
+	if end >= len(text) || text[end] != '.' || col-1 < start || col-1 >= end {
+		return "", nil
+	}
+	alias := text[start:end]
+	if alias == ident.Value {
+		return "", nil
+	}
+	sym, ok := scopeAt(info, line, col).Resolve(alias)
+	if !ok || sym.Kind != analyser.MODULE {
+		return "", nil
+	}
+	mt, isModule := sym.Type.(*analyser.ModuleType)
+	if !isModule {
+		return "", nil
+	}
+	rng := &protocol.Range{
+		Start: protocol.Position{Line: uint32(line - 1), Character: uint32(start)},
+		End:   protocol.Position{Line: uint32(line - 1), Character: uint32(end)},
+	}
+	return moduleHover(sym.Name, sym.Doc, mt), rng
 }

@@ -373,3 +373,48 @@ func TestBindingsInArmsUsePipesAndCastsToOptional(t *testing.T) {
 		t.Errorf("a valid is reported: %s", message)
 	}
 }
+
+func TestModuleHoverShowsItsDocOnly(t *testing.T) {
+	c := start(t)
+	lib := "/// Things for the tests, in a few words.\n\nimport \"std/errors\";\n\n/// Doubles.\npublic func twice(int x) int => x * 2;\n\npublic func pick<T>(T a, T b) T => a;\n"
+	main := "import \"lib\";\n\nfunc main() {\n\tint a = li¦b.twice(2);\n\tint b = lib.pick<int>(1, 2);\n}\n"
+	got := c.openAs("main.wsp", map[string]string{"main.wsp": main, "lib/lib.wsp": lib}).hover()
+	if !strings.Contains(got, "Things for the tests") || strings.Contains(got, "twice") || strings.Contains(got, "pick") {
+		t.Errorf("a module hover should give its doc and not its declarations: %q", got)
+	}
+
+	generic := "import \"lib\";\n\nfunc main() {\n\tint a = lib.twice(2);\n\tint b = li¦b.pick<int>(1, 2);\n}\n"
+	got = c.openAs("main.wsp", map[string]string{"main.wsp": generic, "lib/lib.wsp": lib}).hover()
+	if !strings.Contains(got, "Things for the tests") || strings.Contains(got, "func pick") {
+		t.Errorf("the module part of a generic call should show the module: %q", got)
+	}
+
+	member := "import \"lib\";\n\nfunc main() {\n\tint b = lib.pi¦ck<int>(1, 2);\n}\n"
+	got = c.openAs("main.wsp", map[string]string{"main.wsp": member, "lib/lib.wsp": lib}).hover()
+	if !strings.Contains(got, "func pick") {
+		t.Errorf("the name of a generic function should show the function: %q", got)
+	}
+
+	none := "import \"lib\";\n\nfunc main() {\n\tint a = li¦b.twice(2);\n}\n"
+	got = c.openAs("main.wsp", map[string]string{"main.wsp": none, "lib/lib.wsp": "public func twice(int x) int => x * 2;\n"}).hover()
+	if !strings.Contains(got, "An imported module") || strings.Contains(got, "twice") {
+		t.Errorf("a module with no doc: %q", got)
+	}
+}
+
+func TestImportGoesToTheMainFileOfTheModule(t *testing.T) {
+	c := start(t)
+	main := "import \"li¦b\";\n\nfunc main() {\n\tint a = lib.one();\n}\n"
+	cases := map[string]map[string]string{
+		"lib/lib.wsp": {"lib/a.wsp": "public func one() int => 1;\n", "lib/lib.wsp": "public func two() int => 2;\n", "lib/z.wsp": "public func three() int => 3;\n"},
+		"lib/m.wsp":   {"lib/a.wsp": "public func one() int => 1;\n", "lib/m.wsp": "/// The doc.\n\npublic func two() int => 2;\n", "lib/z.wsp": "public func three() int => 3;\n"},
+		"lib/a.wsp":   {"lib/z.wsp": "public func one() int => 1;\n", "lib/b.wsp": "public func two() int => 2;\n", "lib/a.wsp": "public func three() int => 3;\n"},
+	}
+	for want, files := range cases {
+		files["main.wsp"] = main
+		locations := c.openAs("main.wsp", files).definition()
+		if len(locations) != 1 || !strings.HasSuffix(locations[0].URI, want) {
+			t.Errorf("want %s, got %v", want, locations)
+		}
+	}
+}

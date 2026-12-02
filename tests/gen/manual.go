@@ -14074,6 +14074,33 @@ func main() {
     check(math.float64frombits(math.float64bits(x)) == x && math.float32frombits(math.float32bits(y)) == y, "a round trip keeps the value");
 }
 `, expected: []string{"the bits of a float64", "the two zeros have different bits", "infinities", "NaN has the exponent all ones", "the bits of a float32", "bits back to a float", "a round trip keeps the value"}},
+	{dir: "mem_equal_compare", src: `import "std/mem";
+
+func main() {
+    [37]byte a;
+    [37]byte b;
+    for i in 0..37 {
+        a[i] = byte(i * 7);
+        b[i] = byte(i * 7);
+    }
+    check(mem.equal(&a, &b, 37) && mem.compare(&a, &b, 37) == 0, "the same bytes are equal");
+    check(mem.equal(&a, &b, 0) && mem.compare(&a, &b, 0) == 0, "no bytes are always equal");
+    bool every = true;
+    for n in 1..37 {
+        b[n] = 255 - b[n];
+        bool tail = mem.equal(&a, &b, n) && !mem.equal(&a, &b, n + 1) && mem.compare(&a, &b, n) == 0 && mem.compare(&a, &b, n + 1) != 0;
+        b[n] = a[n];
+        if !tail => every = false;
+    }
+    check(every, "a difference is found at every position and length");
+    a[20] = 1;
+    b[20] = 200;
+    check(mem.compare(&a, &b, 37) == -1 && mem.compare(&b, &a, 37) == 1, "the order is by unsigned bytes");
+    a[2] = 9;
+    b[2] = 3;
+    check(mem.compare(&a, &b, 37) == 1, "the first difference decides");
+}
+`, expected: []string{"the same bytes are equal", "no bytes are always equal", "a difference is found at every position and length", "the order is by unsigned bytes", "the first difference decides"}},
 	{dir: "seq_map_basic", src: `import "std/errors";
 import "std/math";
 import "std/mem";

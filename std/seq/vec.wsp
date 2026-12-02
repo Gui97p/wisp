@@ -1,3 +1,8 @@
+/// Containers that grow: `Vec`, a list; `Map`, a hash map; and `Set`, a set of
+/// values that are each there once. Each one takes its memory from an
+/// allocator, or from the heap when it is given none, and the zero value of
+/// each is empty and ready to use.
+
 import "std/errors";
 import "std/mem";
 

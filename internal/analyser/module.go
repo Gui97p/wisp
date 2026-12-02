@@ -14,6 +14,7 @@ import (
 type ModuleInfo struct {
 	Exports map[string]*Symbol
 	Pending bool
+	Doc     string
 
 	own   map[string]*Symbol
 	Parts []*ModuleInfo
@@ -288,7 +289,7 @@ func (a *Analyser) registerImports() {
 			continue
 		}
 		mt := &ModuleType{}
-		symbol := &Symbol{Name: imp.Alias, Kind: MODULE, Type: mt, Line: line, Col: col, File: a.currentFile, ImportPath: imp.Path}
+		symbol := &Symbol{Name: imp.Alias, Kind: MODULE, Type: mt, Line: line, Col: col, File: a.currentFile, ImportPath: imp.Path, Doc: mod.Doc}
 		a.defineImport(imp, symbol)
 		link := &importLink{imp: imp, symbol: symbol, mt: mt, target: mod, file: a.currentFile}
 		link.pendingAtStart = mod.Pending
@@ -349,6 +350,10 @@ func PendingExports(exports map[string]*ModuleInfo, paths []string) {
 	for _, path := range paths {
 		infoFor(exports, path).Pending = true
 	}
+}
+
+func SetModuleDoc(exports map[string]*ModuleInfo, path, doc string) {
+	infoFor(exports, path).Doc = doc
 }
 
 func SetExports(exports map[string]*ModuleInfo, path string, module map[string]*Symbol) {

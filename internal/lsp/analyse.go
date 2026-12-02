@@ -194,6 +194,7 @@ func analyseGroup(group []*module.Module, exports map[string]*analyser.ModuleInf
 	merges := make([]*ast.Program, len(group))
 	declMaps := make([]map[ast.Declaration]string, len(group))
 	for i, mod := range group {
+		analyser.SetModuleDoc(exports, mod.Path, mod.Doc())
 		merged, declFiles := mod.Merge()
 		a := analyser.NewAnalyser(merged, exports, declFiles, mod.Path)
 		a.SetImportErrors(mod.ImportErrors)

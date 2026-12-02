@@ -1,0 +1,214 @@
+import "std/errors";
+import "std/hash";
+import "std/math";
+import "std/mem";
+import "std/slices";
+
+/// A hash map from keys to values. A key can be of any `Hashable` type:
+/// numbers, booleans, enums, strings, pointers, and structs that have `eq` and
+/// `hash` methods. `for e in m` walks the entries in the order they were added,
+/// giving `e.key` and `e.value`. A key that is set again keeps its place, and
+/// one that is removed and set again goes to the end. Do not change the map
+/// while walking it: a `set` that makes it grow moves the entries.
+///
+/// The zero value is an empty map that is ready to use, and it takes its memory
+/// from `parent`, or from the heap when that is null.
+public struct Map<Hashable K, V> {
+	?mem.Allocator parent;
+	[]Entry<K, V> entries;
+	[]int32 index;
+	int live;
+}
+
+/// One entry of a map, as `for e in m` gives it.
+public struct Entry<K, V> {
+	/// The key.
+	public K key;
+	/// The value.
+	public V value;
+	uint64 hash;
+	bool live;
+}
+
+inline func (*Map<K, V> m) place(uint64 h, int position) {
+	int mask = len(m.index) - 1;
+	int i = int(h & uint64(mask));
+	loop m.index[i] >= 0 => i = (i + 1) & mask;
+	m.index[i] = int32(position);
+}
+
+inline func (*Map<K, V> m) source() mem.Allocator => m.parent ?? mem.heap;
+func (*Map<K, V> m) grow() ! {
+	int cap = math.max(len(m.index), 8);
+	let entries, index = mem.makeDirty<Entry<K, V>>(m.source(), cap)!, mem.makeDirty<int32>(m.source(), cap * 2)!;
+	slices.fill(index, -1);
+
+	[]Entry<K, V> old = m.entries;
+	[]int32 oldIndex = m.index;
+	m.index = index;
+	int n = 0;
+	for e in old {
+		if !e.live => continue;
+		entries[n] = e;
+		m.place(e.hash, n);
+		n++;
+	}
+	mem.free(m.source(), old);
+	mem.free(m.source(), oldIndex);
+	m.entries = entries[..n];
+}
+inline func (*Map<K, V> m) find(K key, uint64 h) int {
+	if len(m.index) == 0 => return -1;
+	int mask = len(m.index) - 1;
+	int i = int(h & uint64(mask));
+	loop {
+		int32 slot = m.index[i];
+		if slot < 0 => return -1;
+		*Entry<K, V> e = &m.entries[int(slot)];
+		if e.hash == h && e.key == key && e.live => return int(slot);
+		i = (i + 1) & mask;
+	}
+}
+
+/// Returns an empty map that takes its memory from `parent`. A map declared
+/// without it (`Map<int, int> m;`) takes it from the heap.
+public inline func map<Hashable K, V>(mem.Allocator parent) Map<K, V> => .{parent};
+
+/// Puts `value` under `key`, replacing the value that the key had. A float key
+/// that is NaN is refused with `Invalid`, since it could never be found again,
+/// and a map that cannot grow fails with the error of its allocator. In both
+/// cases the map is left as it was.
+public func (*Map<K, V> m) set(K key, V value) ! {
+	if (?math.Float)(key) |f| { if f != f => fail errors.invalid("NaN cannot be a key"); }
+	uint64 h = hash.of(key);
+	int at = m.find(key, h);
+	if at >= 0 {
+		m.entries[at].value = value;
+	} else {
+		int cap = len(m.index) / 2;
+		if len(m.entries) == cap => m.grow()!;
+		int n = len(m.entries);
+		m.entries = (*Entry<K, V>)(m.entries)[0..n + 1];
+		m.entries[n] = .{key, value, hash: h, live: true};
+		m.place(h, n);
+		m.live++;
+	}
+}
+/// Removes `key` and returns the value it had, or null when it was not there.
+/// The room is not given back: it is used again when the map grows.
+public func (*Map<K, V> m) remove(K key) ?V {
+	int at = m.find(key, hash.of(key));
+	if at < 0 => return null;
+	m.entries[at].live = false;
+	m.live--;
+	return m.entries[at].value;
+}
+
+/// Returns the value of `key`, or null when the map does not have it.
+public func (*Map<K, V> m) get(K key) ?V {
+	int at = m.find(key, hash.of(key));
+	if at < 0 => return null;
+	return m.entries[at].value;
+}
+/// Returns a pointer to the value of `key`, to change it in place, or null when
+/// the map does not have it. The pointer is valid until the next `set` that
+/// makes the map grow.
+public func (*Map<K, V> m) ptr(K key) ?*V {
+	int at = m.find(key, hash.of(key));
+	if at < 0 => return null;
+	return &m.entries[at].value;
+}
+
+/// Reports whether the map has `key`.
+public inline func (*Map<K, V> m) has(K key) bool => m.find(key, hash.of(key)) >= 0;
+/// The number of keys in the map.
+public inline func (*Map<K, V> m) len() int => m.live;
+/// Makes room for `n` more keys, so that the next `n` calls of `set` with new
+/// keys cannot fail. When it fails the map is left as it was.
+public func (*Map<K, V> m) reserve(int n) ! => loop len(m.index) / 2 < len(m.entries) +n => m.grow()!;
+
+/// Removes every key. The memory stays with the map, ready for new keys.
+public func (*Map<K, V> m) clear() {
+	m.live = 0;
+	slices.fill(m.index, -1);
+	m.entries = m.entries[..0];
+}
+/// Gives the memory back to the allocator and leaves the map empty, ready to be
+/// used again.
+public func (*Map<K, V> m) release() {
+	let a = m.source();
+	mem.free(a, m.entries);
+	mem.free(a, m.index);
+	m@ = .{parent: m.parent};
+}
+
+/// Returns a copy of the map, with the same keys, values and order, in memory
+/// of its own that comes from the allocator of the map. Fails with the error of
+/// the allocator.
+public func (*Map<K, V> m) clone() !Map<K, V> cm {
+	cm.parent = m.parent;
+	cm.live = m.live;
+	if len(m.index) == 0 => return;
+	cm.entries = mem.makeDirty<Entry<K, V>>(m.source(), len(m.index) / 2)!;
+	defer! mem.free(m.source(), cm.entries);
+	cm.index = slices.clone(m.source(), m.index)!;
+	slices.copy(cm.entries, m.entries);
+	cm.entries = cm.entries[..len(m.entries)];
+}
+
+/// Walks the entries of a map in the order they were added. It comes from
+/// `iter`, and `for e in m` uses it.
+public struct MapIter<K, V> {
+	[]Entry<K, V> entries;
+	int at;
+}
+
+/// Gives the next element, copied, or null after the last one.
+public func (*MapIter<K, V> it) next() ?Entry<K, V> _ {
+	loop it.at < len(it.entries) {
+		let e = it.entries[it.at];
+		it.at++;
+		if !e.live => continue;
+		return e;
+	}
+}
+
+/// Walks the keys of a map in the order they were added. It comes from `keys`.
+public struct KeyIter<K, V> {
+	[]Entry<K, V> entries;
+	int at;
+}
+
+/// Gives the next key, or null after the last one.
+public func (*KeyIter<K, V> it) next() ?K _ {
+	loop it.at < len(it.entries) {
+		let e = it.entries[it.at];
+		it.at++;
+		if !e.live => continue;
+		return e.key;
+	}
+}
+
+/// Walks the values of a map in the order their keys were added. It comes from
+/// `values`.
+public struct ValueIter<K, V> {
+	[]Entry<K, V> entries;
+	int at;
+}
+
+/// Gives the next value, or null after the last one.
+public func (*ValueIter<K, V> it) next() ?V _ {
+	loop it.at < len(it.entries) {
+		let e = it.entries[it.at];
+		it.at++;
+		if !e.live => continue;
+		return e.value;
+	}
+}
+
+/// Returns an iterator over the entries, which is what `for e in m` uses.
+public func (*Map<K, V> m) iter() MapIter<K, V> => .{entries: m.entries};
+/// Returns an iterator over the keys: `for k in m.keys()`.
+public func (*Map<K, V> m) keys() KeyIter<K, V> => .{entries: m.entries};
+/// Returns an iterator over the values: `for v in m.values()`.
+public func (*Map<K, V> m) values() ValueIter<K, V> => .{entries: m.entries};

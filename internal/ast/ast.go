@@ -56,6 +56,7 @@ type Program struct {
 	Standalone   bool
 	Allow        []string
 	Allowed      map[string]map[string]bool
+	Doc          string
 }
 
 func (p *Program) Tree(indent string) string {

@@ -1,0 +1,60 @@
+#standalone
+
+/// Hashes for tables. `of` hashes any `Hashable` value, `bytes` a run of bytes,
+/// and `combine` joins hashes, for a struct that writes its own `hash` method.
+
+import "std/math";
+
+interface Text { string }
+interface Truth { bool }
+
+inline func mix(uint64 x) uint64 {
+	x ^= x >> 33;
+	x *%= 0xff51afd7ed558ccd;
+	x ^= x >> 33;
+	x *%= 0xc4ceb9fe1a85ec53;
+	x ^= x >> 33;
+	return x;
+}
+
+/// Returns a hash of `key` for use in a table. Equal keys give equal hashes,
+/// and keys that differ give hashes that differ in many bits, so that the low
+/// bits can pick a slot. Integers, booleans, enums and pointers are mixed by
+/// value, a float by its bits with -0 taken as 0, a string by its bytes, and a
+/// struct by its own `hash` method, which is usually written with `combine`.
+/// The result is the same in every run.
+public func of<Hashable K>(K key) uint64 => match type key {
+	math.Signed |k| => mix(truncate(uint64, k));
+	math.Unsigned |k| => mix(uint64(k));
+	math.Float |k| => mix(math.float64bits(if k == 0 => 0 : k));
+	Truth |k| => mix(if bool(k) => 1 : 0);
+	Text |k| => bytes([]byte(string(k)));
+	Enum |k| => mix(truncate(uint64, int(k)));
+	Pointer |k| => mix(uint64(k));
+	_ => key.hash();
+};
+
+/// Returns a hash of the bytes. It is what `of` uses for a string.
+public func bytes([]byte data) uint64 {
+	int n = len(data);
+	uint64 h = 0xcbf29ce484222325 ^ uint64(n);
+	*byte base = (*byte)(data);
+	int i = 0;
+	loop i + 8 <= n {
+		h = (h ^ (*uint64)(base + i)@) *% 0x9E3779B97F4A7C15;
+		h ^= h >> 32;
+		i += 8;
+	}
+	if i < n {
+		uint64 tail;
+		for j in i..n => tail = (tail << 8) | uint64(data[j]);
+		h = (h ^ tail) *% 0x9E3779B97F4A7C15;
+		h ^= h >> 32;
+	}
+	return mix(h);
+}
+
+/// Mixes two hashes into one, for the `hash` method of a struct:
+/// `hash.combine(hash.of(a.x), hash.of(a.y))`. The order matters, so
+/// `combine(a, b)` and `combine(b, a)` differ.
+public func combine(uint64 a, b) uint64 => a ^ (b +% 0x9e3779b97f4a7c15 +% (a << 6) +% (a >> 2));

@@ -95,7 +95,7 @@ func (pa *projectAnalysis) moduleFile(modulePath string) []protocol.Location {
 	if target == nil || len(target.mod.FilePaths) == 0 {
 		return nil
 	}
-	return []protocol.Location{pointLocation(target.mod.FilePaths[0], 1, 1)}
+	return []protocol.Location{pointLocation(target.mod.PrimaryFile(), 1, 1)}
 }
 
 func (pa *projectAnalysis) moduleLocations(m *moduleAnalysis, scope *analyser.Scope, name string) []protocol.Location {

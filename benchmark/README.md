@@ -23,6 +23,8 @@ The same programs written in Wisp, C, Go, Zig and Rust, to follow how fast the c
 | std_vec | `seq.Vec` append, `for-in` over it and `pop`, against C's hand-rolled vector, Go slices, Rust `Vec` and Zig `ArrayList` |
 | std_sort | `slices.sort` and `binarySearch` over a million integers, against `qsort`/`bsearch`, `slices.Sort`, `sort_unstable` and `std.mem.sort` |
 | std_float_text | `conv.writeFloat`, `parseFloat` and `writeFixed`: shortest float text and back, against `snprintf`/`strtod`, `strconv`, Rust formatting and `std.fmt` |
+| std_map | `seq.Map<uint64, int>`: a million inserts, hits, misses and removals, against a hand-written open-addressing table in C, Go `map`, Rust `HashMap` (SipHash) and Zig `AutoHashMapUnmanaged` |
+| std_map_text | the same with `string` keys (8 bytes each, slices of one buffer, so nothing is allocated per key), against the same table with FNV-1a in C, Go `map[string]`, Rust `HashMap<&str, _>` and Zig `StringHashMapUnmanaged` |
 | lang_result | large struct results by value, named results and multi-value returns |
 | lang_errors | a fallible call chain (`!`, `fail`, `error(...)`) and optionals (`?T`, `??`), against error codes, `error`, `Result`/`Option` and error unions |
 | lang_interface | dynamic dispatch through interface values over 1024 objects of two types, against vtables in C, Go interfaces, `dyn Trait` and a Zig vtable |

@@ -1,5 +1,10 @@
+/// Functions over slices: searching, sorting, copying and comparing. Each one
+/// asks only for what it uses of the element type: `==` for `indexOf`, `<` for
+/// `sort`.
+
 #standalone
 import "std/math";
+import "std/mem";
 
 /// The position of the first element equal to `want`, or -1 when there is none.
 /// The elements are compared with ==: numbers, strings, enums, pointers, and
@@ -57,6 +62,10 @@ public func copy<T>([]T dst, src) int {
 	return count;
 }
 
+/// Returns a copy of `src` in a new slice made with `a`. The caller owns it and
+/// gives it back with `mem.free(a, copy)`. Fails with the error of `a`.
+public func clone<mem.Allocator A, T>(A a, []T src) ![]T dst = mem.makeDirty<T>(a, len(src)) ! { copy(dst, src); }
+
 /// Whether the two slices have the same length and equal elements, compared
 /// with ==.
 public func equal<Comparable T>([]T a, b) bool _ = true {
@@ -98,6 +107,8 @@ public func max<Orderable T>([]T items) ?T {
 	return m;
 }
 
+/// Reports whether the items are in ascending order, that is, no item is less
+/// than the one before it. An empty slice and a slice of one item are sorted.
 public func isSorted<Orderable T>([]T items) bool _ = true {
 	for i in 1..len(items) => if items[i - 1] > items[i] => return false;
 }

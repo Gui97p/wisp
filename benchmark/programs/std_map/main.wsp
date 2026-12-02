@@ -1,0 +1,35 @@
+import "std/fmt";
+import "std/mem";
+import "std/seq";
+
+const COUNT = 1000000;
+const STEP = 0x9E3779B97F4A7C15;
+
+func main() {
+	seq.Map<uint64, int> m = seq.map<uint64, int>(mem.heap);
+	for i in 0..COUNT {
+		m.set(uint64(i) *% STEP, i)!!;
+	}
+
+	int hits = 0;
+	for i in 0..COUNT {
+		hits += m.get(uint64(i) *% STEP) ?? 0;
+	}
+
+	int misses = 0;
+	for i in COUNT..COUNT * 2 {
+		misses += m.get(uint64(i) *% STEP) ?? 1;
+	}
+
+	for i in 0..COUNT {
+		if i % 2 == 0 => m.remove(uint64(i) *% STEP);
+	}
+
+	int present = 0;
+	for i in 0..COUNT {
+		if m.has(uint64(i) *% STEP) => present++;
+	}
+
+	fmt.println("{} {} {} {}", hits, misses, present, m.len());
+	m.release();
+}

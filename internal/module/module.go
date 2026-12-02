@@ -697,3 +697,51 @@ func ImportKey(projectRoot, path string) (string, error) {
 	key, _, _, err := resolveImportPath(projectRoot, path)
 	return key, err
 }
+
+func (m *Module) PrimaryFile() string {
+	if len(m.FilePaths) == 0 {
+		return ""
+	}
+	wanted := filepath.Base(m.Dir) + ".wsp"
+	best := ""
+	for i, path := range m.FilePaths {
+		if IsTestFile(path) {
+			continue
+		}
+		if filepath.Base(path) == wanted {
+			return path
+		}
+		if m.Files[i] != nil && m.Files[i].Doc != "" && best == "" {
+			best = path
+		}
+	}
+	if best != "" {
+		return best
+	}
+	sorted := make([]string, 0, len(m.FilePaths))
+	for _, path := range m.FilePaths {
+		if !IsTestFile(path) {
+			sorted = append(sorted, path)
+		}
+	}
+	if len(sorted) == 0 {
+		return m.FilePaths[0]
+	}
+	slices.Sort(sorted)
+	return sorted[0]
+}
+
+func (m *Module) Doc() string {
+	primary := m.PrimaryFile()
+	for i, path := range m.FilePaths {
+		if path == primary && m.Files[i] != nil && m.Files[i].Doc != "" {
+			return m.Files[i].Doc
+		}
+	}
+	for i, path := range m.FilePaths {
+		if !IsTestFile(path) && m.Files[i] != nil && m.Files[i].Doc != "" {
+			return m.Files[i].Doc
+		}
+	}
+	return ""
+}

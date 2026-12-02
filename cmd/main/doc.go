@@ -54,6 +54,7 @@ func runDoc(cmd *cobra.Command, args []string) error {
 
 	var program *ast.Program
 	var exports map[string]*analyser.Symbol
+	moduleDoc := ""
 	known := map[string]*analyser.ModuleInfo{}
 
 	for _, mod := range modules {
@@ -88,6 +89,7 @@ func runDoc(cmd *cobra.Command, args []string) error {
 			for _, f := range mod.FilePaths {
 				if f == files[0] {
 					program, exports = merges[i], known[mod.Path].Exports
+					moduleDoc = mod.Doc()
 				}
 			}
 		}
@@ -112,6 +114,10 @@ func runDoc(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
+	if moduleDoc != "" {
+		fmt.Println(moduleDoc)
+		fmt.Println()
+	}
 	for i, name := range names {
 		if i > 0 {
 			fmt.Println()

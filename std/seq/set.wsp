@@ -1,0 +1,32 @@
+import "std/mem";
+
+/// A set of values, each one only once. A value can be of any `Hashable` type,
+/// as a key of a `Map` can. `for x in s` walks the members in the order they
+/// were added.
+///
+/// The zero value is an empty set that is ready to use, and it takes its memory
+/// from the heap.
+public struct Set<Hashable T> {
+	Map<T, byte> inner;
+}
+
+/// Returns an empty set that takes its memory from `parent`.
+public func set<Hashable T>(mem.Allocator parent) Set<T> => .{inner: map<T, byte>(parent)};
+
+/// Adds `v`. Nothing changes when it is already in the set. Fails as `Map.set`
+/// does: with `Invalid` for a NaN, and with the error of the allocator when the
+/// set cannot grow.
+public inline func (*Set<T> s) add(T v) ! => s.inner.set(v, 1)!;
+/// Reports whether `v` is in the set.
+public inline func (*Set<T> s) has(T v) bool => s.inner.has(v);
+/// Removes `v` and reports whether it was in the set.
+public inline func (*Set<T> s) remove(T v) bool => if s.inner.remove(v) |_| => true : false;
+/// The number of members of the set.
+public inline func (*Set<T> s) len() int => s.inner.len();
+/// Removes every member. The memory stays with the set.
+public inline func (*Set<T> s) clear() => s.inner.clear();
+/// Gives the memory back to the allocator and leaves the set empty, ready to be
+/// used again.
+public inline func (*Set<T> s) release() => s.inner.release();
+/// Returns an iterator over the members, which is what `for x in s` uses.
+public inline func (*Set<T> s) iter() KeyIter<T, byte> => s.inner.keys();

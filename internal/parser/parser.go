@@ -101,6 +101,7 @@ func (p *Parser) ParseProgram() *ast.Program {
 		p.advance()
 	}
 
+	program.Doc = p.moduleDoc(program)
 	return program
 }
 
