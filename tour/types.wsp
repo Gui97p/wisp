@@ -106,6 +106,10 @@ func enums() {
 // where a `char` is, and where an integer is; with nothing around it, as in
 // `let c = 'w'`, it is a `char`. A character that takes more than one byte, such
 // as 'é', cannot be a byte, and the compiler says so.
+//
+// A string takes `\u{...}` too, and writes the character in UTF-8: "caf\u{E9}" is
+// "café", with 5 bytes. In a string that is formatted, `\u{...}` is read as an
+// escape and not as a `{}` to fill, and a number outside the characters is an error.
 
 func characters() {
 	byte letter = 'w';  // 119

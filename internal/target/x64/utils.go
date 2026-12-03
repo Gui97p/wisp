@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/Gui97p/wisp/internal/analyser"
 	"github.com/Gui97p/wisp/internal/ast"
@@ -181,6 +182,14 @@ func decodeEscapes(s string) ([]byte, error) {
 			out = append(out, '\'')
 		case '0':
 			out = append(out, 0)
+
+		case 'u':
+			r, end, ok := ast.UnicodeEscape(s, i)
+			if !ok {
+				return nil, fmt.Errorf("invalid unicode escape: write \\u{ and the hexadecimal number of a character, up to 10FFFF and outside D800 to DFFF")
+			}
+			out = utf8.AppendRune(out, r)
+			i = end
 
 		case 'x':
 			if i+2 >= len(s) {

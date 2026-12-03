@@ -190,6 +190,18 @@ func (a *Analyser) scanFormat(literal *ast.StringLiteral) (string, []formatItem,
 		case c == '}' && i+1 < len(text) && text[i+1] == '}':
 			out.WriteString("}}")
 			i += 2
+		case c == '\\' && i+1 < len(text) && text[i+1] == '\\':
+			out.WriteString(`\\`)
+			i += 2
+		case c == '\\' && i+2 < len(text) && text[i+1] == 'u' && text[i+2] == '{':
+			end := strings.IndexByte(text[i:], '}')
+			if end < 0 {
+				out.WriteByte(c)
+				i++
+				break
+			}
+			out.WriteString(text[i : i+end+1])
+			i += end + 1
 		case c == '{':
 			end := closingBrace(text, i+1)
 			if end < 0 {

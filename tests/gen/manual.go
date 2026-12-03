@@ -14320,6 +14320,15 @@ func main() !int {
     return 0;
 }
 `, expected: []string{"a char is a type of its own with 4 bytes, and a literal without context is one", "the value of a character is its number", "characters compare and order by number", "a literal takes the type of what it is compared with", "a char is calculated through its number", "conversions are explicit and checked in size", "an any holds a char apart from a byte", "a literal of one byte works on strings, and a string is made of bytes", "a char is a key", "a char hashes by its number"}},
+	{dir: "string_unicode_escape", src: `const WORD = "caf\u{E9}";
+
+func main() {
+    string smile = "\u{1F600}";
+    int x = 7;
+    check(len(WORD) == 5 && WORD == "café" && WORD[3] == 195 && WORD[4] == 169, "\\u{...} in a string is the UTF-8 of the character");
+    check(len(smile) == 4 && smile[0] == 0xF0, "a character of four bytes, and its length in a constant");
+}
+`, expected: []string{"\\u{...} in a string is the UTF-8 of the character", "a character of four bytes, and its length in a constant"}},
 	{dir: "mem_equal_compare", src: `import "std/mem";
 
 func main() {

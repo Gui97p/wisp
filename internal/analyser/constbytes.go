@@ -1,6 +1,10 @@
 package analyser
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/Gui97p/wisp/internal/ast"
+)
 
 func stringBytes(raw string) string {
 	if !strings.Contains(raw, `\`) {
@@ -30,6 +34,13 @@ func stringBytes(raw string) string {
 			out.WriteByte('\a')
 		case '0':
 			out.WriteByte(0)
+		case 'u':
+			if r, end, ok := ast.UnicodeEscape(raw, i); ok {
+				out.WriteRune(r)
+				i = end
+				continue
+			}
+			out.WriteByte('u')
 		case 'x':
 			if i+2 < len(raw) {
 				hi, lo := hexDigit(raw[i+1]), hexDigit(raw[i+2])
