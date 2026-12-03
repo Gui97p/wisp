@@ -80,7 +80,7 @@ func parse(string braces) !Spec {
 
 	if !c.done() {
 		byte k = c.peek();
-		if !(k in kinds) => fail error(SpecError.UnknownType);
+		if k !in kinds => fail error(SpecError.UnknownType);
 		spec.kind = k;
 		c.advance();
 	}
@@ -94,7 +94,7 @@ func validate(Spec s, Value v) ! {
 		.Int, .Uint, .Char => {
 			if s.kind in "pv" ||
 				(s.zero && s.kind == 'c') ||
-				(s.alt && !(s.kind in "xXbop")) ||
+				(s.alt && s.kind !in "xXbop") ||
 				s.precision >= 0 {
 				fail error(SpecError.NotForType);
 			}

@@ -12,11 +12,11 @@ const (
 	RANGE                 // a..b
 	OR                    // ||
 	AND                   // &&
+	EQUALITY              // == !=
+	COMPARISON            // < <= > >=
 	BIT_OR                // |
 	BIT_XOR               // ^
 	BIT_AND               // &
-	EQUALITY              // == !=
-	COMPARISON            // < <= > >=
 	SHIFT                 // << >>
 	SUM                   // + -
 	PRODUCT               // * / %
@@ -42,11 +42,12 @@ var precedences = map[lexer.TokenType]Precedence{
 	lexer.TOKEN_EQUAL:     EQUALITY,
 	lexer.TOKEN_NOT_EQUAL: EQUALITY,
 
-	lexer.TOKEN_IN:  COMPARISON,
-	lexer.TOKEN_LT:  COMPARISON,
-	lexer.TOKEN_LTE: COMPARISON,
-	lexer.TOKEN_GT:  COMPARISON,
-	lexer.TOKEN_GTE: COMPARISON,
+	lexer.TOKEN_IN:     COMPARISON,
+	lexer.TOKEN_NOT_IN: COMPARISON,
+	lexer.TOKEN_LT:     COMPARISON,
+	lexer.TOKEN_LTE:    COMPARISON,
+	lexer.TOKEN_GT:     COMPARISON,
+	lexer.TOKEN_GTE:    COMPARISON,
 
 	lexer.TOKEN_SHIFT_LEFT:  SHIFT,
 	lexer.TOKEN_SHIFT_RIGHT: SHIFT,

@@ -484,3 +484,36 @@ func TestCharIsNotCalculatedWith(t *testing.T) {
 		}
 	}
 }
+
+func TestConstantAndOperatorRules(t *testing.T) {
+	c := start(t)
+	for _, body := range []string{
+		"int x = 1; int a = x << 64;",
+		"uint8 x = 1; uint8 a = x << 9;",
+		"int a = 1 << 70;",
+		"uint8 a = 255 + 1;",
+		"uint a = 0 - 1;",
+		"uint u = 5; uint a = -u;",
+		"int a = 1; bool b = a == 1 == true;",
+	} {
+		src := "func main() {\n\t" + body + "\n}\n"
+		found := false
+		for _, d := range c.open(map[string]string{"main.wsp": src}).diagnostics() {
+			if d.Severity == 1 {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("%q was accepted", body)
+		}
+	}
+	for _, body := range []string{"int a = 5; bool b = a & 1 == 1 && a | 2 != 0;", "int x = 1; int a = x << 63;", "uint32 a = ~0;", "int a = 1; bool b = (a == 1) == true && a < 3;"} {
+		src := "func main() {\n\t" + body + "\n}\n"
+		for _, d := range c.open(map[string]string{"main.wsp": src}).diagnostics() {
+			if d.Severity == 1 {
+				t.Errorf("%q reported: %s", body, d.Message)
+			}
+		}
+	}
+}
+

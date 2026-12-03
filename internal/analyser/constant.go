@@ -77,6 +77,7 @@ func fitsInteger(neg bool, mag uint64, bits int, signed bool) bool {
 func (a *Analyser) checkConstFits(expr ast.Expression, target Type) {
 	neg, mag, ok := intLiteralValue(expr)
 	if !ok {
+		a.checkFoldedFits(expr, target)
 		return
 	}
 	bits, signed, ok := integerRange(target)
@@ -120,4 +121,32 @@ func (a *Analyser) valueAt(values []ast.Expression, n, i int) ast.Expression {
 		return nil
 	}
 	return values[i]
+}
+
+func (a *Analyser) checkFoldedFits(expr ast.Expression, target Type) {
+	switch e := expr.(type) {
+	case *ast.BinaryExpr:
+		switch e.Operator {
+		case "+", "-", "*", "<<":
+		default:
+			return
+		}
+	case *ast.UnaryExpr:
+		if e.Operator != "-" {
+			return
+		}
+	default:
+		return
+	}
+	bits, signed, ok := integerRange(target)
+	if !ok || isCharType(target) {
+		return
+	}
+	a.quiet = true
+	value, isConst := a.evalConst(expr)
+	a.quiet = false
+	if !isConst || value.Kind != ConstInt || fitsBig(value.Int, bits, signed) {
+		return
+	}
+	a.errorf(expr, "the constant %s does not fit %s", value.Int, target.String())
 }

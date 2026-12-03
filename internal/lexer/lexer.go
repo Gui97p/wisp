@@ -149,6 +149,10 @@ func (l *Lexer) NextToken() Token {
 		if l.peek() == '=' {
 			l.advance()
 			t = l.token(TOKEN_NOT_EQUAL, "!=")
+		} else if l.peek() == 'i' && l.peekNext() == 'n' && !isAlphaNumeric(l.read(l.pos+3)) {
+			l.advance()
+			l.advance()
+			t = l.token(TOKEN_NOT_IN, "!in")
 		} else {
 			t = l.token(TOKEN_NOT, "!")
 		}

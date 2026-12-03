@@ -145,6 +145,7 @@ const (
 	TOKEN_INTERFACE
 	TOKEN_IMPLEMENTS
 	TOKEN_FAIL
+	TOKEN_NOT_IN
 )
 
 var keywords = map[string]TokenType{

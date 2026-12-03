@@ -354,7 +354,7 @@ func unary(t ty) {
 			neg := new(big.Int).Neg(a)
 			g.open()
 			g.decl(t, "a", a)
-			if neg.Cmp(t.min()) >= 0 && neg.Cmp(t.max()) <= 0 {
+			if t.signed && neg.Cmp(t.min()) >= 0 && neg.Cmp(t.max()) <= 0 {
 				g.line("%s n = -a;", t.name)
 			} else {
 				g.line("%s n = 0 -%% a;", t.name)

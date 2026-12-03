@@ -15,7 +15,7 @@ public func join(mem.Allocator a, string ...parts) !string {
 	int total;
 	bool seen, firstPassed;
 
-	for _, p in parts {
+	for p in parts {
 		if p == "" => continue;
 		string rest = p;
 		if !seen {

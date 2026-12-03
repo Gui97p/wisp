@@ -204,6 +204,14 @@ func logic() {
 // bits that are in both, `|` the bits that are in either, `^` the bits that
 // are in only one, `~` flips every bit, and `<<` and `>>` slide the bits left
 // and right. With `a` as 6 (binary 110) and `b` as 3 (binary 011):
+//
+// They bind tighter than a comparison, so testing a bit needs no parentheses:
+// `flags & READ != 0` is `(flags & READ) != 0`. A shift count is checked: a
+// negative count, or one that is not smaller than the width of the number, stops
+// the program, and the compiler refuses it when it is a constant. A negative of
+// an unsigned number does not exist either: `0 -% x` wraps, `-int(x)` is the
+// number below zero. And a constant that does not fit its type, such as
+// `uint8 x = 255 + 1`, is an error where it is written.
 
 func bits() {
 	int a = 6;
@@ -215,6 +223,7 @@ func bits() {
 	int flipped = ~a;  // -7
 	int left = a << 1;  // 12
 	int right = a >> 1;  // 3
+	bool hasBit = a & 4 != 0;  // true
 
 	// Numbers can be written in hexadecimal, binary or octal, and an
 	// underscore can separate groups of digits.

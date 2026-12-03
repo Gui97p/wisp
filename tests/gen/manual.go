@@ -3401,15 +3401,6 @@ func main() {
 }
 `, expected: []string{"no complaint when the negation fits"}, abort: "panic: integer overflow", profile: "debug"},
 
-	{dir: "abort_overflow_neg_unsigned", src: `func main() {
-    uint8 zero = 0;
-    check(-zero == 0, "the negation of zero is zero");
-    uint8 one = 1;
-    uint8 n = -one;
-    check(false, "overflow never printed");
-}
-`, expected: []string{"the negation of zero is zero"}, abort: "panic: integer overflow", profile: "debug"},
-
 	{dir: "alloc_builtins", src: `import "std/errors";
 import "std/mem";
 
@@ -3912,60 +3903,6 @@ func main() {
 }
 `},
 
-	{dir: "shift_count_overflow", src: `func main() {
-    uint8 one8 = 1;
-    uint8 n8 = 8;
-    check((one8 << n8) == 0, "shiftovf uint8 shl by 8 is zero");
-    uint8 n9 = 9;
-    check((one8 << n9) == 0, "shiftovf uint8 shl by 9 is zero");
-    uint8 top8 = 128;
-    check((top8 >> n8) == 0, "shiftovf uint8 shr by 8 is zero");
-    int8 neg8 = 0;
-    neg8 -= 1;
-    int8 m8 = 8;
-    check((neg8 >> m8) == neg8, "shiftovf int8 shr by 8 keeps sign");
-    uint32 one32 = 1;
-    uint32 n32 = 32;
-    check((one32 << n32) == 0, "shiftovf uint32 shl by 32 is zero");
-    check((one32 >> n32) == 0, "shiftovf uint32 shr by 32 is zero");
-    uint64 one64 = 1;
-    uint64 n64 = 64;
-    check((one64 << n64) == 0, "shiftovf uint64 shl by 64 is zero");
-    uint64 n70 = 70;
-    check((one64 << n70) == 0, "shiftovf uint64 shl by 70 is zero");
-    int64 neg64 = 0;
-    neg64 -= 1;
-    int64 m64 = 64;
-    check((neg64 >> m64) == neg64, "shiftovf int64 shr by 64 keeps sign");
-    uint8 n33 = 33;
-    check((one8 << n33) == 0, "shiftovf uint8 shl by 33 is zero");
-    uint8 n255 = 255;
-    check((top8 >> n255) == 0, "shiftovf uint8 shr by 255 is zero");
-    int8 pos8 = 100;
-    int8 m33 = 33;
-    check((pos8 >> m33) == 0, "shiftovf int8 shr positive by 33 is zero");
-    check((neg8 >> m33) == neg8, "shiftovf int8 shr negative by 33 keeps sign");
-    uint16 one16 = 1;
-    uint16 n16 = 16;
-    check((one16 << n16) == 0, "shiftovf uint16 shl by 16 is zero");
-    uint16 n40 = 40;
-    check((one16 << n40) == 0, "shiftovf uint16 shl by 40 is zero");
-    uint32 n33b = 33;
-    check((one32 << n33b) == 0, "shiftovf uint32 shl by 33 is zero");
-    int32 pos32 = 100;
-    int32 m32 = 32;
-    check((pos32 >> m32) == 0, "shiftovf int32 shr positive by 32 is zero");
-    uint64 top64 = 9223372036854775808;
-    check((top64 >> n64) == 0, "shiftovf uint64 shr by 64 is zero");
-    int64 pos64 = 5;
-    check((pos64 >> m64) == 0, "shiftovf int64 shr positive by 64 is zero");
-    check((one32 << 32) == 0, "shiftovf uint32 shl literal 32 is zero");
-    check((one64 << 64) == 0, "shiftovf uint64 shl literal 64 is zero");
-    check((pos32 >> 40) == 0, "shiftovf int32 shr literal 40 is zero");
-    check((neg64 >> 70) == neg64, "shiftovf int64 shr literal 70 keeps sign");
-}
-`},
-
 	{dir: "flow_for_range", src: `func main() {
     int sum = 0;
     for i in 1..=10 {
@@ -4156,18 +4093,7 @@ func main() {
     uint32 e2 = 4;
     uint32 f = 5;
     check((a1 + a2) + ((e1 + e2) + (f << k)) == 20, "shiftreg cx live across shift");
-    uint32 n40 = 40;
-    check((a1 + a2) + ((e1 + e2) + (f << n40)) == 10, "shiftreg zero path with cx live");
-    check((a1 + a2) + (b << 40) == 3, "shiftreg literal overflow with ax busy");
-    check((c1 + c2) + (d >> 40) == 3, "shiftreg signed literal overflow with ax busy");
-    uint16 one = 1;
-    uint16 n256 = 256;
-    check((one << n256) == 0, "shiftreg uint16 count 256");
-    uint16 n512 = 512;
-    check((one << n512) == 0, "shiftreg uint16 count 512");
     uint64 one64 = 1;
-    uint64 big = 256;
-    check((one64 << big) == 0, "shiftreg uint64 count 256");
     uint64 k64 = 3;
     check((one64 << k64) == 8, "shiftreg uint64 count 3");
     check(((a1 + a2) << k) == 6, "shiftreg shifted value is a register");
@@ -14329,6 +14255,51 @@ func main() {
     check(len(smile) == 4 && smile[0] == 0xF0, "a character of four bytes, and its length in a constant");
 }
 `, expected: []string{"\\u{...} in a string is the UTF-8 of the character", "a character of four bytes, and its length in a constant"}},
+	{dir: "open_ranges_and_in", src: `int calls = 0;
+
+func tick() int {
+    calls++;
+    return 5;
+}
+
+func width(int c) int {
+    match c {
+        ..0x80 => return 1;
+        ..0x800 => return 2;
+        ..=0xFFFF => return 3;
+        _ => return 4;
+    }
+}
+
+func band(int n) int {
+    match n {
+        ..0 => return -1;
+        0 => return 0;
+        1..10 => return 1;
+        10.., 5 => return 2;
+        _ => return 9;
+    }
+}
+
+func main() {
+    int x = 5;
+    char c = 'q';
+    check(width(65) == 1 && width(300) == 2 && width(0xFFFF) == 3 && width(70000) == 4, "an open range stops where it says and the arms above take what is under it");
+    check(band(-5) == -1 && band(0) == 0 && band(4) == 1 && band(50) == 2, "a range open at the end, and a list of arms with a range");
+    check(x !in 1..3 && !(x !in 1..10) && x !in (1, 2, 3) && c in ('a', 'q', 'z'), "!in is the opposite of in");
+    check(x in (4, 5, 6,) && !(x in (6, 7)) && x in (1, 2) == false, "in with a short list of values");
+    bool once = tick() in 1..10 && tick() !in 1..3 && tick() in (1, 2, 3, 4, 5) && tick() !in (6, 7, 8);
+    check(once && calls == 4, "the value of an in is worked out once");
+}
+`, expected: []string{"an open range stops where it says and the arms above take what is under it", "a range open at the end, and a list of arms with a range", "!in is the opposite of in", "in with a short list of values", "the value of an in is worked out once"}},
+	{dir: "abort_shift_count", src: `func main() {
+    int n = 63;
+    check((1 << n) < 0 && (uint8(1) << 7) == 128, "a count inside the width shifts");
+    n = 64;
+    int a = 1 << n;
+    check(a == 0, "never printed");
+}
+`, expected: []string{"a count inside the width shifts"}, abort: "panic: shift count out of range", profile: "debug"},
 	{dir: "mem_equal_compare", src: `import "std/mem";
 
 func main() {

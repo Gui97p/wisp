@@ -81,6 +81,8 @@ func (t TokenType) DisplayName() string {
 		return "for"
 	case TOKEN_IN:
 		return "in"
+	case TOKEN_NOT_IN:
+		return "!in"
 	case TOKEN_LOOP:
 		return "loop"
 	case TOKEN_UNTIL:

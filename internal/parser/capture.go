@@ -53,7 +53,11 @@ func (p *Parser) parseConditionWithCapture() (ast.Expression, string, ast.Positi
 }
 
 func (p *Parser) captureSource(value ast.Expression) (*ast.VarStmt, *ast.IdentLiteral) {
-	name := fmt.Sprintf("__wisp_capture_%d", p.captureCount)
+	return p.holdSource(value, "__wisp_capture_")
+}
+
+func (p *Parser) holdSource(value ast.Expression, prefix string) (*ast.VarStmt, *ast.IdentLiteral) {
+	name := fmt.Sprintf("%s%d", prefix, p.captureCount)
 	p.captureCount++
 
 	line, col := value.Position()

@@ -19,11 +19,19 @@ func (p *Parser) parseExpressionPratt(precedence Precedence) ast.Expression {
 		return nil
 	}
 
+	compared := false
 	for p.peek.Type != lexer.TOKEN_EOF && (precedence < p.peekPrecedence() || (p.peek.Type == lexer.TOKEN_LT && isNameExpr(left))) {
 		if p.captureAllowed && p.peek.Type == lexer.TOKEN_PIPE && p.atCapture() {
 			break
 		}
 		line, col := left.Position()
+
+		comparing := isComparisonToken(p.peek.Type)
+		if comparing && compared {
+			p.advance()
+			p.errorf("a comparison cannot be chained: write `a == b && b == c`, or `x in low..high` to test a range")
+			return nil
+		}
 
 		if p.peek.Type == lexer.TOKEN_LT && isNameExpr(left) {
 			if generic := p.tryGenericRef(left); generic != nil {
@@ -63,6 +71,7 @@ func (p *Parser) parseExpressionPratt(precedence Precedence) ast.Expression {
 		if left == nil {
 			return nil
 		}
+		compared = comparing
 		left.SetPos(line, col)
 		left.SetEndPos(p.currentEnd())
 	}
@@ -372,6 +381,16 @@ func (p *Parser) parseInfix(left ast.Expression) ast.Expression {
 		return &ast.DerefExpr{Value: left}
 	case lexer.TOKEN_IN:
 		return p.parseInExpr(left)
+	case lexer.TOKEN_NOT_IN:
+		line, col := p.current.Line, p.current.Column
+		inner := p.parseInExpr(left)
+		if inner == nil {
+			return nil
+		}
+		negated := &ast.UnaryExpr{Operator: "!", Value: inner}
+		negated.SetPos(line, col)
+		negated.SetEndPos(p.currentEnd())
+		return negated
 	case lexer.TOKEN_RANGE, lexer.TOKEN_RANGE_OPEN:
 		return p.parseRangeExpr(left)
 	}
@@ -1152,6 +1171,19 @@ func (p *Parser) parseInExpr(left ast.Expression) ast.Expression {
 	line, col := p.current.Line, p.current.Column
 	p.advance()
 
+	operand, held := left, (*ast.VarStmt)(nil)
+	if !pureSource(left) {
+		var ident *ast.IdentLiteral
+		held, ident = p.holdSource(left, "__wisp_in_")
+		operand = ident
+	}
+
+	if p.current.Type == lexer.TOKEN_LPAREN {
+		if list := p.parseInList(operand, line, col); list != nil {
+			return p.releaseOperand(held, list, line, col)
+		}
+	}
+
 	start := p.parseExpressionPratt(COMPARISON)
 	if start == nil {
 		return nil
@@ -1169,10 +1201,10 @@ func (p *Parser) parseInExpr(left ast.Expression) ast.Expression {
 			return nil
 		}
 
-		lower := &ast.BinaryExpr{Left: left, Operator: ">=", Right: start}
+		lower := &ast.BinaryExpr{Left: operand, Operator: ">=", Right: start}
 		lower.SetPos(line, col)
 		lower.SetEndPos(p.currentEnd())
-		upper := &ast.BinaryExpr{Left: left, Operator: upperOperator, Right: end}
+		upper := &ast.BinaryExpr{Left: operand, Operator: upperOperator, Right: end}
 		upper.SetPos(line, col)
 		upper.SetEndPos(p.currentEnd())
 
@@ -1180,7 +1212,7 @@ func (p *Parser) parseInExpr(left ast.Expression) ast.Expression {
 		result.SetPos(line, col)
 		result.SetEndPos(p.currentEnd())
 
-		return result
+		return p.releaseOperand(held, result, line, col)
 	}
 
 	expr := &ast.InExpr{Left: left, Right: start}
@@ -1428,4 +1460,71 @@ func leavesWithoutValue(block *ast.BlockExpr) bool {
 		return !yields
 	})
 	return !yields
+}
+
+func (p *Parser) parseInList(left ast.Expression, line, col int) ast.Expression {
+	cp := p.checkpoint()
+	p.advance()
+	first := p.parseExpression()
+	if first == nil || p.peek.Type != lexer.TOKEN_COMMA {
+		p.restore(cp)
+		return nil
+	}
+
+	var result ast.Expression
+	item := first
+	for {
+		same := &ast.BinaryExpr{Left: left, Operator: "==", Right: item}
+		same.SetPos(line, col)
+		same.SetEndPos(p.currentEnd())
+		if result == nil {
+			result = same
+		} else {
+			either := &ast.BinaryExpr{Left: result, Operator: "||", Right: same}
+			either.SetPos(line, col)
+			either.SetEndPos(p.currentEnd())
+			result = either
+		}
+		if p.peek.Type != lexer.TOKEN_COMMA {
+			break
+		}
+		p.advance()
+		if p.peek.Type == lexer.TOKEN_RPAREN {
+			break
+		}
+		p.advance()
+		item = p.parseExpression()
+		if item == nil {
+			return nil
+		}
+	}
+	if !p.expect(lexer.TOKEN_RPAREN) {
+		return nil
+	}
+	return result
+}
+
+func (p *Parser) releaseOperand(held *ast.VarStmt, result ast.Expression, line, col int) ast.Expression {
+	if held == nil {
+		return result
+	}
+	endLine, endCol := p.currentEnd()
+	give := &ast.YieldStmt{Values: []ast.Expression{result}}
+	give.SetPos(line, col)
+	give.SetEndPos(endLine, endCol)
+	body := &ast.BlockStmt{Statements: []ast.Statement{held, give}}
+	body.SetPos(line, col)
+	body.SetEndPos(endLine, endCol)
+	block := &ast.BlockExpr{Block: body}
+	block.SetPos(line, col)
+	block.SetEndPos(endLine, endCol)
+	return block
+}
+
+func isComparisonToken(t lexer.TokenType) bool {
+	switch t {
+	case lexer.TOKEN_EQUAL, lexer.TOKEN_NOT_EQUAL, lexer.TOKEN_LT, lexer.TOKEN_LTE, lexer.TOKEN_GT, lexer.TOKEN_GTE:
+		return true
+	}
+	return false
 }

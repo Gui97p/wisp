@@ -783,7 +783,14 @@ func (t *X64Target) compileBitwise(op string, left, right Operand, leftType, res
 			}
 			cnt := t.materialize(right, size)
 			t.text.printft("cmp %s, %d\n", t.ctx.GetRegister(cnt, size), length)
-			t.text.printft("jae %s\n", zeroLabel)
+			if t.checks {
+				inRange := t.newLabel("shift_ok")
+				t.text.printft("jb %s\n", inRange)
+				t.panic("shift count out of range")
+				t.text.printf("%s:\n", inRange)
+			} else {
+				t.text.printft("jae %s\n", zeroLabel)
+			}
 			t.text.printft("mov cl, %s\n", t.ctx.GetRegister(cnt, 1))
 			t.ctx.FreeRegister(cnt)
 			opText = "cl"

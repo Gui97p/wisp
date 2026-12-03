@@ -22,6 +22,9 @@ func constantValueHover(src []byte, expr ast.Expression, info *analyser.Info) (s
 			return text, exprRange(expr)
 		}
 	case *ast.CharLiteral:
+		if e.Value >= 0x20 && e.Value < 0x7F {
+			return "", nil
+		}
 		return charLiteralHover(e.Value), exprRange(expr)
 	case *ast.BinaryExpr:
 		if e.Synthetic || e.TypeTest {
@@ -53,53 +56,17 @@ func literalText(src []byte, expr ast.Expression) string {
 
 func intLiteralHover(text string, value *big.Int) string {
 	lower := strings.ToLower(text)
-	base := ""
 	switch {
-	case strings.HasPrefix(lower, "0x"):
-		base = "hexadecimal"
-	case strings.HasPrefix(lower, "0b"):
-		base = "binary"
-	case strings.HasPrefix(lower, "0o"):
-		base = "octal"
+	case strings.HasPrefix(lower, "0x"), strings.HasPrefix(lower, "0b"), strings.HasPrefix(lower, "0o"):
+		return renderHover(value.String())
+	case value.CmpAbs(big.NewInt(1024)) >= 0 || strings.Contains(text, "_"):
+		return renderHover("0x" + strings.ToUpper(value.Text(16)))
 	}
-	if base == "" && value.CmpAbs(big.NewInt(1024)) < 0 && !strings.Contains(text, "_") {
-		return ""
-	}
-	if base == "" {
-		return renderDoc(value.String(), "In "+intForms(value, "decimal")+".")
-	}
-	return renderDoc(value.String(), fmt.Sprintf("`%s` is written in %s. In %s.", text, base, intForms(value, base)))
-}
-
-func intForms(value *big.Int, skip string) string {
-	var forms []string
-	if skip != "hexadecimal" {
-		forms = append(forms, "hexadecimal `0x"+strings.ToUpper(value.Text(16))+"`")
-	}
-	if skip != "binary" && value.BitLen() <= 16 {
-		forms = append(forms, "binary `0b"+value.Text(2)+"`")
-	}
-	if skip != "decimal" {
-		forms = append(forms, "decimal `"+value.String()+"`")
-	}
-	return strings.Join(forms, " and ")
+	return ""
 }
 
 func charLiteralHover(r rune) string {
-	shown := strconv.QuoteRune(r)
-	return renderDoc(strconv.Itoa(int(r)), fmt.Sprintf("The character %s, U+%04X, takes %d byte(s) in UTF-8.", shown, r, utf8Len(r)))
-}
-
-func utf8Len(r rune) int {
-	switch {
-	case r < 0x80:
-		return 1
-	case r < 0x800:
-		return 2
-	case r < 0x10000:
-		return 3
-	}
-	return 4
+	return renderHover(fmt.Sprintf("%d  U+%04X", r, r))
 }
 
 func foldedHover(expr ast.Expression, info *analyser.Info) (string, *protocol.Range) {
@@ -107,18 +74,11 @@ func foldedHover(expr ast.Expression, info *analyser.Info) (string, *protocol.Ra
 	if !ok {
 		return "", nil
 	}
-	doc := "A constant: the compiler works it out."
-	if t, known := info.Types[expr]; known {
-		doc = fmt.Sprintf("A constant of type `%s`: the compiler works it out.", analyser.TypeText(t))
-	}
 	switch value.Kind {
 	case analyser.ConstBool:
-		return renderDoc(strconv.FormatBool(value.Bool), doc), exprRange(expr)
+		return renderHover(strconv.FormatBool(value.Bool)), exprRange(expr)
 	case analyser.ConstInt:
-		if value.Int.BitLen() <= 64 && value.Int.CmpAbs(big.NewInt(255)) > 0 {
-			doc += " In " + intForms(value.Int, "decimal") + "."
-		}
-		return renderDoc(value.Int.String(), doc), exprRange(expr)
+		return renderHover(value.Int.String()), exprRange(expr)
 	}
 	return "", nil
 }

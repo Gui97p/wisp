@@ -31,6 +31,7 @@ var panicLabels = map[string]string{
 	"integer overflow":            "the result does not fit its type",
 	"integer conversion":          "the value does not fit the new type",
 	"integer divide by zero":      "the divisor is zero",
+	"shift count out of range":    "the count is negative or not smaller than the width",
 	"null pointer dereference":    "this pointer is null",
 	"range step must be positive": "the step is not positive",
 }

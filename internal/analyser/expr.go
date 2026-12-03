@@ -286,6 +286,15 @@ func (a *Analyser) checkBinaryExpr(expr *ast.BinaryExpr) Type {
 		if neg, mag, ok := intLiteralValue(expr.Right); ok && neg && mag != 0 {
 			a.error(expr.Right, "negative shift count")
 		}
+		if bits, _, ok := integerRange(underlyingOf(left)); ok && !isUntyped(left) {
+			a.quiet = true
+			count, isConst := a.evalConst(expr.Right)
+			a.quiet = false
+			if isConst && count.Kind == ConstInt && count.Int.Sign() >= 0 && count.Int.Cmp(big.NewInt(int64(bits))) >= 0 {
+				a.errorf(expr.Right, "the shift count %s is not smaller than the %d bits of %s", count.Int, bits, left).
+					WithHelp("shifting by the whole width or more has no result: use 0 to say it is cleared")
+			}
+		}
 		a.fixUntyped(expr.Right, PrimitiveType{Name: "int"})
 		if isUntyped(right) {
 			right = PrimitiveType{Name: "int"}
@@ -321,6 +330,13 @@ func (a *Analyser) checkUnaryExpr(expr *ast.UnaryExpr) Type {
 		if !isNumeric(value) {
 			a.errorf(expr, "invalid operator %s for %s", expr.Operator, value)
 			return InvalidType{}
+		}
+		if _, _, ok := integerRange(underlyingOf(value)); ok && !isUntyped(value) {
+			if _, signed, _ := integerRange(underlyingOf(value)); !signed {
+				a.errorf(expr, "an unsigned %s has no negative", value).
+					WithHelp("0 -%% x wraps around to the same bits, and -int(x) is the negative number")
+				return InvalidType{}
+			}
 		}
 		return value
 	case "~":

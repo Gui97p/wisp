@@ -155,6 +155,22 @@ func (p *Parser) parseOneCaseExpression(value ast.Expression, line, col int, typ
 		return expr
 	}
 
+	if p.current.Type == lexer.TOKEN_RANGE || p.current.Type == lexer.TOKEN_RANGE_OPEN {
+		upperOperator := "<"
+		if p.current.Type == lexer.TOKEN_RANGE {
+			upperOperator = "<="
+		}
+		p.advance()
+		end := p.parseExpressionPratt(RANGE)
+		if end == nil {
+			return nil
+		}
+		below := &ast.BinaryExpr{Synthetic: true, Left: value, Operator: upperOperator, Right: end}
+		below.SetPos(line, col)
+		below.SetEndPos(p.currentEnd())
+		return below
+	}
+
 	if p.startsTypeLabel(typed) {
 		labelLine, labelCol := p.current.Line, p.current.Column
 		ref := p.parseTypeDefinitionPrefix()
@@ -205,6 +221,18 @@ func (p *Parser) parseOneCaseExpression(value ast.Expression, line, col int, typ
 		match.SetPos(line, col)
 		match.SetEndPos(p.currentEnd())
 		return match
+	}
+
+	if p.peek.Type == lexer.TOKEN_RANGE_OPEN {
+		cp := p.checkpoint()
+		p.advance()
+		if p.peek.Type == lexer.TOKEN_ARROW || p.peek.Type == lexer.TOKEN_COMMA {
+			from := &ast.BinaryExpr{Synthetic: true, Left: value, Operator: ">=", Right: expr}
+			from.SetPos(line, col)
+			from.SetEndPos(p.currentEnd())
+			return from
+		}
+		p.restore(cp)
 	}
 
 	if p.peek.Type == lexer.TOKEN_RANGE || p.peek.Type == lexer.TOKEN_RANGE_OPEN {

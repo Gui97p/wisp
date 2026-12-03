@@ -396,7 +396,7 @@
                 },
                 {
                     "name": "keyword.control.loop.wisp",
-                    "match": "\\b(for|in|loop|until)\\b"
+                    "match": "!in\\b|\\b(for|in|loop|until)\\b"
                 },
                 {
                     "name": "keyword.control.flow.wisp",
@@ -679,7 +679,7 @@
                     "name": "punctuation.bracket.wisp"
                 }
             },
-            "end": "\\)",
+            "end": "\\)(?!\\s*\\()",
             "endCaptures": {
                 "0": {
                     "name": "punctuation.bracket.wisp"

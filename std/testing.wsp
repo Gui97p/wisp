@@ -28,20 +28,15 @@ func warn(string format, ...args) => fmt.fprint(&os.stderr, format, args...) ?? 
 public func report(...args) {
 	if len(args) == 0 => return;
 
-	match type args[0] {
-		string |format| => {
-			warn(format, args[1..]...);
-			warn("\n");
-		}
+	if (?string)(args[0]) |format| {
+		warn(format, args[1..]...);
+		warn("\n");
 	}
 }
 
 /// Returns `ok`. If it is false, prints the message given by `args` as `report`
 /// does. It does not stop the test.
-public func holds(bool ok, ...args) bool _ {
-	if ok => return true;
-	report(args...);
-}
+public func holds(bool ok, ...args) bool _ = ok => if !ok => report(args...);
 
 /// Reports whether `e` is an error whose `code` is `kind`, and prints what was
 /// expected and what was found if not. A null error never matches.

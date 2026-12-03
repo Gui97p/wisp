@@ -93,6 +93,32 @@ func statements() {
 	int other = bucket(99);  // 3
 }
 
+// A range can leave an end open: `..10` is everything below 10, `..=10` up to
+// 10, and `100..` is 100 and above. Arms are tried in order, so each open range
+// only has to say where it stops, and the one above has taken what is under it.
+//
+// `in` asks the same question outside a `match`: `n in 1..10`, `n in (1, 5, 9)`
+// for a few values, and `n !in 1..10` for the opposite.
+
+func width(int c) int {
+	match c {
+		..0x80 => return 1;
+		..0x800 => return 2;
+		..0x10000 => return 3;
+		_ => return 4;
+	}
+}
+
+func membership() {
+	int ascii = width(65);  // 1
+	int accent = width(233);  // 2
+	int emoji = width(128512);  // 4
+	int n = 5;
+	bool inside = n in 1..10;  // true
+	bool listed = n in (1, 5, 9);  // true
+	bool outside = n !in 6..=8;  // true
+}
+
 // ---------------------------------------------------------------------------
 // 4. `match` as an expression
 // ---------------------------------------------------------------------------
@@ -272,6 +298,7 @@ public func demo() {
 	ifs();
 	arrows();
 	statements();
+	membership();
 	expressions();
 	conditions();
 	enums();
