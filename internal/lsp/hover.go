@@ -122,6 +122,9 @@ func hover(uri protocol.DocumentUri, pos protocol.Position) *protocol.Hover {
 				}
 			}
 		}
+		if text, rng := constantValueHover(fileBuffer[path], expr, info); text != "" {
+			return markdownHover(text, rng)
+		}
 		if noHoverHere(expr) {
 			return nil
 		}
