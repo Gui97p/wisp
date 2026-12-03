@@ -33,6 +33,7 @@ const (
 
 	TOKEN_BOOL
 	TOKEN_BYTE
+	TOKEN_CHAR
 	TOKEN_STRING
 	TOKEN_NULL
 
@@ -196,6 +197,7 @@ var keywords = map[string]TokenType{
 	"float64": TOKEN_FLOAT64,
 	"bool":    TOKEN_BOOL,
 	"byte":    TOKEN_BYTE,
+	"char":    TOKEN_CHAR,
 	"string":  TOKEN_STRING,
 	"null":    TOKEN_NULL,
 

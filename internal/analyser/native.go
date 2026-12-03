@@ -362,7 +362,7 @@ func nativeWidth(t Type) int {
 		switch v.Name {
 		case "int", "uint", "int64", "uint64", "float", "float64":
 			return 8
-		case "int32", "uint32", "float32":
+		case "int32", "uint32", "float32", "char":
 			return 4
 		case "int16", "uint16":
 			return 2

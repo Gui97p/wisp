@@ -48,6 +48,8 @@ func (t TokenType) DisplayName() string {
 		return "bool"
 	case TOKEN_BYTE:
 		return "byte"
+	case TOKEN_CHAR:
+		return "char"
 	case TOKEN_STRING:
 		return "string"
 	case TOKEN_NULL:

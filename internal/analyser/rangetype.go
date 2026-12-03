@@ -205,6 +205,9 @@ func allUntyped(types []Type) bool {
 
 func fitsUntyped(bound, defaulted Type) bool {
 	base := underlyingOf(bound)
+	if isCharType(defaulted) {
+		return isCharType(base) || isInteger(base)
+	}
 	if isInteger(defaulted) {
 		return isInteger(base) || isFloatType(base)
 	}

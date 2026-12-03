@@ -36,7 +36,10 @@ func (p PrimitiveType) String() string {
 }
 
 func (p PrimitiveType) Equals(other Type) bool {
-	if _, ok := other.(UntypedIntType); ok {
+	if u, ok := other.(UntypedIntType); ok {
+		if p.Name == "char" {
+			return u.Char
+		}
 		return isNumeric(p)
 	}
 	if _, ok := other.(UntypedFloatType); ok {
@@ -103,7 +106,7 @@ type UntypedIntType struct {
 	Char bool
 }
 
-var charType = NamedType{Name: "char", Underlying: PrimitiveType{Name: "uint32"}, Exported: true}
+var charType = PrimitiveType{Name: "char"}
 
 func isUntypedChar(t Type) bool {
 	u, ok := t.(UntypedIntType)
@@ -111,8 +114,8 @@ func isUntypedChar(t Type) bool {
 }
 
 func isCharType(t Type) bool {
-	n, ok := t.(NamedType)
-	return ok && n.Name == "char" && n.Module == "" && n.Dir == "" && !n.Enum
+	p, ok := definedBase(t).(PrimitiveType)
+	return ok && p.Name == "char"
 }
 
 func (u UntypedIntType) String() string {
@@ -121,7 +124,10 @@ func (u UntypedIntType) String() string {
 	}
 	return "untyped int"
 }
-func (UntypedIntType) Equals(other Type) bool {
+func (u UntypedIntType) Equals(other Type) bool {
+	if isCharType(other) {
+		return u.Char
+	}
 	if nt, ok := other.(NamedType); ok {
 		return isNumeric(nt.Underlying)
 	}
@@ -492,7 +498,7 @@ var errorFields = map[string]Type{
 
 var primitives = map[string]bool{
 	"int": true, "int8": true, "int16": true, "int32": true, "int64": true,
-	"uint": true, "uint8": true, "uint16": true, "uint32": true, "uint64": true,
+	"uint": true, "uint8": true, "uint16": true, "uint32": true, "uint64": true, "char": true,
 	"float": true, "float32": true, "float64": true,
 	"string": true,
 	"bool":   true,

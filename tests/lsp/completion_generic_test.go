@@ -460,3 +460,27 @@ func TestStartingValueThatTheArrowReplaces(t *testing.T) {
 		t.Errorf("a starting value that is read was reported: %v", got)
 	}
 }
+
+func TestCharIsNotCalculatedWith(t *testing.T) {
+	c := start(t)
+	errorsOf := func(body string) []string {
+		src := "func main() {\n\tchar a = 'a';\n\t" + body + "\n}\n"
+		var out []string
+		for _, d := range c.open(map[string]string{"main.wsp": src}).diagnostics() {
+			if d.Severity == 1 {
+				out = append(out, d.Message)
+			}
+		}
+		return out
+	}
+	for _, body := range []string{"char d = a + 1;", "a++;", "char d = 65;", "int i = a;", "uint32 u = a;", "bool x = a == 65;", "char d = char(0xD800);", "byte b = 'é';"} {
+		if len(errorsOf(body)) == 0 {
+			t.Errorf("%q was accepted", body)
+		}
+	}
+	for _, body := range []string{"int i = int(a) + 1;", "char d = char(98);", "bool x = a < 'b';", "byte b = 'z';", "int n = 'A';", "let c = 'x';"} {
+		for _, message := range errorsOf(body) {
+			t.Errorf("%q reported: %s", body, message)
+		}
+	}
+}

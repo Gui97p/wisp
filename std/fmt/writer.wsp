@@ -39,9 +39,9 @@ public func (*Sink w) write([]byte data) !int {
 }
 
 inline func (*Sink w) text(string s) ! => w.write([]byte(s))!;
-inline func (*Sink w) char(byte c) ! => w.write(.{c})!;
+inline func (*Sink w) put(byte c) ! => w.write(.{c})!;
 
-func (*Sink w) fill(byte c, int n) ! => for n => w.char(c)!;
+func (*Sink w) fill(byte c, int n) ! => for n => w.put(c)!;
 
 inline func plain(Spec s) bool => s.width == 0 && s.precision == -1 && s.kind == 0 && !s.alt && !s.zero && s.align == Align.Default && s.fill == ' ';
 
@@ -81,58 +81,57 @@ func (*Sink w) writePiece(Piece p, Spec s, bool numeric) ! {
 	}
 }
 
-func (*Sink w) putInt(int v, Spec s) !bool {
-	validate(s, Value.Int) ?? return false;
+func (*Sink w) putInt(int v, Spec s) !bool _ = true {
+	validate(s, .Int) ?? return false;
 	Piece piece = w.renderInt(v, s)!;
 	w.writePiece(piece, s, true)!;
-	return true;
 }
 
-func (*Sink w) putUint(uint v, Spec s) !bool {
-	validate(s, Value.Uint) ?? return false;
+func (*Sink w) putUint(uint v, Spec s) !bool _ = true {
+	validate(s, .Uint) ?? return false;
 	Piece piece = w.renderUint(v, s)!;
 	w.writePiece(piece, s, true)!;
-	return true;
 }
 
-func (*Sink w) putBool(bool v, Spec s) !bool {
-	validate(s, Value.Bool) ?? return false;
+func (*Sink w) putBool(bool v, Spec s) !bool _ = true {
+	validate(s, .Bool) ?? return false;
 	Piece piece = renderBool(v);
 	w.writePiece(piece, s, false)!;
-	return true;
 }
 
-func (*Sink w) putString(string v, Spec s) !bool {
-	validate(s, Value.String) ?? return false;
+func (*Sink w) putString(string v, Spec s) !bool _ = true {
+	validate(s, .String) ?? return false;
 	Piece piece = renderString(v, s);
 	w.writePiece(piece, s, false)!;
-	return true;
 }
 
-func (*Sink w) putPointer(*void v, Spec s) !bool {
-	validate(s, Value.Pointer) ?? return false;
+func (*Sink w) putChar(char v, Spec s) !bool _ = true {
+	validate(s, .Char) ?? return false;
+	Piece piece = w.renderUint(uint(v), s)!;
+	w.writePiece(piece, s, false)!;
+}
+
+func (*Sink w) putPointer(*void v, Spec s) !bool _ = true {
+	validate(s, .Pointer) ?? return false;
 	Piece piece = w.renderPointer(v, s)!;
 	w.writePiece(piece, s, true)!;
-	return true;
 }
 
-func (*Sink w) putFloat(float x, Spec s, bool single) !bool {
-	validate(s, Value.Float) ?? return false;
+func (*Sink w) putFloat(float x, Spec s, bool single) !bool _ = true {
+	validate(s, .Float) ?? return false;
 	Piece piece = w.renderFloat(x, s, single)!;
 	Spec copy = s;
 	if !math.isFinite(x) => copy.zero = false;
 	w.writePiece(piece, copy, true)!;
-	return true;
 }
 
-func (*Sink w) putDisplay(Display d, Spec s) !bool {
+func (*Sink w) putDisplay(Display d, Spec s) !bool _ = true {
 	if !plain(s) => return false;
 	d.display(w)!;
-	return true;
 }
 
 func (*Sink w) putError(Error e, Spec s) !bool {
-	validate(s, Value.Error) ?? return false;
+	validate(s, .Error) ?? return false;
 	if e == null {
 		w.text("<null error>")!;
 		return true;
@@ -153,10 +152,10 @@ func (*Sink w) putError(Error e, Spec s) !bool {
 			w.text(e.message)!;
 			w.text(" (")!;
 			w.text(e.file)!;
-			w.char(':')!;
+			w.put(':')!;
 			Piece piece = w.renderInt(e.line, Spec{fill: ' ', precision: -1})!;
 			w.writePiece(piece, s, false)!;
-			w.char(')')!;
+			w.put(')')!;
 		}
 	}
 	return true;
@@ -187,13 +186,13 @@ public func format(io.Writer out, string pattern, ...args) !int {
 		if c.done() => break;
 
 		if c.peekAt(1) == c.peek() {
-			w.char(c.peek())!;
+			w.put(c.peek())!;
 			c.advanceN(2);
 			continue;
 		}
 
 		if c.peek() == '}' {
-			w.char('}')!;
+			w.put('}')!;
 			if problem == null => problem = error(FormatError.Unmatched);
 			c.advance();
 			continue;
@@ -233,6 +232,7 @@ public func format(io.Writer out, string pattern, ...args) !int {
 			unsigned |v| => ok = w.putUint(v, s)!;
 			bool |v| => ok = w.putBool(v, s)!;
 			string |v| => ok = w.putString(v, s)!;
+			char |v| => ok = w.putChar(v, s)!;
 			*void |v| => ok = w.putPointer(v, s)!;
 			float64 |v| => ok = w.putFloat(v, s, false)!;
 			float32 |v| => ok = w.putFloat(v, s, true)!;

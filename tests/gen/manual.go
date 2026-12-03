@@ -12052,10 +12052,10 @@ func main() {
     eq(fm("{:.3}", "abcdef"), "abc", "precision cuts a string");
     eq(fm("{:5.3}", "abcdef"), "abc  ", "width and precision");
     eq(fm("[{}]", ""), "[]", "empty string");
-    eq(fm("{}", 'x'), "120", "byte prints as a number");
-    eq(fm("{:c}", 'x'), "x", "byte as a character");
-    eq(fm("{:d}", 'A'), "65", "byte as a number");
-    eq(fm("{:x}", 'A'), "41", "byte in hex");
+    eq(fm("{}", byte('x')), "120", "byte prints as a number");
+    eq(fm("{:c}", byte('x')), "x", "byte as a character");
+    eq(fm("{:d}", byte('A')), "65", "byte as a number");
+    eq(fm("{:x}", byte('A')), "41", "byte in hex");
     eq(fm("{:c}", 65), "A", "integer as a byte");
     eq(fm("{}", true), "true", "true");
     eq(fm("{}", false), "false", "false");
@@ -12214,10 +12214,10 @@ func main() {
     eq(fm("{:.3}", "abcdef"), "abc", "precision cuts a string");
     eq(fm("{:5.3}", "abcdef"), "abc  ", "width and precision");
     eq(fm("[{}]", ""), "[]", "empty string");
-    eq(fm("{}", 'x'), "120", "byte prints as a number");
-    eq(fm("{:c}", 'x'), "x", "byte as a character");
-    eq(fm("{:d}", 'A'), "65", "byte as a number");
-    eq(fm("{:x}", 'A'), "41", "byte in hex");
+    eq(fm("{}", byte('x')), "120", "byte prints as a number");
+    eq(fm("{:c}", byte('x')), "x", "byte as a character");
+    eq(fm("{:d}", byte('A')), "65", "byte as a number");
+    eq(fm("{:x}", byte('A')), "41", "byte in hex");
     eq(fm("{:c}", 65), "A", "integer as a byte");
     eq(fm("{}", true), "true", "true");
     eq(fm("{}", false), "false", "false");
@@ -14306,7 +14306,7 @@ func main() !int {
     check(a < acute && acute < smile && a != acute && smile == '\u{1F600}' && cmp.less(a, acute), "characters compare and order by number");
     check('a' < 'b' && a == 'a' && letter == 'z' && inferred == 'z', "a literal takes the type of what it is compared with");
     char digit = '7';
-    check(int(digit - '0') == 7 && char(int(a) + 1) == 'b' && digit + 1 == '8', "a char works with its number");
+    check(int(digit) - '0' == 7 && char(int(a) + 1) == 'b' && char(int(digit) + 1) == '8', "a char is calculated through its number");
     check(byte(a) == 97 && uint32(smile) == 0x1F600 && char(0x20AC) == '€' && char(65) == 'A', "conversions are explicit and checked in size");
     check(kind('x') == 1 && kind(letter) == 2 && kind(code) == 3 && kind(smile) == 1, "an any holds a char apart from a byte");
     check('a' in "banana" && !('z' in "banana") && string('z') == "z" && len("héllo") == 6, "a literal of one byte works on strings, and a string is made of bytes");
@@ -14319,7 +14319,7 @@ func main() !int {
     counts.release();
     return 0;
 }
-`, expected: []string{"a char is a type of its own with 4 bytes, and a literal without context is one", "the value of a character is its number", "characters compare and order by number", "a literal takes the type of what it is compared with", "a char works with its number", "conversions are explicit and checked in size", "an any holds a char apart from a byte", "a literal of one byte works on strings, and a string is made of bytes", "a char is a key", "a char hashes by its number"}},
+`, expected: []string{"a char is a type of its own with 4 bytes, and a literal without context is one", "the value of a character is its number", "characters compare and order by number", "a literal takes the type of what it is compared with", "a char is calculated through its number", "conversions are explicit and checked in size", "an any holds a char apart from a byte", "a literal of one byte works on strings, and a string is made of bytes", "a char is a key", "a char hashes by its number"}},
 	{dir: "mem_equal_compare", src: `import "std/mem";
 
 func main() {

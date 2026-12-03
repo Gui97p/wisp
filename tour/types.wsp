@@ -121,15 +121,20 @@ func characters() {
 	bool order = 'a' < acute && acute < smile;  // true
 }
 
-// A `char` works with its number: subtracting '0' from a digit gives its value,
-// and adding to a letter gives the next one. Nothing checks that a number you
-// convert to a `char` is a character, except a constant: `char(0xD800)` is an
-// error, since the compiler knows the number.
+// A `char` is not a number to calculate with: `c + 1` and `c - '0'` are errors,
+// since adding to a character can land on a number that is not one. Compare it
+// with `==` and `<`, and to calculate, convert it, which makes the step visible:
+// `int(c) - '0'` is the value of a digit, and `char(int(c) + 1)` is the next
+// character. Nothing checks at run time that a number converted to a `char` is a
+// character, except a constant: `char(0xD800)` is an error, since the compiler
+// knows the number. A plain number is not a `char` either: `char c = 65` is an
+// error, and `char(65)` is how it is written.
 
-func arithmetic() {
-	int digit = int('7' - '0');  // 7
+func conversions() {
+	int digit = int('7') - '0';  // 7
 	char next = char(int('a') + 1);  // 'b'
 	char euro = char(0x20AC);  // '€'
+	bool before = 'a' < 'b';  // true
 }
 
 // ---------------------------------------------------------------------------
@@ -185,7 +190,7 @@ public func demo() {
 	named();
 	enums();
 	characters();
-	arithmetic();
+	conversions();
 	strings();
 	widths();
 }

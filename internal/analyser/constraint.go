@@ -311,7 +311,7 @@ func hashableProblem(t Type) string {
 		}
 		return fmt.Sprintf("%s needs `func (%s a) eq(%s b) bool` and `func (%s a) hash() uint64` to be hashed", t, t, t, t)
 	}
-	return fmt.Sprintf("%s cannot be hashed: use integers, bool, enums, strings, pointers, or a struct with eq and hash methods", t)
+	return fmt.Sprintf("%s cannot be hashed: use integers, chars, bool, enums, strings, pointers, or a struct with eq and hash methods", t)
 }
 
 func enumKindProblem(t Type) string {

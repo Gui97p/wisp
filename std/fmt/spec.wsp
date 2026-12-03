@@ -28,6 +28,7 @@ enum Value {
 	Uint;
 	Bool;
 	String;
+	Char;
 	Pointer;
 	Float;
 	Error;
@@ -90,7 +91,7 @@ func parse(string braces) !Spec {
 
 func validate(Spec s, Value v) ! {
 	match v {
-		.Int, .Uint => {
+		.Int, .Uint, .Char => {
 			if s.kind in "pv" ||
 				(s.zero && s.kind == 'c') ||
 				(s.alt && !(s.kind in "xXbop")) ||

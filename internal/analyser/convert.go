@@ -64,7 +64,7 @@ func aliasPair(a, b string) bool {
 func LosslessWidening(from, to Type) bool {
 	fp, ok1 := from.(PrimitiveType)
 	tp, ok2 := to.(PrimitiveType)
-	if !ok1 || !ok2 || fp.Name == tp.Name {
+	if !ok1 || !ok2 || fp.Name == tp.Name || fp.Name == "char" || tp.Name == "char" {
 		return false
 	}
 	if fp.Name == "float32" && (tp.Name == "float64" || tp.Name == "float") {
@@ -132,7 +132,7 @@ func commonType(l, r Type) (Type, bool) {
 
 	lp, lok := l.(PrimitiveType)
 	rp, rok := r.(PrimitiveType)
-	if !lok || !rok {
+	if !lok || !rok || lp.Name == "char" || rp.Name == "char" {
 		return nil, false
 	}
 
@@ -539,6 +539,9 @@ func explicitConversion(from, to Type) bool {
 		return true
 	}
 	if numericLike(from) && numericLike(to) {
+		return true
+	}
+	if (isCharType(from) && isInteger(to)) || (isInteger(from) && isCharType(to)) {
 		return true
 	}
 	if isByte(from) && isString(to) {

@@ -18,6 +18,10 @@ func main() int {
 }
 ```
 
+## How it was made
+
+The compiler in this repository, written in Go, was built together with an AI assistant (Claude), as a fast bootstrap and a test bed for the language. The design decisions are the author's. The plan is a second compiler, written by hand in Wisp itself, slower and more careful, which will replace this one: the Go version is where the language is tried out, not where it is meant to stay.
+
 ## Learn the language
 
 The [`tour/`](tour) folder is the tutorial: one small commented file per topic, tied together by `main.wsp`. Run it from inside the folder:

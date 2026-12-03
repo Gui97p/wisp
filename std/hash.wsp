@@ -7,6 +7,7 @@ import "std/math";
 
 interface Text { string }
 interface Truth { bool }
+interface UnsignedWithChar { math.Unsigned | char }
 
 inline func mix(uint64 x) uint64 {
 	x ^= x >> 33;
@@ -25,8 +26,8 @@ inline func mix(uint64 x) uint64 {
 /// The result is the same in every run.
 public func of<Hashable K>(K key) uint64 => match type key {
 	math.Signed |k| => mix(truncate(uint64, k));
-	math.Unsigned |k| => mix(uint64(k));
 	math.Float |k| => mix(math.float64bits(if k == 0 => 0 : k));
+	UnsignedWithChar |k| => mix(uint64(k));
 	Truth |k| => mix(if bool(k) => 1 : 0);
 	Text |k| => bytes([]byte(string(k)));
 	Enum |k| => mix(truncate(uint64, int(k)));

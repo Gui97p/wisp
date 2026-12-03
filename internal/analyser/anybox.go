@@ -63,9 +63,6 @@ func Layout(t Type) BoxLayout {
 	case PrimitiveType:
 		return BoxLayout{Code: boxPrimitiveName(v.Name)}
 	case NamedType:
-		if isCharType(v) {
-			return BoxLayout{Code: "char"}
-		}
 		if v.Enum {
 			return BoxLayout{Code: "int", Identity: BoxKey(v)}
 		}

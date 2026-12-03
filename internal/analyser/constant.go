@@ -45,7 +45,7 @@ func integerRange(t Type) (bits int, signed bool, ok bool) {
 		return 8, false, true
 	case "uint16":
 		return 16, false, true
-	case "uint32":
+	case "uint32", "char":
 		return 32, false, true
 	case "uint", "uint64":
 		return 64, false, true

@@ -82,7 +82,7 @@ func AlignOf(at Type) int {
 			return 1
 		case "int16", "uint16":
 			return 2
-		case "int32", "uint32", "float32":
+		case "int32", "uint32", "float32", "char":
 			return 4
 		case "int", "int64", "uint", "uint64", "float", "float64", "string":
 			return 8
@@ -111,7 +111,7 @@ func SizeOf(at Type) int {
 			return 1
 		case "int16", "uint16":
 			return 2
-		case "int32", "uint32", "float32":
+		case "int32", "uint32", "float32", "char":
 			return 4
 		case "int", "int64", "uint", "uint64", "float", "float64":
 			return 8
