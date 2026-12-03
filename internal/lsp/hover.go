@@ -316,6 +316,7 @@ var primitiveDocs = map[string]string{
 	"float64": "64-bit floating point number.",
 	"bool":    "`true` or `false`.",
 	"byte":    "An unsigned 8-bit integer, the same type as uint8. A string is made of bytes.",
+	"char":    "A Unicode character: a number from 0 to 0x10FFFF outside 0xD800..0xDFFF, written 'a' or '\\u{1F600}'. It has 4 bytes and is its own type, so a byte or an int needs a conversion. std/utf8 reads the characters of a string.",
 	"string":  "Text: a pointer to bytes and a length, compared by content.",
 }
 

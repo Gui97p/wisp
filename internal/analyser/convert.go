@@ -29,6 +29,9 @@ func containsUntyped(t Type) bool {
 func defaultType(t Type) Type {
 	switch v := t.(type) {
 	case UntypedIntType:
+		if v.Char {
+			return charType
+		}
 		return PrimitiveType{Name: "int"}
 	case UntypedFloatType:
 		return PrimitiveType{Name: "float"}
@@ -575,8 +578,18 @@ func (a *Analyser) checkConversion(expr *ast.CallExpr, target Type) Type {
 		from = target
 	}
 
+	if u, untypedChar := from.(UntypedIntType); untypedChar && u.Char && isString(target) {
+		if lit, isLit := expr.Args[0].(*ast.CharLiteral); isLit && lit.Value < 0x80 {
+			from = PrimitiveType{Name: "uint8"}
+			a.fixUntyped(expr.Args[0], from)
+		}
+	}
+
 	if !explicitConversion(from, target) {
-		a.errorf(expr, "cannot convert %s to %s", from.String(), target.String())
+		d := a.errorf(expr, "cannot convert %s to %s", from.String(), target.String())
+		if isString(target) && (isCharType(from) || isUntypedChar(from)) {
+			d.WithHelp("a char has from 1 to 4 bytes in UTF-8: utf8.encode writes them, and a byte converts with string(b)")
+		}
 		return InvalidType{}
 	}
 

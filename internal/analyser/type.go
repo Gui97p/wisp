@@ -99,9 +99,26 @@ func (BoxedType) Equals(other Type) bool {
 	return ok
 }
 
-type UntypedIntType struct{}
+type UntypedIntType struct {
+	Char bool
+}
 
-func (UntypedIntType) String() string {
+var charType = NamedType{Name: "char", Underlying: PrimitiveType{Name: "uint32"}, Exported: true}
+
+func isUntypedChar(t Type) bool {
+	u, ok := t.(UntypedIntType)
+	return ok && u.Char
+}
+
+func isCharType(t Type) bool {
+	n, ok := t.(NamedType)
+	return ok && n.Name == "char" && n.Module == "" && n.Dir == "" && !n.Enum
+}
+
+func (u UntypedIntType) String() string {
+	if u.Char {
+		return "untyped char"
+	}
 	return "untyped int"
 }
 func (UntypedIntType) Equals(other Type) bool {

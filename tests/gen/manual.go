@@ -12917,13 +12917,14 @@ func main() {
     check(exact(mid) == 2, "a sized case is exact too");
     check(exact(small) == 3, "a signed integer of another size falls to the signed group");
     check(exact(big) == 4, "case uint is exactly uint");
-    check(exact('x') == 5, "an unsigned integer of another size falls to the unsigned group");
+    byte letter = 'x';
+    check(exact(letter) == 5, "an unsigned integer of another size falls to the unsigned group");
     check(exact("s") == 0, "anything else reaches default");
     check(kind(0, "hello") == 5, "a string matches case string and v is a string");
     check(kind(0, true) == 1, "a bool matches case bool");
     check(kind(0, Color.Green) == 77, "an enum matches its own case before the int group");
     check(kind(0, m) == 88, "a nominal type matches only its own case");
-    check(kind(0, 'x') == 55, "a byte matches case byte listed before the group");
+    check(kind(0, letter) == 55, "a byte matches case byte listed before the group");
     check(kind(1, "a", 7) == 1007, "the second argument is read by index");
     check(forward(true) == 1, "... passes the variadic on");
     check(forward("abcd") == 4, "a forwarded string keeps its type");
@@ -14279,6 +14280,46 @@ func main() {
     check(inlined(10, 20) == 35, "a value of a variadic goes to an inline function");
 }
 `, expected: []string{"a value of a variadic is passed on alone", "a value of a variadic is passed on among others", "the value of a for over a variadic is passed on", "a value of a variadic goes to an inline function"}},
+	{dir: "char_basic", src: `import "std/cmp";
+import "std/hash";
+import "std/seq";
+
+func kind(...args) int {
+    match type args[0] {
+        char => return 1;
+        unsigned => return 2;
+        signed => return 3;
+        _ => return 0;
+    }
+}
+
+func main() !int {
+    char a = 'a';
+    char acute = 'é';
+    char smile = '\u{1F600}';
+    let inferred = 'z';
+    byte letter = 'z';
+    int code = 'A';
+    uint32 wide = 'a';
+    check(sizeof(char) == 4 && sizeof(inferred) == 4 && typeName(char) == "char", "a char is a type of its own with 4 bytes, and a literal without context is one");
+    check(int(acute) == 233 && int(smile) == 128512 && int(a) == 97 && code == 65 && wide == 97 && letter == 'z', "the value of a character is its number");
+    check(a < acute && acute < smile && a != acute && smile == '\u{1F600}' && cmp.less(a, acute), "characters compare and order by number");
+    check('a' < 'b' && a == 'a' && letter == 'z' && inferred == 'z', "a literal takes the type of what it is compared with");
+    char digit = '7';
+    check(int(digit - '0') == 7 && char(int(a) + 1) == 'b' && digit + 1 == '8', "a char works with its number");
+    check(byte(a) == 97 && uint32(smile) == 0x1F600 && char(0x20AC) == '€' && char(65) == 'A', "conversions are explicit and checked in size");
+    check(kind('x') == 1 && kind(letter) == 2 && kind(code) == 3 && kind(smile) == 1, "an any holds a char apart from a byte");
+    check('a' in "banana" && !('z' in "banana") && string('z') == "z" && len("héllo") == 6, "a literal of one byte works on strings, and a string is made of bytes");
+    seq.Map<char, int> counts;
+    counts.set('a', 1)!;
+    counts.set('é', 2)!;
+    counts.set('a', 3)!;
+    check(counts.len() == 2 && (counts.get('a') ?? 0) == 3 && (counts.get('é') ?? 0) == 2, "a char is a key");
+    check(hash.of('a') != hash.of('b') && hash.of(smile) == hash.of(char(128512)), "a char hashes by its number");
+    counts.release();
+    return 0;
+}
+`, expected: []string{"a char is a type of its own with 4 bytes, and a literal without context is one", "the value of a character is its number", "characters compare and order by number", "a literal takes the type of what it is compared with", "a char works with its number", "conversions are explicit and checked in size", "an any holds a char apart from a byte", "a literal of one byte works on strings, and a string is made of bytes", "a char is a key", "a char hashes by its number"}},
 	{dir: "mem_equal_compare", src: `import "std/mem";
 
 func main() {

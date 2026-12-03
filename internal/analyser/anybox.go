@@ -11,7 +11,7 @@ var BoxCodes = []string{
 	"int", "int8", "int16", "int32", "int64",
 	"uint", "uint8", "uint16", "uint32", "uint64",
 	"float32", "float64",
-	"bool", "string", "pointer", "error", "null",
+	"bool", "string", "pointer", "error", "null", "char",
 }
 
 func BoxCode(name string) int {
@@ -63,6 +63,9 @@ func Layout(t Type) BoxLayout {
 	case PrimitiveType:
 		return BoxLayout{Code: boxPrimitiveName(v.Name)}
 	case NamedType:
+		if isCharType(v) {
+			return BoxLayout{Code: "char"}
+		}
 		if v.Enum {
 			return BoxLayout{Code: "int", Identity: BoxKey(v)}
 		}
@@ -189,7 +192,7 @@ func (a *Analyser) checkBoxedArgs(expr *ast.CallExpr, argTypes []Type, fixed int
 
 		switch t.(type) {
 		case UntypedIntType:
-			t = PrimitiveType{Name: "int"}
+			t = defaultType(t)
 			a.fixUntyped(arg, t)
 		case UntypedFloatType:
 			t = PrimitiveType{Name: "float64"}

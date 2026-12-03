@@ -2,6 +2,7 @@ package analyser
 
 import (
 	"strconv"
+	"unicode/utf8"
 
 	"github.com/Gui97p/wisp/internal/ast"
 )
@@ -9,6 +10,8 @@ import (
 func intLiteralValue(expr ast.Expression) (neg bool, mag uint64, ok bool) {
 	switch e := expr.(type) {
 	case *ast.IntLiteral:
+		return false, uint64(e.Value), true
+	case *ast.CharLiteral:
 		return false, uint64(e.Value), true
 	case *ast.UnaryExpr:
 		if e.Operator != "-" {
@@ -78,6 +81,15 @@ func (a *Analyser) checkConstFits(expr ast.Expression, target Type) {
 	}
 	bits, signed, ok := integerRange(target)
 	if !ok {
+		return
+	}
+	if lit, isChar := expr.(*ast.CharLiteral); isChar && lit.Value > 0x7F && bits == 8 {
+		a.errorf(expr, "the character %s takes %d bytes in UTF-8, so it is not a %s", strconv.QuoteRune(lit.Value), utf8.RuneLen(lit.Value), target.String()).
+			WithHelp("write it as a char: char c = %s;", strconv.QuoteRune(lit.Value))
+		return
+	}
+	if isCharType(target) && !neg && (mag > utf8.MaxRune || (mag >= 0xD800 && mag <= 0xDFFF)) {
+		a.errorf(expr, "%d is not a Unicode character: a char is a value up to 0x10FFFF and outside 0xD800..0xDFFF", mag)
 		return
 	}
 	if fitsInteger(neg, mag, bits, signed) {

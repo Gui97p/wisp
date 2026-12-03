@@ -3,6 +3,7 @@ package parser
 import (
 	"math"
 	"strconv"
+	"unicode/utf8"
 
 	"github.com/Gui97p/wisp/internal/ast"
 	"github.com/Gui97p/wisp/internal/lexer"
@@ -108,7 +109,8 @@ func (p *Parser) parsePrefixInner() ast.Expression {
 		}
 		return literal
 	case lexer.TOKEN_CHAR_LITERAL:
-		return &ast.CharLiteral{Value: p.current.Literal[0]}
+		value, _ := utf8.DecodeRuneInString(p.current.Literal)
+		return &ast.CharLiteral{Value: value}
 	case lexer.TOKEN_FLOAT_LITERAL:
 		f, err := strconv.ParseFloat(p.current.Literal, 64)
 		if err != nil {

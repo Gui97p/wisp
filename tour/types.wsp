@@ -87,14 +87,49 @@ func enums() {
 // ---------------------------------------------------------------------------
 //
 // `byte` is another name for `uint8`: a string is made of bytes, and so are
-// buffers. A character literal such as 'w' is a byte. It takes the same escapes
-// as a string: \n, \r, \t, \\, \', \", \0 and \xHH for a byte in hexadecimal.
-// `'\0'` is the zero byte that ends a C string.
+// buffers. Indexing a string, or walking it with `for`, gives bytes, so a
+// character that takes more than one byte in UTF-8 is several of them.
+//
+// A `char` is a Unicode character: a number from 0 to 0x10FFFF, outside the
+// range 0xD800..0xDFFF that Unicode keeps for something else. It is a type of its
+// own with 4 bytes, not a `byte` and not an `int`, so going from one to another
+// is written as a conversion: `int(c)`, `byte(c)`, `char(n)`. `std/utf8` reads
+// the characters of a string and writes them back as bytes.
+//
+// A character literal is written between single quotes, with a letter, with any
+// character typed as it is, or with `\u{...}` and its number in hexadecimal. It
+// takes the same escapes as a string: \n, \r, \t, \\, \', \", \0 and \xHH.
+// `'\0'` is the zero that ends a C string.
+//
+// A literal has no type of its own until it is used, as `5` has none: it becomes
+// what the code around it asks for. `'w'` is fine where a `byte` is expected,
+// where a `char` is, and where an integer is; with nothing around it, as in
+// `let c = 'w'`, it is a `char`. A character that takes more than one byte, such
+// as 'é', cannot be a byte, and the compiler says so.
 
 func characters() {
 	byte letter = 'w';  // 119
+	char same = 'w';  // 'w'
+	let inferred = 'w';  // a char
 	bool zero = '\0' == '\x00';  // true
 	int newline = int('\n');  // 10
+
+	char acute = 'é';  // 233
+	char smile = '\u{1F600}';  // 128512
+	int code = int(smile);  // 128512
+	int size = sizeof(char);  // 4
+	bool order = 'a' < acute && acute < smile;  // true
+}
+
+// A `char` works with its number: subtracting '0' from a digit gives its value,
+// and adding to a letter gives the next one. Nothing checks that a number you
+// convert to a `char` is a character, except a constant: `char(0xD800)` is an
+// error, since the compiler knows the number.
+
+func arithmetic() {
+	int digit = int('7' - '0');  // 7
+	char next = char(int('a') + 1);  // 'b'
+	char euro = char(0x20AC);  // '€'
 }
 
 // ---------------------------------------------------------------------------
@@ -150,6 +185,7 @@ public func demo() {
 	named();
 	enums();
 	characters();
+	arithmetic();
 	strings();
 	widths();
 }

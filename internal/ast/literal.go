@@ -113,7 +113,7 @@ func (s *StringLiteral) Tree(indent string) string {
 }
 
 type CharLiteral struct {
-	Value byte
+	Value rune
 
 	NodePos
 }

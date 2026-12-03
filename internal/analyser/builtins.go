@@ -49,6 +49,7 @@ func (a *Analyser) registerBuiltins() {
 		}})
 	}
 
+	a.universe.Define(&Symbol{Name: "char", Kind: TYPE, Type: charType, Doc: "A Unicode character: a number from 0 to 0x10FFFF outside 0xD800..0xDFFF, written 'a' or '\\u{1F600}'. It is its own type of 4 bytes, so it is not a byte nor an int: a string is made of bytes, and std/utf8 reads the characters in it.", Used: true})
 	a.universe.Define(&Symbol{Name: "Error", Kind: TYPE, Type: ErrorType{}})
 	a.universe.Define(&Symbol{Name: "error", Kind: FUNC, Type: &FuncType{
 		Name: "error", Params: []Type{AnyType{}}, Returns: []Type{ErrorType{}},

@@ -2,6 +2,7 @@ package lexer
 
 import (
 	"strings"
+	"unicode/utf8"
 )
 
 const EOF byte = 0
@@ -344,21 +345,31 @@ func (l *Lexer) NextToken() Token {
 			return l.token(TOKEN_ILLEGAL, "empty char literal")
 		}
 
-		value := l.ch
-		if value == '\\' {
+		value := rune(l.ch)
+		switch {
+		case l.ch == '\\':
 			escaped, ok := l.charEscape()
 			if !ok {
 				return l.token(TOKEN_ILLEGAL, "unknown escape sequence in char literal")
 			}
 			value = escaped
+		case l.ch >= 0x80:
+			decoded, size := utf8.DecodeRune(l.buf[l.pos:])
+			if decoded == utf8.RuneError && size <= 1 {
+				return l.token(TOKEN_ILLEGAL, "a char literal must be valid UTF-8")
+			}
+			for range size - 1 {
+				l.advance()
+			}
+			value = decoded
 		}
 
 		if l.peek() != '\'' {
-			return l.token(TOKEN_ILLEGAL, "invalid char literal")
+			return l.token(TOKEN_ILLEGAL, "a char literal holds one character: use a string for several")
 		}
 
 		l.advance()
-		t = l.token(TOKEN_CHAR_LITERAL, string([]byte{value}))
+		t = l.token(TOKEN_CHAR_LITERAL, string(value))
 
 	default:
 		var builder strings.Builder
@@ -591,7 +602,7 @@ func isAlphaNumeric(ch byte) bool {
 	return isAlpha(ch) || isNumeric(ch)
 }
 
-func (l *Lexer) charEscape() (byte, bool) {
+func (l *Lexer) charEscape() (rune, bool) {
 	switch c := l.advance(); c {
 	case 'n':
 		return '\n', true
@@ -608,13 +619,32 @@ func (l *Lexer) charEscape() (byte, bool) {
 	case 'a':
 		return '\a', true
 	case '\\', '\'', '"':
-		return c, true
+		return rune(c), true
 	case '0':
 		return 0, true
 	case 'x':
 		high, ok1 := hexDigit(l.advance())
 		low, ok2 := hexDigit(l.advance())
-		return high<<4 | low, ok1 && ok2
+		return rune(high<<4 | low), ok1 && ok2
+	case 'u':
+		if l.advance() != '{' {
+			return 0, false
+		}
+		var value rune
+		digits := 0
+		for l.peek() != '}' {
+			digit, ok := hexDigit(l.advance())
+			if !ok || digits == 6 {
+				return 0, false
+			}
+			value = value<<4 | rune(digit)
+			digits++
+		}
+		l.advance()
+		if digits == 0 || value > utf8.MaxRune || (value >= 0xD800 && value <= 0xDFFF) {
+			return 0, false
+		}
+		return value, true
 	}
 	return 0, false
 }

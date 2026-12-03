@@ -29,7 +29,7 @@ func (a *Analyser) checkExpr(expr ast.Expression) Type {
 	case *ast.StringLiteral:
 		t = PrimitiveType{Name: "string"}
 	case *ast.CharLiteral:
-		t = PrimitiveType{Name: "uint8"}
+		t = UntypedIntType{Char: true}
 	case *ast.BoolLiteral:
 		t = PrimitiveType{Name: "bool"}
 	case *ast.IdentLiteral:
@@ -1659,6 +1659,10 @@ func (a *Analyser) checkInExpr(expr *ast.InExpr) Type {
 		if rt.Name != "string" {
 			a.errorf(expr, "'in' not supported for %s", right)
 			break
+		}
+		if lit, isLit := expr.Left.(*ast.CharLiteral); isLit && isUntypedChar(left) && lit.Value < 0x80 {
+			left = PrimitiveType{Name: "uint8"}
+			a.fixUntyped(expr.Left, left)
 		}
 		if _, untyped := left.(UntypedIntType); untyped || (!isByte(left) && !isString(left)) {
 			a.errorf(expr, "'in' expects byte or string, got %s", left)
