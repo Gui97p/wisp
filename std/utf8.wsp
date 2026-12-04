@@ -43,6 +43,11 @@ public inline func width(char c) int => match int(c) {
 	_ => 4;
 };
 
+/// Reports whether what `decode` or `decodeLast` gave is a byte that is not part of
+/// a character: `REPLACEMENT` with a size of 1. A real U+FFFD in the text has a
+/// size of 3, so it is not invalid.
+public inline func invalid(char c, int size) bool => c == REPLACEMENT && size == 1;
+
 /// Reads the character that starts at byte `i` of `s`, and returns it with the
 /// bytes it takes. A byte that does not start a valid character gives
 /// `REPLACEMENT` with a size of 1, so a loop that adds the size always moves on;
@@ -113,7 +118,7 @@ public inline func valid(string s) bool => validPrefix(s) == len(s);
 public func validPrefix(string s) int i {
 	loop i < len(s) {
 		let c, size = decode(s, i);
-		if c == REPLACEMENT && size == 1 => return;
+		if invalid(c, size) => return;
 		i += size;
 	}
 }
@@ -150,10 +155,13 @@ public struct CharIndices implements Iterator<Item> {
 	int at;
 }
 
-/// A character and the byte offset where it starts in the string.
+/// A character, the byte offset where it starts in the string, and the bytes it
+/// takes: `s[at..at + size]` is its text, or the byte that is not part of a
+/// character when `invalid(c, size)`.
 public struct Item {
 	public int at;
 	public char c;
+	public int size;
 }
 
 /// Gives the next character and where it starts, or null after the last.
@@ -161,7 +169,7 @@ public func (*CharIndices c) next() ?Item {
 	if c.at >= len(c.s) => return null;
 	let ch, size = decode(c.s, c.at);
 	defer c.at += size;
-	return .{at: c.at, c: ch};
+	return .{at: c.at, c: ch, size};
 }
 
 /// The characters of `s`. It does not copy anything.

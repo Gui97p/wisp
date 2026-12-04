@@ -1,0 +1,128 @@
+/// Characters by Unicode rules, for what `strings` does for ASCII only: the category of a character, questions about it (`isLetter`, `isDigit`, `isSpace`...), its case (`toUpper`, `toLower`, `fold`) and the same for whole strings (`upper`, `lower`, `equalFold`). The data is generated from Unicode 16.0.0 and the case mapping is the simple one, a character to a character, with no `ß` to `SS`, no final sigma and no language rules. It works on `char`; to walk a string by characters use `utf8.chars`.
+
+import "std/mem";
+import "std/strings";
+import "std/utf8";
+
+/// Returns the position in `categoryTable` of the run of characters that holds `c`, or null when `c` is in none, which is a character that has not been given a category.
+func categoryRun(int c) ?int {
+	int high = len(categoryTable);
+	int low, middle; loop low < high {
+		middle = (low + high) / 2;
+		if int(categoryTable[middle].hi) < c => low = middle + 1 : high = middle;
+	}
+	return if low < len(categoryTable) && int(categoryTable[low].lo) <= c => low : null;
+}
+
+/// Returns the position in `caseTable` of the run that holds `c`, or null when `c` has no upper or lower case.
+func caseRun(int c) ?int {
+	int high = len(caseTable);
+	int low, middle; loop low < high {
+		middle = (low + high) / 2;
+		if int(caseTable[middle].hi) < c => low = middle + 1 : high = middle;
+	}
+	return if low < len(caseTable) && int(caseTable[low].lo) <= c => low : null;
+}
+
+/// Returns the position in `foldTable` of the run that holds `c`, or null when `c` folds to itself.
+func foldRun(int c) ?int {
+	int high = len(foldTable);
+	int low, middle; loop low < high {
+		middle = (low + high) / 2;
+		if int(foldTable[middle].hi) < c => low = middle + 1 : high = middle;
+	}
+	return if low < len(foldTable) && int(foldTable[low].lo) <= c => low : null;
+}
+
+/// The general category of a character, as Unicode gives it, in two letters: the first is the group (`L` letters, `M` marks, `N` numbers, `P` punctuation, `S` symbols, `Z` separators, `C` others) and the second the kind inside it, such as `Lu` for an uppercase letter, `Ll` lowercase, `Nd` a decimal digit, `Zs` a space and `Cn` a number that no character uses. The order is the one of the tables.
+public enum Category int8 {
+	Lu; Ll; Lt; Lm; Lo;
+	Mn; Mc; Me;
+	Nd; Nl; No;
+	Pc; Pd; Ps; Pe; Pi; Pf; Po;
+	Sm; Sc; Sk; So;
+	Zs; Zl; Zp;
+	Cc; Cf; Cs; Co; Cn;
+}
+
+/// Returns the category of `c`, from the Unicode data of the version in `tables`. A number with no character is `Cn`.
+public inline func category(char c) Category {
+	let run = categoryRun(int(c)) ?? return .Cn;
+	return Category(categoryTable[run].cat);
+}
+
+/// Reports whether `c` is a letter of any script: `Lu`, `Ll`, `Lt`, `Lm` or `Lo`.
+public inline func isLetter(char c) bool => category(c) in (.Lu, .Ll, .Lt, .Lm, .Lo);
+/// Reports whether `c` is an uppercase letter, `Lu`. A title case letter such as `ǅ` is not.
+public inline func isUpper(char c) bool => category(c) == .Lu;
+/// Reports whether `c` is a lowercase letter, `Ll`.
+public inline func isLower(char c) bool => category(c) == .Ll;
+/// Reports whether `c` is a decimal digit, `Nd`, which includes the digits of other scripts such as `٣`. `½` is a number and not a digit; `isNumber` accepts it.
+public inline func isDigit(char c) bool => category(c) == .Nd;
+/// Reports whether `c` is any kind of number: `Nd`, `Nl` or `No`.
+public inline func isNumber(char c) bool => category(c) in (.Nd, .Nl, .No);
+/// Reports whether `c` is a mark, one of `Mn`, `Mc` or `Me`: a character that is put over or next to another, such as an accent.
+public inline func isMark(char c) bool => category(c) in (.Mn, .Mc, .Me);
+/// Reports whether `c` is punctuation, any `P` category.
+public inline func isPunct(char c) bool => category(c) in (.Pc, .Pd, .Ps, .Pe, .Pi, .Pf, .Po);
+/// Reports whether `c` is a symbol, any `S` category: mathematical, currency, modifier and others, including emoji.
+public inline func isSymbol(char c) bool => category(c) in (.Sm, .Sc, .Sk, .So);
+/// Reports whether `c` is a control character, `Cc`: 0 to 0x1F and 0x7F to 0x9F.
+public inline func isControl(char c) bool => category(c) == .Cc;
+/// Reports whether `c` can be shown: a letter, mark, number, punctuation, symbol or the space, U+0020. Other spaces, controls and unassigned numbers are not.
+public inline func isPrint(char c) bool => isLetter(c) || isMark(c) || isNumber(c) || isPunct(c) || isSymbol(c) || c == '\u{20}';
+/// Reports whether `c` is white space as Unicode defines it, the property `White_Space`: the ASCII spaces and line breaks, U+0085, U+00A0, U+1680, U+2000 to U+200A, U+2028, U+2029, U+202F, U+205F and U+3000.
+public func isSpace(char c) bool {
+	int high = len(spaceTable);
+	int low, middle; loop low < high {
+		middle = (low + high) / 2;
+		if int(spaceTable[middle].hi) < int(c) => low = middle + 1 : high = middle;
+	}
+	return low < len(spaceTable) && int(spaceTable[low].lo) <= int(c);
+}
+
+/// Returns the uppercase of `c`, or `c` when it has none. It is the simple one-to-one mapping: `ß` stays `ß` instead of becoming `SS`, and a title case letter such as `ǅ` becomes `Ǆ`.
+public func toUpper(char c) char {
+	let run = caseRun(int(c)) ?? return c;
+	let t = caseTable[run];
+	int delta = if (int(c) - int(t.lo)) % 2 == 0 => int(t.upper0) : int(t.upper1);
+	return char(int(c) + delta);
+}
+/// Returns the lowercase of `c`, or `c` when it has none. It is the simple one-to-one mapping: `Σ` is always `σ`, and never the final `ς`.
+public func toLower(char c) char {
+	let run = caseRun(int(c)) ?? return c;
+	let t = caseTable[run];
+	int delta = if (int(c) - int(t.lo)) % 2 == 0 => int(t.lower0) : int(t.lower1);
+	return char(int(c) + delta);
+}
+/// Returns the form of `c` that letters of different case share, to compare without caring for case: `A` and `a` give `a`, `Σ`, `σ` and `ς` give `σ`. It is not meant to be shown. A character with no case folds to itself.
+public func fold(char c) char {
+	let run = foldRun(int(c)) ?? return c;
+	let t = foldTable[run];
+	int delta = if (int(c) - int(t.lo)) % 2 == 0 => int(t.delta0) : int(t.delta1);
+	return char(int(c) + delta);
+}
+
+/// Reports whether `a` and `b` are the same text apart from case, comparing the `fold` of one character at a time, so `Été` and `éTÉ` are equal and `Straße` and `strasse` are not. A byte that is not part of a character counts as `REPLACEMENT`, so any two such bytes are equal here. Nothing is allocated.
+public func equalFold(string a, b) bool {
+	let x, y = utf8.chars(a), utf8.chars(b);
+	loop {
+		let p, q = x.next(), y.next();
+		if null in (p, q) => return p == null && q == null;
+		if fold(p?) != fold(q?) => return false;
+	}
+}
+
+/// Makes a new string from `s` with `f` applied to each character, allocated from `a`. A byte that is not part of a character is copied as it is, so text that is not valid UTF-8 is not damaged.
+func convert(mem.Allocator a, string s, (char) => char f) !string {
+	let b = strings.builder(a);
+	defer! b.release();
+	b.reserve(len(s))!;
+	for item in utf8.charIndices(s) => if utf8.invalid(item.c, item.size) => b.write([]byte(s[item.at..item.at + item.size]))! : b.writeChar(f(item.c))!;
+	return b.take();
+}
+
+/// Makes a new string from `s` with each character in uppercase, as `toUpper`, allocated from `a`. The caller frees it with `mem.free`, or leaves it to an arena or a `Fixed`. The length can change, since the uppercase of a character can take more or fewer bytes. Bytes that are not valid UTF-8 are kept. Fails with the error of the allocator. `strings.upper` is the version for ASCII only.
+public inline func upper(mem.Allocator a, string s) !string => convert(a, s, toUpper)!;
+/// Makes a new string from `s` with each character in lowercase, as `toLower`, allocated from `a`. The caller frees it with `mem.free`, or leaves it to an arena or a `Fixed`. The length can change. Bytes that are not valid UTF-8 are kept. Fails with the error of the allocator. `strings.lower` is the version for ASCII only.
+public inline func lower(mem.Allocator a, string s) !string => convert(a, s, toLower)!;
