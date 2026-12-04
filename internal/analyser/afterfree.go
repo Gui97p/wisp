@@ -12,7 +12,7 @@ type freedVariable struct {
 	stmt  ast.Statement
 }
 
-func (a *Analyser) freedSymbol(stmt ast.Statement) *Symbol {
+func (a *Analyser) freedSymbols(stmt ast.Statement) []*Symbol {
 	expression, ok := stmt.(*ast.ExpressionStmt)
 	if !ok {
 		return nil
@@ -30,27 +30,35 @@ func (a *Analyser) freedSymbol(stmt ast.Statement) *Symbol {
 		return nil
 	}
 
-	arg := call.Args[len(call.Args)-1]
-	for {
-		cast, isCast := arg.(*ast.CastExpr)
-		if !isCast || !cast.Implicit {
-			break
+	args := call.Args
+	if object, isIdent := member.Object.(*ast.IdentLiteral); isIdent {
+		if sym := a.info.Idents[object]; sym != nil && sym.Kind == MODULE {
+			args = args[1:]
 		}
-		arg = cast.Value
 	}
-	id, ok := arg.(*ast.IdentLiteral)
-	if !ok {
-		return nil
+	var syms []*Symbol
+	for _, arg := range args {
+		for {
+			cast, isCast := arg.(*ast.CastExpr)
+			if !isCast || !cast.Implicit {
+				break
+			}
+			arg = cast.Value
+		}
+		id, ok := arg.(*ast.IdentLiteral)
+		if !ok {
+			continue
+		}
+		sym := a.info.Idents[id]
+		if sym == nil || (sym.Kind != VAR && sym.Kind != PARAM) {
+			continue
+		}
+		switch sym.Type.(type) {
+		case PointerType, SpanType, *InterfaceType:
+			syms = append(syms, sym)
+		}
 	}
-	sym := a.info.Idents[id]
-	if sym == nil || (sym.Kind != VAR && sym.Kind != PARAM) {
-		return nil
-	}
-	switch sym.Type.(type) {
-	case PointerType, SpanType, *InterfaceType:
-		return sym
-	}
-	return nil
+	return syms
 }
 
 func (a *Analyser) warnUseAfterFree(stmts []ast.Statement, frees []freedVariable) {

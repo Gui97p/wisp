@@ -104,8 +104,9 @@ public inline func resize<T, Allocator A>(A a, []T items, int n) ![]T {
 
 /// Gives a block back: a pointer, a slice, an array or a string that came from
 /// the allocator, or an interface value that holds such a pointer. Null is
-/// ignored.
-public inline func free<Allocator A>(A a, ?*void p) => a.free(p);
+/// ignored. Any number of them can be given in one call, and each is released
+/// on its own.
+public inline func free<Allocator A>(A a, ?*void ...ps) => for p in ps => a.free(p);
 
 /// Copies n bytes from src to dst. The blocks must not overlap: use `move` when
 /// they can.

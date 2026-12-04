@@ -3499,6 +3499,61 @@ func main() ! {
 }
 `, expected: []string{"make gives a zeroed slice of the length asked", "make asks the allocator for count times the size", "the slice is usable", "make of a struct", "create gives a zeroed value and a pointer", "makeDirty asks for memory that is not cleared", "make of zero elements", "free hands each block back to the allocator", "make and free around a use", "make inside an inline function", "a failing allocator makes make fail", "make can be handled with ??"}},
 
+	{dir: "free_several", src: `import "std/errors";
+import "std/mem";
+
+struct Counter implements mem.Allocator {
+    int frees;
+}
+
+func (*Counter) alloc(int n) !*void => mem.heap.alloc(n)!;
+
+func (*Counter) allocDirty(int n) !*void => mem.heap.allocDirty(n)!;
+
+func (*Counter) realloc(?*void p, int old, int n) !*void => mem.heap.realloc(p, old, n)!;
+
+func (*Counter c) free(?*void p) {
+    c.frees++;
+    mem.heap.free(p);
+}
+
+interface Thing {
+    func get() int;
+}
+
+struct Impl implements Thing {
+    int v;
+}
+
+func (*Impl i) get() int => i.v;
+
+func main() ! {
+    Counter counts;
+    []int xs = mem.make<int>(&counts, 4)!;
+    *int one = mem.create<int>(&counts)!;
+    *Impl raw = mem.create<Impl>(&counts)!;
+    Thing thing = raw;
+    string text = string(mem.make<byte>(&counts, 3)!);
+    ?*int none = null;
+    mem.free(&counts, xs, one, thing, text, none);
+    check(counts.frees == 5, "each argument is released on its own, null included");
+
+    []int ys = mem.make<int>(&counts, 2)!;
+    mem.free(&counts, ys);
+    check(counts.frees == 6, "one argument still works");
+
+    mem.free(&counts);
+    check(counts.frees == 6, "no argument releases nothing");
+
+    []int zs = mem.make<int>(&counts, 2)!;
+    *int w = mem.create<int>(&counts)!;
+    {
+        defer mem.free(&counts, zs, w);
+    }
+    check(counts.frees == 8, "defer can release several");
+}
+`, expected: []string{"each argument is released on its own, null included", "one argument still works", "no argument releases nothing", "defer can release several"}},
+
 	{dir: "alloc_interface", src: `import "std/errors";
 import "std/mem";
 
