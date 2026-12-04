@@ -14367,6 +14367,41 @@ func main() {
     check((utf8.digit('7') ?? -1) == 7 && (utf8.digit('x') ?? -1) == -1 && (utf8.digit('/') ?? -1) == -1 && (utf8.fromInt(0xD800) ?? 'z') == 'z' && (utf8.fromInt(65) ?? 'z') == 'A', "digit and fromInt");
 }
 `, expected: []string{"every character encodes and decodes back to itself with its width", "invalid sequences give the replacement with one byte", "the end of the string gives size 0", "decodeLast reads the character that ends there", "valid, validPrefix and count", "chars and charIndices walk the characters", "isBoundary", "digit and fromInt"}},
+	{dir: "iter_adapters", src: `import "std/iter";
+import "std/fmt";
+import "std/mem";
+
+func par(int x) bool => x % 2 == 0;
+func soma(int a, int x) int => a + x;
+
+func main() !{
+	int s;
+	for x in iter.skip((1..=5).iter(), 2) => s += x;
+	fmt.println("skip {s}");
+	s = 0;
+	for x in iter.skip((1..=5).iter(), 99) => s += x;
+	fmt.println("skip99 {s}");
+	s = 0;
+	for x in iter.enumerate((1..=5).iter()) => s += x.index * x.value;
+	fmt.println("enum {s}");
+	s = 0;
+	for p in iter.zip((1..=5).iter(), (10..12).iter()) => s += p.first * p.second;
+	fmt.println("zip {s}");
+	s = 0;
+	for x in iter.chain((1..3).iter(), (10..12).iter()) => s += x;
+	fmt.println("chain {s}");
+	for x in iter.chain((0..0).iter(), (10..12).iter()) => fmt.println("c2 {x}");
+	fmt.println("fold {iter.fold((1..=5).iter(), 0, soma)} count {iter.count((1..=5).iter())} count0 {iter.count((0..0).iter())}");
+	fmt.println("any {iter.any((1..=5).iter(), par)} all {iter.all((1..=5).iter(), par)} any0 {iter.any((0..0).iter(), par)} all0 {iter.all((0..0).iter(), par)}");
+	fmt.println("find {iter.find((1..=5).iter(), par) ?? 0} find9 {iter.find((1..2).iter(), par) ?? -1}");
+	fmt.println("first {iter.first((1..=5).iter()) ?? 0} last {iter.last((1..=5).iter()) ?? 0} first0 {iter.first((0..0).iter()) ?? -1} last0 {iter.last((0..0).iter()) ?? -1}");
+	let a = mem.heap;
+	let v = iter.collect(a, iter.map((1..=5).iter(), (int x) => x * 2))!;
+	fmt.println("minmax {iter.min((1..=5).iter()) ?? 0} {iter.max((1..=5).iter()) ?? 0} {iter.min((0..0).iter()) ?? -1} sum {iter.sum((1..=5).iter())}");
+	fmt.println("collect {v.len()}");
+	v.release();
+}
+`, expected: []string{"skip 12", "skip99 0", "enum 40", "zip 32", "chain 24", "c2 10", "c2 11", "fold 15 count 5 count0 0", "any true all false any0 false all0 true", "find 2 find9 -1", "first 1 last 5 first0 -1 last0 -1", "minmax 1 5 -1 sum 15", "collect 5"}},
 	{dir: "fmt_char", src: `import "std/fmt";
 import "std/mem";
 import "std/strings";

@@ -243,7 +243,7 @@ func scopeItems(path string, info *analyser.Info, line, col int, prefix, suffix 
 	scope := scopeAt(info, line, col)
 	depths := scope.Depths()
 	for _, sym := range scope.Visible() {
-		if strings.HasPrefix(sym.Name, "__wisp_") || declaredInOtherTestFile(sym, path) {
+		if strings.HasPrefix(sym.Name, "__wisp_") || loweredResultName(sym.Name) || declaredInOtherTestFile(sym, path) {
 			continue
 		}
 		it := symbolItem(sym, suffix)

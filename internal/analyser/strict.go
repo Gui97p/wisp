@@ -25,8 +25,9 @@ func (a *Analyser) methodCache() map[string]*FuncType {
 }
 
 type representative struct {
-	value TypeValue
-	note  string
+	value  TypeValue
+	note   string
+	opaque bool
 }
 
 type combination struct {
@@ -145,6 +146,7 @@ func (a *Analyser) combinations(g *GenericDecl) []combination {
 				notes = append(notes, r[pick[i]].note)
 			}
 		}
+		a.rebindOpaque(g, reps, pick, args)
 		return combination{args: args, note: strings.Join(notes, ", ")}
 	}
 
@@ -229,11 +231,30 @@ func (a *Analyser) representatives(g *GenericDecl) ([][]representative, bool) {
 				reps[i] = append(reps[i], representative{value: TypeValue{Type: m}, note: note})
 			}
 		} else {
-			reps[i] = []representative{{value: TypeValue{Type: a.opaqueFor(g, param, expr)}}}
+			reps[i] = []representative{{value: TypeValue{Type: a.opaqueFor(g, param, expr)}, opaque: true}}
 		}
 		current[i] = reps[i][0].value
 	}
 	return reps, true
+}
+
+func (a *Analyser) rebindOpaque(g *GenericDecl, reps [][]representative, pick []int, args []TypeValue) {
+	names := paramNames(g.Params)
+	for i, r := range reps {
+		if !r[pick[i]].opaque {
+			continue
+		}
+		scope := a.bindScope(g.Scope, names, g.Params, args, 0)
+		savedFile := a.currentFile
+		a.currentFile = g.File
+		restoreFile := g.Scope.BindFile(&a.currentFile)
+		expr := a.resolveConstraint(g.node(), g.Params[i].Constraint, scope, false)
+		restoreFile()
+		a.currentFile = savedFile
+		if expr != nil {
+			args[i] = TypeValue{Type: a.opaqueFor(g, g.Params[i], expr)}
+		}
+	}
 }
 
 func (a *Analyser) constRepresentative(g *GenericDecl, param ast.TypeParam) (TypeValue, bool) {

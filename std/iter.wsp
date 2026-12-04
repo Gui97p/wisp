@@ -1,0 +1,154 @@
+#standalone
+
+/// Adapters and terminal functions for iterators, anything that declares `implements Iterator<T>`. An adapter (`map`, `filter`, `take`, `skip`, `enumerate`, `zip`, `chain`) makes a new iterator over another and does nothing until a value is asked; a terminal function (`fold`, `count`, `any`, `all`, `find`, `first`, `last`, `collect`, `sum`, `min`, `max`) walks one and gives a result. An adapter keeps its own copy of the source, so pass `&it` to share an iterator that was already moved. Functions given here take no captured variables. A range or a `Vec` is `Iterable`, not an iterator: use `.iter()` on it first, as in `iter.map((1..=5).iter(), double)`.
+
+import "std/math";
+import "std/mem";
+import "std/seq";
+
+/// What `map` makes: gives `f` applied to each value of the source.
+public struct Mapped<Iterator<T> I, T, U> implements Iterator<U> {
+	I source;
+	(T) => U f;
+}
+
+/// Gives `f` of the next value of the source, or null when the source is over.
+public func (*Mapped<I, T, U> m) next() ?U => m.f(m.source.next() ?? return null);
+
+/// Gives `f(x)` for each `x` of `source`, one at a time as it is asked. `source` is copied into the result; pass `&it` to go on from an iterator that already moved.
+public inline func map<T, U, Iterator<T> I>(I source, (T) => U f) Mapped<I, T, U> => .{source, f};
+
+/// What `filter` makes: gives only the values that pass `f`.
+public struct Filtered<Iterator<T> I, T> implements Iterator<T> {
+	I source;
+	(T) => bool f;
+}
+
+/// Gives the next value of the source for which `f` is true, or null when there is none left.
+public func (*Filtered<I, T> m) next() ?T value => loop {
+	value = m.source.next();
+} until m.f(value ?? return null);
+
+/// Gives the values of `source` for which `f` is true, skipping the others.
+public inline func filter<T, Iterator<T> I>(I source, (T) => bool f) Filtered<I, T> => .{source, f};
+
+/// What `take` makes: gives at most `n` values of the source.
+public struct Taken<Iterator<T> I, T> implements Iterator<T> {
+	I source;
+	int n;
+}
+
+/// Gives the next value of the source, or null once `n` have been given.
+public func (*Taken<I, T> m) next() ?T {
+	if m.n <= 0 => return null;
+	m.n--;
+	return m.source.next();
+}
+
+/// Gives the first `n` values of `source` and then stops, even if there are more. A `n` of 0 or less gives none.
+public inline func take<T, Iterator<T> I>(I source, int n) Taken<I, T> => .{source, n};
+
+/// What `skip` makes: leaves out the first `n` values of the source.
+public struct Skipped<Iterator<T> I, T> implements Iterator<T> {
+	I source;
+	int n;
+}
+
+/// Gives the next value of the source. The first call discards the `n` values to skip.
+public func (*Skipped<I, T> m) next() ?T {
+	loop m.n > 0 {
+		m.source.next();
+		m.n--;
+	}
+	return m.source.next();
+}
+
+/// Gives the values of `source` after the first `n`. Nothing is read until the first value is asked, and a `source` with `n` or fewer values gives none.
+public inline func skip<T, Iterator<T> I>(I source, int n) Skipped<I, T> => .{source, n};
+
+/// What `enumerate` makes: gives each value with its position.
+public struct Enumerated<Iterator<T> I, T> implements Iterator<Indexed<T>> {
+	I source;
+	int at;
+}
+
+/// A value and its position, counting from 0, as `enumerate` gives it.
+public struct Indexed<T> {
+	public int index;
+	public T value;
+}
+
+/// Gives the next value of the source with its position, or null when the source is over.
+public func (*Enumerated<I, T> m) next() ?Indexed<T> {
+	let value = m.source.next() ?? return null;
+	defer m.at++;
+	return .{index: m.at, value};
+}
+
+/// Gives each value of `source` with its position: `for item in iter.enumerate(it)` has `item.index` and `item.value`.
+public inline func enumerate<T, Iterator<T> I>(I source) Enumerated<I, T> => .{source};
+
+/// What `zip` makes: gives the values of two sources in pairs.
+public struct Zipped<Iterator<X> A, Iterator<Y> B, X, Y> implements Iterator<Pair<X, Y>> {
+	A first;
+	B second;
+}
+
+/// Two values taken together, as `zip` gives them.
+public struct Pair<X, Y> {
+	public X first;
+	public Y second;
+}
+
+/// Gives the next value of each source as a pair, or null when either one is over.
+public func (*Zipped<A, B, X, Y> m) next() ?Pair<X, Y> {
+	let first = m.first.next() ?? return null;
+	let second = m.second.next() ?? return null;
+	return .{first, second};
+}
+
+/// Gives the values of `first` and `second` in pairs. It stops with the shorter one, and a value already taken from the longer one is lost.
+public inline func zip<X, Y, Iterator<X> A, Iterator<Y> B>(A first, B second) Zipped<A, B, X, Y> => .{first, second};
+
+/// What `chain` makes: gives all the values of one source and then of the other.
+public struct Chained<Iterator<T> A, Iterator<T> B, T> implements Iterator<T> {
+	A first;
+	B second;
+	bool onSecond;
+}
+
+/// Gives the next value of the first source, and of the second once the first is over.
+public func (*Chained<A, B, T> m) next() ?T {
+	if !m.onSecond => return m.first.next() ?? {
+		m.onSecond = true;
+		return m.second.next();
+	};
+	return m.second.next();
+}
+
+/// Gives the values of `first` and then those of `second`. Both must give the same type.
+public inline func chain<T, Iterator<T> A, Iterator<T> B>(A first, B second) Chained<A, B, T> => .{first, second};
+
+/// Combines the values of `source` into one: starts with `start` and replaces it by `step(acc, x)` for each `x`. An empty `source` gives `start`.
+public inline func fold<T, A, Iterator<T> I>(I source, A start, (A, T) => A step) A acc = start => for item in source => acc = step(acc, item);
+/// Returns how many values `source` gives, taking all of them.
+public inline func count<T, Iterator<T> I>(I source) int i => for _ in source => i++;
+/// Reports whether `test` is true for some value of `source`. It stops at the first one, so the rest is not taken; an empty `source` gives false.
+public inline func any<T, Iterator<T> I>(I source, (T) => bool test) bool _ => for item in source => if test(item) => return true;
+/// Reports whether `test` is true for every value of `source`. It stops at the first one that fails, so the rest is not taken; an empty `source` gives true.
+public inline func all<T, Iterator<T> I>(I source, (T) => bool test) bool _ = true => for item in source => if !test(item) => return false;
+/// Gives the first value of `source` for which `test` is true, or null when there is none. The rest is not taken.
+public inline func find<T, Iterator<T> I>(I source, (T) => bool test) ?T _ => for item in source => if test(item) => return item;
+/// Gives the first value of `source`, or null when it is empty.
+public inline func first<T, Iterator<T> I>(I source) ?T => source.next();
+/// Gives the last value of `source`, or null when it is empty, taking all of them.
+public inline func last<T, Iterator<T> I>(I source) ?T i => for item in source => i = item;
+/// Puts all the values of `source` in a new `Vec` that takes its memory from `a`, and fails with the error of the allocator. The caller releases the `Vec`.
+public inline func collect<T, Iterator<T> I>(mem.Allocator a, I source) !seq.Vec<T> v = seq.vec(a) => for item in source => v.append(item)!;
+/// Adds up the values of `source`; an empty `source` gives 0.
+public inline func sum<math.Number T, Iterator<T> I>(I source) T s => for item in source => s += item;
+
+/// Gives the smallest value of `source`, or null when it is empty. Of equal values it keeps the first.
+public func min<Orderable T, Iterator<T> I>(I source) ?T m => for item in source => if m == null => m = item : if item < m? => m = item;
+/// Gives the largest value of `source`, or null when it is empty. Of equal values it keeps the first.
+public func max<Orderable T, Iterator<T> I>(I source) ?T m => for item in source => if m == null => m = item : if item > m? => m = item;

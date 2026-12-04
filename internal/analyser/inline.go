@@ -273,6 +273,10 @@ func inlineBindings(body *ast.BlockStmt) bindings {
 			}
 		case *ast.IncDecStmt:
 			target(n.Target)
+		case *ast.AnonLiteral:
+			for _, element := range n.Elements {
+				target(element)
+			}
 		case *ast.UnaryExpr:
 			if n.Operator == "&" {
 				target(n.Value)

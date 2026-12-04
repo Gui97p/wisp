@@ -415,6 +415,7 @@ func (a *Analyser) instantiateSum(node ast.Node, g *GenericDecl, args []TypeValu
 	a.instances[key] = st
 
 	scope := a.bindScope(g.Scope, paramNames(g.Params), g.Params, args, 0)
+	defer g.Scope.BindFile(&a.currentFile)()
 	savedImplFile := a.currentFile
 	a.currentFile = g.File
 	st.Impl = a.newImplSet(g.Sum.Implements, st, g.Sum, scope, args)
@@ -449,6 +450,7 @@ func (a *Analyser) instantiateAlias(node ast.Node, g *GenericDecl, args []TypeVa
 	}
 
 	scope := a.bindScope(g.Scope, paramNames(g.Params), g.Params, args, 0)
+	defer g.Scope.BindFile(&a.currentFile)()
 	a.instanceDepth++
 	savedFile := a.currentFile
 	a.currentFile = g.File
@@ -514,6 +516,7 @@ func (a *Analyser) instantiateStruct(node ast.Node, g *GenericDecl, args []TypeV
 	a.instances[key] = st
 
 	scope := a.bindScope(g.Scope, paramNames(g.Params), g.Params, args, 0)
+	defer g.Scope.BindFile(&a.currentFile)()
 
 	savedImplFile := a.currentFile
 	a.currentFile = g.File
@@ -863,7 +866,7 @@ func (a *Analyser) inferFromConstraints(g *GenericDecl, bound []*TypeValue) {
 			continue
 		}
 		for _, declared := range set.declared {
-			if declared.Instance == nil || declared.Instance.Decl != symbol.Generic {
+			if declared.Instance == nil || !sameGeneric(declared.Instance.Decl, symbol.Generic) {
 				continue
 			}
 			for k, arg := range c.Type.Args {
@@ -1594,4 +1597,11 @@ func (a *Analyser) instantiateValue(node ast.Node, g *GenericDecl, args []ast.Ty
 		return nil, nil
 	}
 	return sym, ft
+}
+
+func sameGeneric(a, b *GenericDecl) bool {
+	if a == b {
+		return true
+	}
+	return a != nil && b != nil && a.File == rangeFile && b.File == rangeFile && a.Name == b.Name
 }
