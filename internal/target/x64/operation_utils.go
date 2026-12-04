@@ -546,6 +546,19 @@ func (t *X64Target) eachValue(exprs []ast.Expression, callback func(i int, op Op
 			if err != nil {
 				return err
 			}
+		case *ast.BlockExpr:
+			if _, static := t.info.Statics[e]; static {
+				op, err := t.compileExpr(e)
+				if err != nil {
+					return err
+				}
+				ops = []Operand{op}
+				break
+			}
+			ops, err = t.compileBlockValues(e)
+			if err != nil {
+				return err
+			}
 		default:
 			op, err := t.compileExpr(e)
 			if err != nil {

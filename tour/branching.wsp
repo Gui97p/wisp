@@ -251,7 +251,8 @@ func everyArm() {
 // A block is a statement of its own: it opens a scope, and a `defer` in it runs
 // when it ends. With a value after `=`, it is an expression: it runs its
 // statements and gives what `yield` says, so a value that needs a few steps
-// does not need a helper function.
+// does not need a helper function. A `yield` can give several values, as a
+// function can return them, and `let` takes them together.
 
 func blocks() {
 	int limit = 12;
@@ -262,6 +263,10 @@ func blocks() {
 		int step = 5;
 		yield limit / step * step;
 	};  // 10
+	let low, high = {
+		int mid = limit / 2;
+		yield mid - 1, mid + 1;
+	};  // 5 7
 }
 
 // A label before a block, `#name { ... }`, lets `yield #name;` leave it from

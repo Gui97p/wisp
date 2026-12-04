@@ -14367,6 +14367,52 @@ func main() {
     check((utf8.digit('7') ?? -1) == 7 && (utf8.digit('x') ?? -1) == -1 && (utf8.digit('/') ?? -1) == -1 && (utf8.fromInt(0xD800) ?? 'z') == 'z' && (utf8.fromInt(65) ?? 'z') == 'A', "digit and fromInt");
 }
 `, expected: []string{"every character encodes and decodes back to itself with its width", "invalid sequences give the replacement with one byte", "the end of the string gives size 0", "decodeLast reads the character that ends there", "valid, validPrefix and count", "chars and charIndices walk the characters", "isBoundary", "digit and fromInt"}},
+	{dir: "block_multi_values", src: `import "std/fmt";
+
+func pairs(int n) (int, int) {
+	return {
+		if n % 2 == 0 => yield n, n * 2 : yield n + 1, n * 3;
+	};
+}
+
+func main() {
+	int n = 3;
+	let a, b = {
+		if n % 2 == 0 => yield 1, 2 : yield 3, 4;
+	};
+	fmt.println("{a} {b}");
+	let x, y = pairs(4);
+	let x2, y2 = pairs(5);
+	fmt.println("{x} {y} {x2} {y2}");
+	let s, t = {
+		let k = n * 10;
+		yield k, float(k) / 4;
+	};
+	fmt.println("{s} {t}");
+	int p, q;
+	p, q = {
+		yield 9, 10;
+	};
+	fmt.println("{p} {q}");
+	let u, v = {
+		yield match n { 3 => 5, 6; _ => 7, 8; };
+	};
+	fmt.println("{u} {v}");
+	let one = {
+		yield 5;
+	};
+	fmt.println("{one}");
+}
+`, expected: []string{"3 4", "4 8 6 15", "30 7.5", "9 10", "5 6", "5"}},
+	{dir: "unicode_category", src: `import "std/unicode";
+import "std/fmt";
+func show(char c) { fmt.println("{c:U} {unicode.category(c).name()}"); }
+func main() {
+	show('A'); show('ß'); show('\u{663}'); show('\u{3000}'); show('\u{378}');
+	show('\u{3B1}'); show('\u{391}'); show('\u{44F}'); show('\u{4E2D}'); show('\u{1F600}');
+	show('1'); show(' '); show('!'); show('+'); show('\u{301}'); show('\n'); show('\u{D7FF}'); show('\u{E000}'); show('\u{10FFFF}'); show('\u{1C5}'); show('\u{2B0}'); show('\u{5D0}');
+}
+`, expected: []string{"U+0041 Lu", "U+00DF Ll", "U+0663 Nd", "U+3000 Zs", "U+0378 Cn", "U+03B1 Ll", "U+0391 Lu", "U+044F Ll", "U+4E2D Lo", "U+1F600 So", "U+0031 Nd", "U+0020 Zs", "U+0021 Po", "U+002B Sm", "U+0301 Mn", "U+000A Cc", "U+D7FF Cn", "U+E000 Co", "U+10FFFF Cn", "U+01C5 Lt", "U+02B0 Lm", "U+05D0 Lo"}},
 	{dir: "encoding_base64", src: `import "std/encoding/base64";
 import "std/fmt";
 import "std/mem";

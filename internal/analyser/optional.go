@@ -628,6 +628,16 @@ func absentOnError(t Type) Type {
 }
 
 func (a *Analyser) checkBlockExpr(expr *ast.BlockExpr) Type {
+	values := a.checkBlockValues(expr)
+	if len(values) > 1 {
+		a.errorf(expr, "this block gives %d values, and one is expected here", len(values)).
+			WithHelp("a block that yields several values goes where several are taken: `let a, b = { ...; yield x, y; };`")
+		return InvalidType{}
+	}
+	return values[0]
+}
+
+func (a *Analyser) checkBlockValues(expr *ast.BlockExpr) []Type {
 	errorsBefore := a.errorCount()
 	a.enterScope()
 	frame := yieldFrame{infer: true, label: expr.Label}
@@ -645,16 +655,21 @@ func (a *Analyser) checkBlockExpr(expr *ast.BlockExpr) Type {
 	if len(frame.values) == 0 {
 		a.errorAtEnd(expr.Block, "this block never yields a value").
 			WithHelp("end it with `yield value;`")
-		return InvalidType{}
+		return []Type{InvalidType{}}
 	}
 	if !a.blockDiverges(expr.Block) {
 		a.errorAtEnd(expr.Block, "the block must end with yield, return, break or continue")
-		return InvalidType{}
+		return []Type{InvalidType{}}
 	}
 	if expr.Static && a.errorCount() == errorsBefore {
+		if len(frame.values) > 1 {
+			a.errorAtEnd(expr.Block, "a static block gives exactly one value")
+			return []Type{InvalidType{}}
+		}
 		a.runStatic(expr, frame.values[0])
 	}
-	return frame.values[0]
+	a.info.BlockValues[expr] = frame.values
+	return frame.values
 }
 
 type coverage struct {

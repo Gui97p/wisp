@@ -825,11 +825,14 @@ func (a *Analyser) checkExprList(exprs []ast.Expression) []Type {
 			continue
 		}
 
-		if be, ok := e.(*ast.BlockExpr); ok && hint != nil {
-			a.blockHint = hint[index]
-			t := a.checkExpr(be)
+		if be, ok := e.(*ast.BlockExpr); ok {
+			if hint != nil {
+				a.blockHint = hint[index]
+			}
+			values := a.checkBlockValues(be)
 			a.blockHint = nil
-			types = append(types, t)
+			a.recordValues(be, values)
+			types = append(types, values...)
 			continue
 		}
 

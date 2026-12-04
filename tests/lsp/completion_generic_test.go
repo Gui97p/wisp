@@ -194,6 +194,22 @@ func TestDotCompletionAfterAGenericCall(t *testing.T) {
 	}
 }
 
+func TestDotCompletionInsideInTuple(t *testing.T) {
+	c := start(t)
+	pre := "enum Kind {\n\tLu;\n\tLl;\n}\nfunc kind(int c) Kind => .Lu;\n"
+	bodies := []string{
+		"func main() {\n\tbool b = kind(1) in (.¦\n}\n",
+		"func main() {\n\tbool b = kind(1) in (.Lu, .¦\n}\n",
+		"func main() {\n\tKind k = .Lu;\n\tbool b = k !in (.Lu, .¦\n}\n",
+	}
+	for _, body := range bodies {
+		got := c.open(map[string]string{"main.wsp": pre + body}).completion()
+		if strings.Join(got, ",") != "Lu,Ll" {
+			t.Errorf("%q gave %v", body, got)
+		}
+	}
+}
+
 func TestResultWithAStartingValueAndAnArrow(t *testing.T) {
 	c := start(t)
 	valid := "import \"std/mem\";\nfunc twice(int x) int => x * 2;\nfunc a(int n) int r = n * 2 {\n\tr += 1;\n}\nfunc b(int n) int => n + 1;\nfunc c(int n) int plain => n + 1;\nfunc d(int n) int s = n + 1 => if s > 3 => s : 0;\nfunc e(int n) int s = n => s += 5;\nfunc f(int n) int s = n => twice(s);\nfunc g(int n) int s = n + 1 => s * 2;\nfunc h([]byte dst, []byte src) int n = len(src) => mem.copy(dst, src, n);\nfunc main() {}\n"

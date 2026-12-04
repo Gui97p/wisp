@@ -12,6 +12,7 @@ var (
 	leadingDot     = regexp.MustCompile(`(^|[^\w)\]"'.!])\.\w*$`)
 	declaredBefore = regexp.MustCompile(`([A-Za-z_][\w.]*)\s+[A-Za-z_]\w*\s*=\s*$`)
 	comparedBefore = regexp.MustCompile(`([A-Za-z_][\w.]*(?:\((?:[^()]|\([^()]*\))*\))?)\s*(==|!=)\s*$`)
+	memberBefore   = regexp.MustCompile(`([A-Za-z_][\w.]*(?:\((?:[^()]|\([^()]*\))*\))?)\s+!?in\s*\([^()]*$`)
 	assignedBefore = regexp.MustCompile(`(^|[^=!<>])\b([A-Za-z_][\w.]*)\s*=\s*$`)
 	armBefore      = regexp.MustCompile(`=>\s*$`)
 	yieldBefore    = regexp.MustCompile(`\byield(?:\s+:\w+)?\s*$`)
@@ -173,6 +174,9 @@ func contextType(before, text string, scope *analyser.Scope) analyser.Type {
 		return typeFromText(scope, m[1])
 	}
 	if m := comparedBefore.FindStringSubmatch(before); m != nil {
+		return exprType(scope, m[1])
+	}
+	if m := memberBefore.FindStringSubmatch(before); m != nil {
 		return exprType(scope, m[1])
 	}
 	if m := assignedBefore.FindStringSubmatch(before); m != nil {

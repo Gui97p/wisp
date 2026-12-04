@@ -70,18 +70,18 @@ func (a *Analyser) checkYieldStmt(stmt *ast.YieldStmt) {
 		}
 	}
 	if a.yieldFrames[top].infer && len(a.yieldFrames[top].values) == 0 {
-		if len(types) != 1 {
-			a.errorf(stmt, "a block gives exactly one value, got %d", len(types))
-			a.yieldFrames[top].values = []Type{InvalidType{}}
+		values := make([]Type, len(types))
+		for i, t := range types {
+			if _, bad := t.(InvalidType); bad {
+				values[i] = InvalidType{}
+				continue
+			}
+			values[i] = defaultType(t)
+		}
+		a.yieldFrames[top].values = values
+		if slices.ContainsFunc(types, func(t Type) bool { _, bad := t.(InvalidType); return bad }) {
 			return
 		}
-		first := types[0]
-		if _, bad := first.(InvalidType); bad {
-			a.yieldFrames[top].values = []Type{InvalidType{}}
-			return
-		}
-		first = defaultType(first)
-		a.yieldFrames[top].values = []Type{first}
 	}
 
 	frame := a.yieldFrames[top]

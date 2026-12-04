@@ -44,6 +44,7 @@ type Info struct {
 	StaticAbsent       map[*ast.ConvExpr]bool
 	AssertMessages     map[*ast.PropagateExpr]string
 	SwitchValues       map[*ast.SwitchExpr][]Type
+	BlockValues        map[*ast.BlockExpr][]Type
 	Variants           map[ast.Expression]*VariantInfo
 	SumTests           map[*ast.BinaryExpr]*SumTest
 	Natives            map[*ast.NativeStmt]*NativeInfo
@@ -121,6 +122,7 @@ func NewInfo() *Info {
 		StaticAbsent:     make(map[*ast.ConvExpr]bool),
 		AssertMessages:   make(map[*ast.PropagateExpr]string),
 		SwitchValues:     make(map[*ast.SwitchExpr][]Type),
+		BlockValues:      make(map[*ast.BlockExpr][]Type),
 		GenericFuncs:     make(map[*ast.GenericExpr]*Symbol),
 		IfaceConversions: make(map[*ast.CastExpr]*IfaceConversion),
 		Variants:         make(map[ast.Expression]*VariantInfo),

@@ -185,9 +185,23 @@ func (t *X64Target) boxOptional(dst Mem, tp, element analyser.Type, op Operand) 
 }
 
 func (t *X64Target) compileBlockExpr(expr *ast.BlockExpr) (Operand, error) {
-	tp := t.info.Types[expr]
-	size := sizeOf(tp)
-	result := slot(t.ctx.Reserve(size), size)
+	ops, err := t.compileBlockValues(expr)
+	if err != nil {
+		return nil, err
+	}
+	return ops[0], nil
+}
+
+func (t *X64Target) compileBlockValues(expr *ast.BlockExpr) ([]Operand, error) {
+	tps := t.info.BlockValues[expr]
+	if len(tps) == 0 {
+		tps = []analyser.Type{t.info.Types[expr]}
+	}
+	slots := make([]Mem, len(tps))
+	for i, tp := range tps {
+		size := sizeOf(tp)
+		slots[i] = slot(t.ctx.Reserve(size), size)
+	}
 	endLabel := t.newLabel("block_end")
 
 	var lastYield ast.Statement
@@ -196,7 +210,7 @@ func (t *X64Target) compileBlockExpr(expr *ast.BlockExpr) (Operand, error) {
 	}
 
 	t.collectVariables(expr.Block)
-	t.coalesceFrames = append(t.coalesceFrames, coalesceFrame{slots: []Mem{result}, end: endLabel, deferDepth: len(t.deferScopes), lastYield: lastYield, label: expr.Label})
+	t.coalesceFrames = append(t.coalesceFrames, coalesceFrame{slots: slots, end: endLabel, deferDepth: len(t.deferScopes), lastYield: lastYield, label: expr.Label})
 	err := t.compileStatement(expr.Block)
 	t.coalesceFrames = t.coalesceFrames[:len(t.coalesceFrames)-1]
 	if err != nil {
@@ -204,7 +218,11 @@ func (t *X64Target) compileBlockExpr(expr *ast.BlockExpr) (Operand, error) {
 	}
 
 	t.text.printf("%s:\n", endLabel)
-	return result, nil
+	ops := make([]Operand, len(slots))
+	for i, s := range slots {
+		ops[i] = s
+	}
+	return ops, nil
 }
 
 func (t *X64Target) compileVariantValue(variant *analyser.VariantInfo) Operand {
