@@ -1,6 +1,41 @@
 package ast
 
-import "reflect"
+import (
+	"reflect"
+	"sync"
+)
+
+var implementsCache sync.Map
+
+func isNodeType(t reflect.Type) bool {
+	if cached, ok := implementsCache.Load(t); ok {
+		return cached.(bool)
+	}
+	ok := t.Implements(nodeType)
+	implementsCache.Store(t, ok)
+	return ok
+}
+
+var exportedCache sync.Map
+
+func exportedFields(t reflect.Type) []int {
+	if cached, ok := exportedCache.Load(t); ok {
+		return cached.([]int)
+	}
+	var fields []int
+	for i := 0; i < t.NumField(); i++ {
+		if t.Field(i).IsExported() {
+			fields = append(fields, i)
+		}
+	}
+	exportedCache.Store(t, fields)
+	return fields
+}
+
+func scalarKind(k reflect.Kind) bool {
+	return k != reflect.Pointer && k != reflect.Interface && k != reflect.Struct && k != reflect.Slice && k != reflect.Map && k != reflect.Array
+}
+
 
 type CloneOptions struct {
 	Replace func(Node) (Node, bool)
@@ -8,24 +43,39 @@ type CloneOptions struct {
 	Remap   func(line, col int) (int, int)
 }
 
-func remapPositions(v reflect.Value, remap func(line, col int) (int, int)) {
-	direct := func(name string) reflect.Value {
-		if field, ok := v.Type().FieldByName(name); ok && len(field.Index) == 1 {
-			return v.FieldByIndex(field.Index)
-		}
-		return reflect.Value{}
+var positionCache sync.Map
+
+func positionFields(t reflect.Type) [4]int {
+	if cached, ok := positionCache.Load(t); ok {
+		return cached.([4]int)
 	}
-	pair := func(lineName, colName string) {
-		line, col := direct(lineName), direct(colName)
-		if !line.IsValid() || !col.IsValid() || line.Kind() != reflect.Int || col.Kind() != reflect.Int || line.Int() == 0 {
+	var idx [4]int
+	for k, name := range [4]string{"Line", "Col", "EndLine", "EndCol"} {
+		idx[k] = -1
+		if field, ok := t.FieldByName(name); ok && len(field.Index) == 1 && field.Type.Kind() == reflect.Int {
+			idx[k] = field.Index[0]
+		}
+	}
+	positionCache.Store(t, idx)
+	return idx
+}
+
+func remapPositions(v reflect.Value, remap func(line, col int) (int, int)) {
+	idx := positionFields(v.Type())
+	pair := func(l, c int) {
+		if l < 0 || c < 0 {
+			return
+		}
+		line, col := v.Field(l), v.Field(c)
+		if line.Int() == 0 {
 			return
 		}
 		newLine, newCol := remap(int(line.Int()), int(col.Int()))
 		line.SetInt(int64(newLine))
 		col.SetInt(int64(newCol))
 	}
-	pair("Line", "Col")
-	pair("EndLine", "EndCol")
+	pair(idx[0], idx[1])
+	pair(idx[2], idx[3])
 }
 
 func Clone[T Node](node T, options CloneOptions) T {
@@ -49,7 +99,7 @@ func cloneValue(v reflect.Value, options CloneOptions) reflect.Value {
 		if v.IsNil() {
 			return v
 		}
-		if options.Replace != nil && v.Elem().Kind() == reflect.Pointer && v.Elem().Type().Implements(nodeType) && !v.Elem().IsNil() {
+		if options.Replace != nil && v.Elem().Kind() == reflect.Pointer && isNodeType(v.Elem().Type()) && !v.Elem().IsNil() {
 			if replacement, ok := options.Replace(v.Elem().Interface().(Node)); ok {
 				replaced := reflect.ValueOf(replacement)
 				if replaced.Type().AssignableTo(v.Type()) {
@@ -65,12 +115,12 @@ func cloneValue(v reflect.Value, options CloneOptions) reflect.Value {
 		return result
 	case reflect.Struct:
 		copied := reflect.New(v.Type()).Elem()
-		for i := 0; i < v.NumField(); i++ {
-			field := v.Type().Field(i)
-			if !field.IsExported() {
-				continue
+		for _, i := range exportedFields(v.Type()) {
+			if f := v.Field(i); scalarKind(f.Kind()) {
+				copied.Field(i).Set(f)
+			} else {
+				copied.Field(i).Set(cloneValue(f, options))
 			}
-			copied.Field(i).Set(cloneValue(v.Field(i), options))
 		}
 		if options.Remap != nil {
 			remapPositions(copied, options.Remap)
@@ -87,6 +137,10 @@ func cloneValue(v reflect.Value, options CloneOptions) reflect.Value {
 			return v
 		}
 		copied := reflect.MakeSlice(v.Type(), v.Len(), v.Len())
+		if scalarKind(v.Type().Elem().Kind()) {
+			reflect.Copy(copied, v)
+			return copied
+		}
 		for i := 0; i < v.Len(); i++ {
 			copied.Index(i).Set(cloneValue(v.Index(i), options))
 		}
@@ -114,7 +168,7 @@ func inspectValue(v reflect.Value, visit func(Node) bool) {
 		if v.IsNil() {
 			return
 		}
-		if v.Type().Implements(nodeType) {
+		if isNodeType(v.Type()) {
 			if !visit(v.Interface().(Node)) {
 				return
 			}
@@ -125,9 +179,9 @@ func inspectValue(v reflect.Value, visit func(Node) bool) {
 			inspectValue(v.Elem(), visit)
 		}
 	case reflect.Struct:
-		for i := 0; i < v.NumField(); i++ {
-			if v.Type().Field(i).IsExported() {
-				inspectValue(v.Field(i), visit)
+		for _, i := range exportedFields(v.Type()) {
+			if f := v.Field(i); !scalarKind(f.Kind()) {
+				inspectValue(f, visit)
 			}
 		}
 	case reflect.Slice:
@@ -165,9 +219,9 @@ func mentionsOf(v reflect.Value, into map[string]bool) {
 				into[module] = true
 			}
 		}
-		for i := 0; i < v.NumField(); i++ {
-			if v.Type().Field(i).IsExported() {
-				mentionsOf(v.Field(i), into)
+		for _, i := range exportedFields(v.Type()) {
+			if f := v.Field(i); !scalarKind(f.Kind()) {
+				mentionsOf(f, into)
 			}
 		}
 	case reflect.Slice:

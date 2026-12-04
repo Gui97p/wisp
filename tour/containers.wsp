@@ -1,0 +1,145 @@
+#standalone
+#allow unused_variables, dead_code
+// Tour - Collections that grow: Vec, Map, Set and the slice helpers.
+//
+// An array has a fixed size and a slice is a view (see collections). `std/seq`
+// has the types that own memory and grow: `Vec<T>` is a list, `Map<K, V>` a
+// table from keys to values, and `Set<T>` a group of values with no repeats.
+// All of them take an allocator when made, can fail with its error when they
+// grow (so `append`, `set` and `add` end in `!`), and give the memory back with
+// `release()`. A key of a `Map`, or a `Set` value, must be `Hashable`: integers,
+// strings and enums are. The comment at the end of a line shows the value that
+// line gives.
+
+import "std/cmp";
+import "std/mem";
+import "std/seq";
+import "std/slices";
+
+// ---------------------------------------------------------------------------
+// 1. Vec
+// ---------------------------------------------------------------------------
+//
+// `items` is the slice of what is stored, `get` gives a `?T` for a position that
+// may not exist, `pop` and `remove` take a value out and give it back. A `Vec`
+// is `Iterable`, so `for x in v` walks it.
+
+func lists() ! {
+	seq.Vec<int> v = seq.vec<int>(mem.heap);
+	defer v.release();
+
+	v.append(3)!;
+	v.append(1)!;
+	v.append(2)!;  // 3, 1, 2
+	v.insert(1, 9)!;  // 3, 9, 1, 2
+
+	int count = v.len();  // 4
+	int second = v.items[1];  // 9
+	?int third = v.get(2);  // 1
+	?int outside = v.get(10);  // null
+
+	?int last = v.pop();  // 2, the Vec is 3, 9, 1
+	?int first = v.remove(0);  // 3, the Vec is 9, 1
+
+	v.extend([2]int{7, 8})!;  // 9, 1, 7, 8
+	for x in v {}
+}
+
+// ---------------------------------------------------------------------------
+// 2. Map
+// ---------------------------------------------------------------------------
+//
+// `set` adds a key or replaces its value, `get` and `remove` give a `?V`, `has`
+// asks if a key is there. Walking a `Map` gives entries in the order the keys were
+// first added; `keys()` and `values()` walk only one half.
+
+func tables() ! {
+	seq.Map<string, int> m = seq.map<string, int>(mem.heap);
+	defer m.release();
+
+	m.set("one", 1)!;
+	m.set("two", 2)!;
+	m.set("one", 11)!;  // replaces the 1
+
+	int count = m.len();  // 2
+	?int one = m.get("one");  // 11
+	?int missing = m.get("zzz");  // null
+	bool hasTwo = m.has("two");  // true
+
+	// one = 11, two = 2
+	for e in m {
+		string key = e.key;
+		int value = e.value;
+	}
+
+	?int removed = m.remove("two");  // 2
+	int left = m.len();  // 1
+
+	// one
+	for k in m.keys() {}
+}
+
+// ---------------------------------------------------------------------------
+// 3. Set
+// ---------------------------------------------------------------------------
+
+func groups() ! {
+	seq.Set<int> s = seq.set<int>(mem.heap);
+	defer s.release();
+
+	s.add(5)!;
+	s.add(5)!;  // already there, nothing changes
+	s.add(6)!;
+
+	int count = s.len();  // 2
+	bool hasFive = s.has(5);  // true
+	bool hasSeven = s.has(7);  // false
+	bool removed = s.remove(5);  // true, and the Set is 6
+}
+
+// ---------------------------------------------------------------------------
+// 4. Slices
+// ---------------------------------------------------------------------------
+//
+// `std/slices` works on any slice, a `Vec`'s `items` included, and in place:
+// `sort` and `reverse` change the elements they are given. The searches need
+// `Comparable` or `Orderable` elements, and `binarySearch` needs a sorted slice.
+
+func slicing() {
+	[4]int store = [4]int{5, 2, 9, 1};
+	[]int a = store;
+
+	slices.sort(a);  // 1, 2, 5, 9
+	bool sorted = slices.isSorted(a);  // true
+	?int found = slices.binarySearch(a, 9);  // 3, the position
+	?int absent = slices.binarySearch(a, 4);  // null
+	bool has = slices.contains(a, 2);  // true
+	?int smallest = slices.min(a);  // 1
+	?int largest = slices.max(a);  // 9
+
+	slices.reverse(a);  // 9, 5, 2, 1
+}
+
+// ---------------------------------------------------------------------------
+// 5. Ordering
+// ---------------------------------------------------------------------------
+//
+// `cmp.compare` says which of two values comes first as an `Ordering`: `.Less`,
+// `.Equal` or `.Greater`. `reverse()` flips it and `then` breaks a tie with
+// another comparison, which is how a sort by several fields is written.
+
+func ordering() {
+	cmp.Ordering a = cmp.compare(1, 2);  // .Less
+	cmp.Ordering b = cmp.compare(2, 2);  // .Equal
+	cmp.Ordering c = cmp.compare(3, 2);  // .Greater
+	cmp.Ordering flipped = a.reverse();  // .Greater
+	cmp.Ordering tie = b.then(cmp.compare(1, 2));  // .Less, since the first was a tie
+}
+
+public func demo() ! {
+	lists()!;
+	tables()!;
+	groups()!;
+	slicing();
+	ordering();
+}

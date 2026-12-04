@@ -1,0 +1,119 @@
+#standalone
+#allow unused_variables, dead_code
+// Tour - Text: bytes, characters and what `std/strings`, `std/utf8` and
+// `std/unicode` do with them.
+//
+// A `string` is a sequence of bytes, and by convention the bytes are UTF-8. It
+// has no terminator and `len` counts bytes, not characters. A `char` is one
+// Unicode character, a number from 0 to 0x10FFFF written between single quotes:
+// `'a'`, `'é'`, `'\u{20AC}'`. A `byte` is the other thing, a number from 0 to 255
+// that prints as a number, so `byte` is for data and `char` is for text. The
+// comment at the end of a line shows the value that line gives.
+
+import "std/mem";
+import "std/strings";
+import "std/unicode";
+import "std/utf8";
+
+// ---------------------------------------------------------------------------
+// 1. Bytes and characters
+// ---------------------------------------------------------------------------
+//
+// `é` takes two bytes and `€` three, so the byte count and the character count
+// of a text differ. Indexing a string gives a byte; to walk characters use
+// `utf8.chars`, or `utf8.charIndices` when the position matters too. A byte that
+// is not part of valid UTF-8 comes out as the replacement character with size 1.
+
+func counting() {
+	string s = "Olá, mundo";
+	int bytes = len(s);  // 11
+	int characters = utf8.count(s);  // 10
+	bool ok = utf8.valid(s);  // true
+	bool broken = utf8.valid("\xff");  // false
+
+	// at 0 size 1 'a', at 1 size 2 'é', at 3 size 3 '€'
+	for item in utf8.charIndices("aé€") {
+		int at = item.at;
+		int size = item.size;
+		char c = item.c;
+	}
+
+	char e = 'é';
+	int code = int(e);  // 233
+	int width = utf8.width(e);  // 2, the bytes it takes in UTF-8
+	char euro = char(0x20AC);  // '€'
+}
+
+// ---------------------------------------------------------------------------
+// 2. Looking at a character
+// ---------------------------------------------------------------------------
+//
+// `std/unicode` answers by the Unicode rules, for every script, where the
+// functions in `std/strings` (`isAlpha`, `isDigit`...) know ASCII only and work on
+// bytes. `category` gives the two-letter general category and `name()` says it.
+
+func classes() {
+	bool letter = unicode.isLetter('é');  // true
+	bool upper = unicode.isUpper('É');  // true
+	bool digit = unicode.isDigit('٣');  // true, an Arabic-Indic three
+	bool number = unicode.isNumber('½');  // true
+	bool notDigit = unicode.isDigit('½');  // false
+	bool space = unicode.isSpace('\u{3000}');  // true, an ideographic space
+
+	unicode.Category kind = unicode.category('€');  // Sc, a currency symbol
+	unicode.Category lower = unicode.category('é');  // Ll
+}
+
+// ---------------------------------------------------------------------------
+// 3. Case
+// ---------------------------------------------------------------------------
+//
+// The mapping is the simple one, a character to a character: `ß` stays `ß` and
+// there is no final sigma. `fold` gives the form that characters of different
+// case share, so `equalFold` compares text without caring for case and without
+// allocating. `upper` and `lower` make a new string from an allocator; the
+// versions in `std/strings` change ASCII letters only.
+
+func cases() ! {
+	char up = unicode.toUpper('é');  // 'É'
+	char low = unicode.toLower('Σ');  // 'σ'
+	char folded = unicode.fold('ς');  // 'σ'
+
+	bool same = unicode.equalFold("Été", "éTÉ");  // true
+	bool different = unicode.equalFold("Straße", "strasse");  // false
+
+	string big = unicode.upper(mem.heap, "olá, ação")!;  // "OLÁ, AÇÃO"
+	defer mem.free(mem.heap, big);
+	string ascii = strings.upper(mem.heap, "olá abc")!;  // "OLá ABC"
+	defer mem.free(mem.heap, ascii);
+}
+
+// ---------------------------------------------------------------------------
+// 4. Searching and cutting
+// ---------------------------------------------------------------------------
+//
+// These work on bytes, which is safe for UTF-8: a valid sequence never appears
+// in the middle of another. Slicing at a position inside a character is yours to
+// avoid; `utf8.isBoundary(s, i)` tells whether `i` is a good place to cut.
+
+func searching() {
+	string trimmed = strings.trimSpace("  hi  ");  // "hi"
+	bool starts = strings.startsWith("hello", "he");  // true
+	?int at = strings.indexOf("hello", "ll");  // 2
+	?int none = strings.indexOf("hello", "z");  // null
+	int times = strings.count("banana", "an");  // 2
+
+	// "a", "b", "", "c": a separator next to another gives an empty piece
+	for part in strings.splitter("a,b,,c", ",") {}
+	// "a", "b", "c": `tokens` skips the empty pieces
+	for part in strings.tokens("a,b,,c", ",") {}
+
+	?strings.Cut pair = strings.cut("key=value", "=");  // before "key", after "value"
+}
+
+public func demo() ! {
+	counting();
+	classes();
+	cases()!;
+	searching();
+}

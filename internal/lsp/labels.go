@@ -172,3 +172,77 @@ func labelDefinition(path string, pos protocol.Position, uri protocol.DocumentUr
 	}
 	return nil
 }
+
+var jumpToLabel = regexp.MustCompile(`\b(?:break|continue|yield)\s*#(\w+)`)
+var labelDeclTail = regexp.MustCompile(`^\s*(?:(?:for|loop|until)\b|\{)`)
+
+func labelReferences(uri protocol.DocumentUri, pos protocol.Position, includeDeclaration bool) ([]protocol.Location, bool) {
+	path := uriToPath(uri)
+	src, ok := fileBuffer[path]
+	if !ok {
+		return nil, false
+	}
+	line, character := int(pos.Line), int(pos.Character)
+
+	var name string
+	var def labelDef
+	found := false
+	if used, _, onJump := labelRefAt(path, pos); onJump {
+		labels := labelsAt(path, line, character)
+		for i := len(labels) - 1; i >= 0 && !found; i-- {
+			if labels[i].name == used {
+				name, def, found = used, labels[i], true
+			}
+		}
+		if !found {
+			return nil, true
+		}
+	} else {
+		lines := splitLines(src)
+		if line >= len(lines) || character > len(lines[line]) {
+			return nil, false
+		}
+		text := lines[line]
+		start, end := character, character
+		for start > 0 && isIdentByte(text[start-1]) {
+			start--
+		}
+		for end < len(text) && isIdentByte(text[end]) {
+			end++
+		}
+		if start == end || start == 0 || text[start-1] != '#' || !labelDeclTail.MatchString(text[end:]) {
+			return nil, false
+		}
+		name = text[start:end]
+		def = labelDef{name: name, line: line, col: start - 1}
+	}
+
+	var out []protocol.Location
+	if includeDeclaration {
+		out = append(out, protocol.Location{URI: uri, Range: protocol.Range{
+			Start: protocol.Position{Line: protocol.UInteger(def.line), Character: protocol.UInteger(def.col + 1)},
+			End:   protocol.Position{Line: protocol.UInteger(def.line), Character: protocol.UInteger(def.col + 1 + len(name))},
+		}})
+	}
+	for row, text := range strings.Split(maskLiterals(string(src)), "\n") {
+		for _, m := range jumpToLabel.FindAllStringSubmatchIndex(text, -1) {
+			if text[m[2]:m[3]] != name {
+				continue
+			}
+			labels := labelsAt(path, row, m[2])
+			for i := len(labels) - 1; i >= 0; i-- {
+				if labels[i].name != name {
+					continue
+				}
+				if labels[i].line == def.line && labels[i].col == def.col {
+					out = append(out, protocol.Location{URI: uri, Range: protocol.Range{
+						Start: protocol.Position{Line: protocol.UInteger(row), Character: protocol.UInteger(m[2])},
+						End:   protocol.Position{Line: protocol.UInteger(row), Character: protocol.UInteger(m[3])},
+					}})
+				}
+				break
+			}
+		}
+	}
+	return out, true
+}

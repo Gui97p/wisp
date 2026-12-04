@@ -1,0 +1,62 @@
+#standalone
+#allow unused_variables, dead_code
+// Tour - Bytes as text: hex and base64.
+//
+// `std/encoding` turns bytes into text that is safe to print, store in a file
+// or send in a message, and back. There are two ways to ask for each: `toString`
+// and `fromString` allocate the result from an allocator, and `encode` and
+// `decode` write into a buffer you own and tell how many bytes they used, so
+// nothing is allocated. Decoding text that is not valid gives the `Invalid`
+// error. The comment at the end of a line shows the value that line gives.
+
+import "std/encoding/base64";
+import "std/encoding/hex";
+import "std/mem";
+
+// ---------------------------------------------------------------------------
+// 1. Hex
+// ---------------------------------------------------------------------------
+//
+// Two characters per byte, lowercase by default; `encodeUpper` writes capitals.
+
+func hexadecimal() ! {
+	string text = hex.toString(mem.heap, "Wisp")!;  // "57697370"
+	defer mem.free(mem.heap, text);
+
+	[]byte back = hex.fromString(mem.heap, text)!;  // the bytes of "Wisp"
+	defer mem.free(mem.heap, back);
+
+	int room = hex.encodedLen(2);  // 4
+	[]byte buf = mem.make<byte>(mem.heap, room)!;
+	defer mem.free(mem.heap, buf);
+	int used = hex.encodeUpper(buf, "\xff\x0a")!;  // 4, and buf holds "FF0A"
+}
+
+// ---------------------------------------------------------------------------
+// 2. Base64
+// ---------------------------------------------------------------------------
+//
+// Three bytes become four characters. An `Alphabet` picks the last two of the 64
+// characters and whether the text is padded with `=`: `base64.standard` is the
+// one of RFC 4648 and `base64.url` is safe in addresses and file names, with no
+// padding. The size of the text depends on the alphabet, `encodedLen` says it.
+
+func base() ! {
+	string standard = base64.toString(mem.heap, base64.standard, "Wisp!")!;  // "V2lzcCE="
+	defer mem.free(mem.heap, standard);
+	string url = base64.toString(mem.heap, base64.url, "Wisp!")!;  // "V2lzcCE"
+	defer mem.free(mem.heap, url);
+	string short = base64.toString(mem.heap, base64.standard, "ab")!;  // "YWI="
+	defer mem.free(mem.heap, short);
+
+	int standardLen = base64.encodedLen(base64.standard, 5);  // 8
+	int urlLen = base64.encodedLen(base64.url, 5);  // 7
+
+	[]byte back = base64.fromString(mem.heap, base64.standard, standard)!;  // the bytes of "Wisp!"
+	defer mem.free(mem.heap, back);
+}
+
+public func demo() ! {
+	hexadecimal()!;
+	base()!;
+}

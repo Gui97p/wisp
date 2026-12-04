@@ -35,6 +35,11 @@
 //   generics      `<T>` on functions, structs and methods, value parameters, `match type` on `T`
 //   interfaces    `interface`, `implements`, interface values, `<Shape S>`, type sets, `Comparable`
 //   collections   arrays, slices, strings
+//   containers    `Vec`, `Map`, `Set`, `std/slices`, `std/cmp`
+//   iterators     `std/iter`: adapters (`map`, `filter`, `zip`...) and terminals (`sum`, `find`, `collect`...)
+//   text          bytes and characters: `std/strings`, `std/utf8`, `std/unicode`
+//   encoding      `std/encoding`: hex and base64
+//   bits          `std/bits`: counting, rotating, byte order
 //   errors        `!` functions, Error, `!`, `??`, `|e|`, handlers
 //   optionals     `?T`, null, `??`, `?`, `if x |v|`, `loop x |v|`
 //   assertions    `!!` on a call that cannot fail here
@@ -68,11 +73,14 @@ import "std/fmt";
 import "anyargs";
 import "assertions";
 import "basics";
+import "bits";
 import "branching";
 import "cleanup";
 import "collections";
 import "compiletime";
+import "containers";
 import "embedding";
+import "encoding";
 import "errors";
 import "files";
 import "floats";
@@ -83,6 +91,7 @@ import "globals";
 import "inlining";
 import "interfaces";
 import "interop";
+import "iterators";
 import "lambdas";
 import "literals";
 import "loops";
@@ -96,6 +105,7 @@ import "printing";
 import "random";
 import "structs";
 import "tags";
+import "text";
 import "time";
 import "types";
 import "variadics";
@@ -143,6 +153,11 @@ func main() !int {
 	generics.demo();
 	interfaces.demo();
 	collections.demo();
+	containers.demo()!;
+	iterators.demo()!;
+	text.demo()!;
+	encoding.demo()!;
+	bits.demo();
 	errors.demo();
 	optionals.demo();
 	assertions.demo();

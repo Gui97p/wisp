@@ -1,0 +1,132 @@
+#standalone
+#allow unused_variables, dead_code
+// Tour - Working on a sequence of values with std/iter.
+//
+// An iterator is anything with a `next() ?T` method that declares
+// `implements Iterator<T>`; `for x in it` walks it (see loops). `std/iter` has
+// functions that take one iterator and make another, the adapters, and
+// functions that walk one to the end and give a result, the terminals. An
+// adapter does no work until a value is asked for, so a chain of them walks the
+// data once. The comment at the end of a line shows the value that line gives.
+//
+// A range and a `Vec` are `Iterable`, not iterators: `.iter()` gives their
+// iterator. Functions are plain function values here, with no captured
+// variables, so the helpers below are named functions.
+
+import "std/iter";
+import "std/mem";
+import "std/seq";
+
+func double(int x) int => x * 2;
+func isEven(int x) bool => x % 2 == 0;
+func add(int a, int b) int => a + b;
+
+// ---------------------------------------------------------------------------
+// 1. Adapters
+// ---------------------------------------------------------------------------
+//
+// `map` applies a function to each value, `filter` keeps the values that pass a
+// test, `take` and `skip` cut the sequence at a count. They go in any order and
+// each one wraps the one before it.
+
+func adapters() {
+	// 2, 4, 6, 8, 10
+	for x in iter.map((1..=5).iter(), double) {}
+
+	// 2, 4, 6, 8, 10
+	for x in iter.filter((1..=10).iter(), isEven) {}
+
+	// 3, 4, 5: skip 2 of 1..=10, then take 3
+	for x in iter.take(iter.skip((1..=10).iter(), 2), 3) {}
+
+	// 4, 8, 12: even numbers, doubled, the first three
+	for x in iter.take(iter.map(iter.filter((1..=10).iter(), isEven), double), 3) {}
+}
+
+// ---------------------------------------------------------------------------
+// 2. Pairs and positions
+// ---------------------------------------------------------------------------
+//
+// `enumerate` gives each value with its position, `zip` walks two sources
+// together and stops with the shorter one, `chain` walks one and then the other.
+
+func pairs() {
+	// index 0 value 10, index 1 value 11, index 2 value 12
+	for item in iter.enumerate(iter.take((10..20).iter(), 3)) {
+		int position = item.index;
+		int value = item.value;
+	}
+
+	// (1, 2), (2, 4), (3, 6)
+	for p in iter.zip((1..=3).iter(), iter.map((1..=3).iter(), double)) {
+		int first = p.first;
+		int second = p.second;
+	}
+
+	// 1, 2, 8, 9
+	for x in iter.chain((1..=2).iter(), (8..=9).iter()) {
+	}
+}
+
+// ---------------------------------------------------------------------------
+// 3. Terminals
+// ---------------------------------------------------------------------------
+//
+// A terminal takes the iterator and gives one answer. `find`, `first`, `last`,
+// `min` and `max` give a `?T`, because the sequence can be empty. `any` and
+// `all` stop at the first value that settles the answer, so the rest is never
+// read.
+
+func terminals() {
+	int total = iter.sum((1..=4).iter());  // 10
+	int evens = iter.count(iter.filter((1..=10).iter(), isEven));  // 5
+	int folded = iter.fold((1..=4).iter(), 0, add);  // 10
+
+	bool someEven = iter.any((1..=4).iter(), isEven);  // true
+	bool allEven = iter.all((1..=4).iter(), isEven);  // false
+
+	?int firstEven = iter.find((1..=9).iter(), isEven);  // 2
+	?int nothing = iter.first((5..5).iter());  // null
+	?int lastOne = iter.last((1..=4).iter());  // 4
+
+	?int smallest = iter.min((3..=7).iter());  // 3
+	?int largest = iter.max((3..=7).iter());  // 7
+}
+
+// ---------------------------------------------------------------------------
+// 4. Collecting
+// ---------------------------------------------------------------------------
+//
+// `collect` puts the values in a new `Vec` that takes its memory from an
+// allocator, so it can fail with the allocator's error and the caller releases
+// the result.
+
+func collecting() ! {
+	seq.Vec<int> evens = iter.collect(mem.heap, iter.filter((1..=10).iter(), isEven))!;
+	defer evens.release();
+
+	int count = evens.len();  // 5
+	int last = evens.items[4];  // 10
+}
+
+// ---------------------------------------------------------------------------
+// 5. Sharing a source
+// ---------------------------------------------------------------------------
+//
+// An adapter keeps its own copy of the source. To go on from an iterator that
+// already moved, pass its address, `&it`, and the adapter moves the original.
+
+func sharing() {
+	let it = (1..=6).iter();
+	?int one = iter.first(&it);  // 1
+	?int two = iter.first(&it);  // 2
+	int rest = iter.sum(it);  // 3 + 4 + 5 + 6 = 18
+}
+
+public func demo() ! {
+	adapters();
+	pairs();
+	terminals();
+	collecting()!;
+	sharing();
+}

@@ -3,6 +3,7 @@ package lsp
 import (
 	"fmt"
 	"reflect"
+	"strings"
 
 	"github.com/Gui97p/wisp/internal/analyser"
 	"github.com/Gui97p/wisp/internal/ast"
@@ -49,6 +50,9 @@ func sameStart(a, b protocol.Location) bool {
 
 func references(uri protocol.DocumentUri, pos protocol.Position, includeDeclaration bool) []protocol.Location {
 	path := uriToPath(uri)
+	if locations, handled := labelReferences(uri, pos, includeDeclaration); handled {
+		return locations
+	}
 	pa, err := analyseProject(path)
 	if err != nil || pa == nil {
 		return nil
@@ -66,8 +70,8 @@ func references(uri protocol.DocumentUri, pos protocol.Position, includeDeclarat
 			}
 			return out
 		}
-		if onModuleName(m, own, path, line, col) {
-			return nil
+		if locations, handled := moduleReferences(m, own, path, line, col, includeDeclaration); handled {
+			return locations
 		}
 	}
 
@@ -234,21 +238,90 @@ func declNameAt(pa *projectAnalysis, file string, line, col int) *ast.Position {
 	return nil
 }
 
-func onModuleName(m *moduleAnalysis, own *ast.Program, path string, line, col int) bool {
+func moduleReferences(m *moduleAnalysis, own *ast.Program, path string, line, col int, includeDeclaration bool) ([]protocol.Location, bool) {
+	alias := ""
 	for _, d := range m.merged.Declarations {
 		if imp, ok := d.(*ast.ImportDecl); ok && m.declFiles[d] == path && contains(imp, line, col) {
-			return true
+			alias = imp.Alias
 		}
 	}
-	if ident, ok := exprInProgram(own, line, col).(*ast.IdentLiteral); ok {
-		if sym := m.info.Idents[ident]; sym != nil && sym.Kind == analyser.MODULE {
-			return true
+	if alias == "" {
+		if ident, ok := exprInProgram(own, line, col).(*ast.IdentLiteral); ok {
+			if sym := m.info.Idents[ident]; sym != nil && sym.Kind == analyser.MODULE {
+				alias = ident.Value
+			}
 		}
 	}
-	if ref := typeRefAt(own, line, col); ref != nil && ref.Module != "" && line == ref.Line && col >= ref.Col && col < ref.Col+len(ref.Module) {
-		return true
+	if alias == "" {
+		if ref := typeRefAt(own, line, col); ref != nil && ref.Module != "" && line == ref.Line && col >= ref.Col && col < ref.Col+len(ref.Module) {
+			alias = ref.Module
+		}
 	}
-	return false
+	if alias == "" {
+		return nil, false
+	}
+
+	var out []protocol.Location
+	seenAt := map[[2]int]bool{}
+	add := func(l, c, length int) {
+		if seenAt[[2]int{l, c}] {
+			return
+		}
+		seenAt[[2]int{l, c}] = true
+		out = append(out, protocol.Location{URI: pathToURI(path), Range: rangeOf(l, c, l, c+length-1)})
+	}
+	for _, d := range m.merged.Declarations {
+		if m.declFiles[d] != path {
+			continue
+		}
+		if imp, ok := d.(*ast.ImportDecl); ok {
+			if imp.Alias == alias && includeDeclaration {
+				l, c := imp.Position()
+				add(l, c, 1)
+				out[len(out)-1].Range.End.Character = uint32(imp.EndCol)
+			}
+			continue
+		}
+		prog := &ast.Program{Declarations: []ast.Declaration{d}}
+		walkProgram(prog, func(expr ast.Expression) {
+			switch e := expr.(type) {
+			case *ast.StructLiteral:
+				if e.Module == alias {
+					l, c := e.Position()
+					add(l, c, len(alias))
+				}
+			case *ast.CallExpr:
+				if g, ok := e.Generic.(*ast.GenericExpr); ok {
+					if member, ok := g.Base.(*ast.MemberExpr); ok {
+						if object, ok := member.Object.(*ast.IdentLiteral); ok && object.Value == alias {
+							l, c := object.Position()
+							add(l, c, len(alias))
+						}
+					}
+				}
+			}
+			_, isVariant := m.info.Variants[expr]
+			_, isEnum := m.info.EnumValues[expr]
+			if _, isIdent := expr.(*ast.IdentLiteral); !isIdent && (isVariant || isEnum) {
+				l, c := expr.Position()
+				if lines, ok := bufferLines(path); ok && l <= len(lines) && strings.HasPrefix(lines[l-1][min(c-1, len(lines[l-1])):], alias+".") {
+					add(l, c, len(alias))
+				}
+			}
+			if ident, ok := expr.(*ast.IdentLiteral); ok && !ident.Synthetic && ident.Value == alias {
+				if sym := m.info.Idents[ident]; sym != nil && sym.Kind == analyser.MODULE {
+					l, c := ident.Position()
+					add(l, c, len(alias))
+				}
+			}
+		})
+		walkTypeRefs(reflect.ValueOf(prog), func(ref ast.TypeRef) {
+			if ref.Module == alias && ref.Line > 0 {
+				add(ref.Line, ref.Col, len(alias))
+			}
+		})
+	}
+	return out, true
 }
 
 func isWordByte(c byte) bool {

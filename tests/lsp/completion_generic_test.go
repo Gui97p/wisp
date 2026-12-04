@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"log"
+	"maps"
 	"os"
 	"strings"
 	"testing"
@@ -477,9 +478,7 @@ func TestReferencesOfADeclaration(t *testing.T) {
 		}
 		cursor := at + strings.Index(tc.text, "¦")
 		withMark := map[string]string{}
-		for k, v := range files {
-			withMark[k] = v
-		}
+		maps.Copy(withMark, files)
 		withMark[tc.file] = src[:cursor] + "¦" + src[cursor:]
 		p := c.openAs(tc.file, withMark)
 		if got := p.references(); len(got) != tc.want {
@@ -496,6 +495,47 @@ func TestReferencesOfADeclaration(t *testing.T) {
 			if int(r.Start.Line) != row || int(r.Start.Character) > col || int(r.End.Character) <= col {
 				t.Errorf("the definition at the name %q is %+v, which does not hold the cursor (line %d, column %d)", tc.text, r, row, col)
 			}
+		}
+	}
+}
+
+func TestReferencesOfVariantsTypeParametersAndLabels(t *testing.T) {
+	c := start(t)
+	files := map[string]string{
+		"lib/lib.wsp": "public enum Shape {\n\tCircle { int r };\n\tNone;\n}\npublic func id<T>(T x) T => x;\npublic func area(Shape s) int => match s {\n\t.Circle => 1;\n\t.None => 0;\n};\n",
+		"main.wsp":    "import \"lib\";\n\nfunc main() {\n\tlib.Shape a = lib.Shape.Circle{r: 2};\n\tlib.Shape b = lib.Shape.None;\n\tint n = lib.id<int>(3);\n\t#loop for i in 0..3 {\n\t\tif i == 1 => continue #loop;\n\t}\n}\n",
+	}
+	cases := []struct {
+		file, text string
+		want       int
+	}{
+		{"lib/lib.wsp", "Circ¦le {", 3},
+		{"lib/lib.wsp", ".Circ¦le =>", 3},
+		{"main.wsp", "Shape.Circ¦le{", 3},
+		{"lib/lib.wsp", "No¦ne;", 3},
+		{"main.wsp", "Shape.No¦ne", 3},
+		{"lib/lib.wsp", "id<¦T>", 3},
+		{"lib/lib.wsp", "(¦T x)", 3},
+		{"lib/lib.wsp", "func i¦d<T>", 2},
+		{"main.wsp", "import \"li¦b\"", 6},
+		{"main.wsp", "li¦b.Shape a", 6},
+		{"main.wsp", "#lo¦op for", 2},
+		{"main.wsp", "continue #lo¦op", 2},
+	}
+	for _, tc := range cases {
+		src := files[tc.file]
+		marker := strings.Replace(tc.text, "¦", "", 1)
+		at := strings.Index(src, marker)
+		if at < 0 {
+			t.Fatalf("%q not in %s", marker, tc.file)
+		}
+		cursor := at + strings.Index(tc.text, "¦")
+		withMark := map[string]string{}
+		maps.Copy(withMark, files)
+		withMark[tc.file] = src[:cursor] + "¦" + src[cursor:]
+		p := c.openAs(tc.file, withMark)
+		if got := p.references(); len(got) != tc.want {
+			t.Errorf("references at %q: want %d, got %d: %v", tc.text, tc.want, len(got), got)
 		}
 	}
 }
@@ -608,4 +648,3 @@ func TestConstantAndOperatorRules(t *testing.T) {
 		}
 	}
 }
-
