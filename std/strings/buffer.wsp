@@ -143,3 +143,17 @@ public func clone(mem.Allocator a, string s) !string {
 	mem.copy(buf, (*byte)(s), len(s));
 	return string(buf);
 }
+
+/// Returns a copy of `s` as a C string, allocated from `a`: the bytes of `s` followed by a zero, which is what a `*c_char` of C code expects, since a `string` has no zero at its end (only a literal does). The caller frees it with `mem.free`, or leaves it to an arena or a `Fixed`. C reads up to the first zero, so a zero inside `s` ends the text early. Fails with the error of the allocator.
+public func cstring(mem.Allocator a, string s) !*c_char {
+	let buf = mem.makeDirty<byte>(a, len(s) + 1)!;
+	copy(buf, s);
+	buf[^1] = '\0';
+	return (*c_char)((*byte)(buf));
+}
+
+/// Returns the C string `p` as a `string`, reading up to its zero. It does not copy: the string is the memory of `p`, valid until the C side frees or changes it, so `clone` it to keep it.
+public func fromC(*c_char p) string {
+	int i; loop p[i] != '\0' => i++;
+	return string(p[..i]);
+}

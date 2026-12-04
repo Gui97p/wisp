@@ -14367,6 +14367,20 @@ func main() {
     check((utf8.digit('7') ?? -1) == 7 && (utf8.digit('x') ?? -1) == -1 && (utf8.digit('/') ?? -1) == -1 && (utf8.fromInt(0xD800) ?? 'z') == 'z' && (utf8.fromInt(65) ?? 'z') == 'A', "digit and fromInt");
 }
 `, expected: []string{"every character encodes and decodes back to itself with its width", "invalid sequences give the replacement with one byte", "the end of the string gives size 0", "decodeLast reads the character that ends there", "valid, validPrefix and count", "chars and charIndices walk the characters", "isBoundary", "digit and fromInt"}},
+	{dir: "cstring_basic", src: `import "std/fmt";
+import "std/mem";
+import "std/strings";
+
+func main() !{
+	let c = strings.cstring(mem.heap, "abc")!;
+	let back = strings.fromC(c);
+	fmt.println("back {back} len {len(back)}");
+	let p = (*byte)(c);
+	fmt.println("bytes {p[0]} {p[2]} {p[3]}");
+	let e = strings.cstring(mem.heap, "")!;
+	fmt.println("empty {len(strings.fromC(e))} {(*byte)(e)[0]}");
+}
+`, expected: []string{"back abc len 3", "bytes 97 99 0", "empty 0 0"}},
 	{dir: "iter_adapters", src: `import "std/iter";
 import "std/fmt";
 import "std/mem";
