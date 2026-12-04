@@ -1,0 +1,70 @@
+#standalone
+
+/// Hex: bytes written as text of two digits each, `0-9` and `a-f`. `encode` and
+/// `decode` work on a buffer of the caller and tell how many bytes they wrote,
+/// `toString` and `fromString` allocate the result. The text is given and read
+/// as a `string`, which holds bytes as well as characters.
+
+import "std/errors";
+import "std/mem";
+
+/// The digits of the lowercase and uppercase text, in the order of their values.
+const digits = "0123456789abcdef";
+const digitsUpper = "0123456789ABCDEF";
+
+/// Returns the value of the hex digit `b`, from 0 to 15, or null when it is not one.
+inline func digit(byte b) ?int => match b {
+	'0'..='9' => int(b) - '0';
+	'a'..='f' => int(b) - 'a' + 10;
+	'A'..='F' => int(b) - 'A' + 10;
+	_ => null;
+};
+
+/// Returns how many characters `n` bytes take: two for each.
+public inline func encodedLen(int n) int => 2 * n;
+/// Returns how many bytes the hex text `s` holds: one for every two characters. An odd length leaves the last character out, and `decode` refuses it.
+public inline func decodedLen(string s) int => len(s) / 2;
+
+/// Writes the hex text of `src` at the start of `dst`, in lowercase, and returns how many bytes it took, which is `encodedLen(len(src))`. Fails with `NoSpace` when `dst` is too short.
+public func encode([]byte dst, string src) !int w = encodedLen(len(src)) {
+	if len(dst) < w => fail error(errors.Kind.NoSpace);
+	for i, b in src {
+		dst[2 * i] = digits[b >> 4];
+		dst[2 * i + 1] = digits[b & 0xF];
+	}
+}
+
+/// The same as `encode`, with the letters in uppercase.
+public func encodeUpper([]byte dst, string src) !int w = encodedLen(len(src)) {
+	if len(dst) < w => fail error(errors.Kind.NoSpace);
+	for i, b in src {
+		dst[2 * i] = digitsUpper[b >> 4];
+		dst[2 * i + 1] = digitsUpper[b & 0xF];
+	}
+}
+
+/// Reads the hex text `s` and writes its bytes at the start of `dst`, returning how many. Both lowercase and uppercase letters are read. Fails with `Invalid` when the length is odd or a character is not a hex digit, and with `NoSpace` when `dst` is too short.
+public func decode([]byte dst, string s) !int w = decodedLen(s) {
+	if len(s) % 2 == 1 => fail error(errors.Kind.Invalid);
+	if len(dst) < w => fail error(errors.Kind.NoSpace);
+
+	for i in 0..w {
+		let high = digit(s[2 * i]) ?? fail error(errors.Kind.Invalid);
+		let low = digit(s[2 * i + 1]) ?? fail error(errors.Kind.Invalid);
+
+		dst[i] = byte(high << 4 | low);
+	}
+}
+
+/// Returns the hex text of `src` in lowercase as a new string, allocated from `a`. The caller frees it with `mem.free`, or leaves it to an arena or a `Fixed`. Fails with the error of the allocator.
+public func toString(mem.Allocator a, string src) !string {
+	[]byte buf = mem.makeDirty<byte>(a, encodedLen(len(src)))!;
+	defer! a.free(buf);
+	return string(buf[..encode(buf, src)!]);
+}
+
+/// Returns the bytes that the hex text `s` stands for, in a new slice allocated from `a`. The caller frees it with `mem.free`, or leaves it to an arena or a `Fixed`. Fails with `Invalid` as `decode` does, or with the error of the allocator.
+public func fromString(mem.Allocator a, string s) ![]byte buf = mem.makeDirty<byte>(a, decodedLen(s)) ! {
+	defer! a.free(buf);
+	decode(buf, s)!;
+}

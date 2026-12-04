@@ -119,7 +119,7 @@ func (*Sink w) putChar(char v, Spec s) !bool _ = true {
 		'U' => {
 			w.scratch.reset();
 			for math.max(0, 4 - math.max(1, int(bits.length(uint(v)) + 3) / 4)) => io.writeByte(&w.scratch, '0')!;
-			conv.writeInt(&w.scratch, uint(v), 16, true)!;
+			conv.writeIntUpper(&w.scratch, uint(v), 16)!;
 			piece.radix = "U+";
 			piece.body = w.scratch.text();
 		}
@@ -136,7 +136,7 @@ func (*Sink w) putChar(char v, Spec s) !bool _ = true {
 				..0x20, 0x7F => {
 					io.writeString(&w.scratch, "\\x")!;
 					if uint(v) < 16 => io.writeByte(&w.scratch, '0')!;
-					conv.writeInt(&w.scratch, uint(v), 16, true)!;
+					conv.writeIntUpper(&w.scratch, uint(v), 16)!;
 				}
 				_ => io.writeChar(&w.scratch, v)!;
 			}

@@ -14367,6 +14367,64 @@ func main() {
     check((utf8.digit('7') ?? -1) == 7 && (utf8.digit('x') ?? -1) == -1 && (utf8.digit('/') ?? -1) == -1 && (utf8.fromInt(0xD800) ?? 'z') == 'z' && (utf8.fromInt(65) ?? 'z') == 'A', "digit and fromInt");
 }
 `, expected: []string{"every character encodes and decodes back to itself with its width", "invalid sequences give the replacement with one byte", "the end of the string gives size 0", "decodeLast reads the character that ends there", "valid, validPrefix and count", "chars and charIndices walk the characters", "isBoundary", "digit and fromInt"}},
+	{dir: "encoding_base64", src: `import "std/encoding/base64";
+import "std/fmt";
+import "std/mem";
+func main() !{
+	[7]string words = .{"", "f", "fo", "foo", "foob", "fooba", "foobar"};
+	for w in words {
+		let s = base64.toString(mem.heap, base64.standard, w)!;
+		let u = base64.toString(mem.heap, base64.url, w)!;
+		let back = base64.fromString(mem.heap, base64.standard, s)!;
+		let backu = base64.fromString(mem.heap, base64.url, u)!;
+		fmt.println("[{s}] [{u}] {string(back) == w} {string(backu) == w}");
+		mem.free(mem.heap, s); mem.free(mem.heap, u); mem.free(mem.heap, back); mem.free(mem.heap, backu);
+	}
+	let x = base64.toString(mem.heap, base64.standard, "\xfb\xff\xfe")!;
+	let y = base64.toString(mem.heap, base64.url, "\xfb\xff\xfe")!;
+	fmt.println("{x} {y}");
+	mem.free(mem.heap, x); mem.free(mem.heap, y);
+	[8]byte d;
+	let _, e1 = base64.decode(base64.standard, d[..], "TWE");
+	let _, e2 = base64.decode(base64.standard, d[..], "TW!=");
+	let _, e3 = base64.decode(base64.url, d[..], "TWE=");
+	let _, e4 = base64.decode(base64.url, d[..], "T");
+	[1]byte one;
+	let _, e5 = base64.decode(base64.standard, one[..], "TWFu");
+	let _, e6 = base64.encode(base64.standard, one[..], "a");
+	fmt.println("{e1 != null} {e2 != null} {e3 != null} {e4 != null} {e5 != null} {e6 != null}");
+}
+`, expected: []string{"[] [] true true", "[Zg==] [Zg] true true", "[Zm8=] [Zm8] true true", "[Zm9v] [Zm9v] true true", "[Zm9vYg==] [Zm9vYg] true true", "[Zm9vYmE=] [Zm9vYmE] true true", "[Zm9vYmFy] [Zm9vYmFy] true true", "+//+ -__-", "true true true true true true"}},
+	{dir: "encoding_hex", src: `import "std/encoding/hex";
+import "std/fmt";
+import "std/mem";
+func main() !{
+	let s = hex.toString(mem.heap, "Hello")!;
+	fmt.println("{s}");
+	let back = hex.fromString(mem.heap, s)!;
+	fmt.println("{string(back)}");
+	[3]byte small;
+	let n = hex.decode(small[..], "48656c")!;
+	fmt.println("{n} {small[0]} {small[2]}");
+	let e = hex.toString(mem.heap, "")!;
+	fmt.println("empty {len(e)}");
+	let up = hex.fromString(mem.heap, "4A4b")!;
+	fmt.println("mixed {up[0]} {up[1]}");
+	let _, e1 = hex.decode(small[..], "abc");
+	fmt.println("odd {e1 != null}");
+	let _, e2 = hex.decode(small[..], "zz");
+	fmt.println("bad {e2 != null}");
+	let _, e3 = hex.decode(small[..], "48656c6c");
+	fmt.println("nospace {e3 != null}");
+	[2]byte tiny;
+	let _, e4 = hex.encode(tiny[..], "ab");
+	fmt.println("encspace {e4 != null}");
+	mem.free(mem.heap, s);
+	mem.free(mem.heap, e);
+	mem.free(mem.heap, back);
+	mem.free(mem.heap, up);
+}
+`, expected: []string{"48656c6c6f", "Hello", "3 72 108", "empty 0", "mixed 74 75", "odd true", "bad true", "nospace true", "encspace true"}},
 	{dir: "cstring_basic", src: `import "std/fmt";
 import "std/mem";
 import "std/strings";

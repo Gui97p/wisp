@@ -33,7 +33,7 @@ func (*Sink w) number(uint mag, bool neg, Spec s) !Piece piece {
 		_ => 10;
 	};
 	w.scratch.reset();
-	conv.writeInt(&w.scratch, mag, base, s.kind == 'X')!;
+	if s.kind == 'X' => conv.writeIntUpper(&w.scratch, mag, base)! : conv.writeInt(&w.scratch, mag, base)!;
 	piece.body = w.scratch.text();
 	piece.sign = if neg => "-" : "";
 	if s.alt {

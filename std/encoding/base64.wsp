@@ -1,0 +1,130 @@
+#standalone
+
+/// Base64: bytes written as text of 64 characters, 3 bytes into 4 characters.
+/// `encode` and `decode` work on a buffer of the caller and tell how many bytes
+/// they wrote, `toString` and `fromString` allocate the result. An `Alphabet`
+/// says which 64 characters to use and whether the text is filled with `=` up to
+/// a multiple of 4: `standard` is the one of RFC 4648 and `url` the one that is
+/// safe in addresses and file names, with no `=`.
+
+import "std/errors";
+import "std/mem";
+
+/// The 64 characters, in the order of their values, and whether `encode` ends the
+/// text with `=` signs and `decode` asks for them. The last two characters are
+/// the only ones that change from an alphabet to another; the first 62 are always
+/// `A-Z`, `a-z` and `0-9`.
+public struct Alphabet {
+	public string chars;
+	public bool padding;
+}
+
+/// The alphabet of RFC 4648 section 4: `+` and `/`, with `=` at the end.
+public const standard = Alphabet{chars: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", padding: true};
+/// The alphabet of RFC 4648 section 5, for addresses and file names: `-` and `_`,
+/// with no `=`.
+public const url = Alphabet{chars: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_", padding: false};
+
+/// Returns how many characters `n` bytes take with `alpha`.
+public inline func encodedLen(Alphabet alpha, int n) int => if alpha.padding => (n + 2) / 3 * 4 : (n * 8 + 5) / 6;
+
+/// Writes the base64 text of `src` at the start of `dst` and returns how many
+/// bytes it took, which is `encodedLen(alpha, len(src))`. Fails with `NoSpace`
+/// when `dst` is too short.
+public func encode(Alphabet alpha, []byte dst, string src) !int w = encodedLen(alpha, len(src)) {
+	if len(dst) < w => fail error(errors.Kind.NoSpace);
+	int o, i; loop i + 3 <= len(src) {
+		int v = int(src[i]) << 16 | int(src[i + 1]) << 8 | int(src[i + 2]);
+		dst[o] = alpha.chars[v >> 18 & 63];
+		dst[o + 1] = alpha.chars[v >> 12 & 63];
+		dst[o + 2] = alpha.chars[v >> 6 & 63];
+		dst[o + 3] = alpha.chars[v & 63];
+		i += 3;
+		o += 4;
+	}
+
+	int left = len(src) - i;
+	if left == 0 => return;
+	int v = int(src[i]) << 16;
+	if left == 2 => v |= int(src[i + 1]) << 8;
+	dst[o] = alpha.chars[v >> 18 & 63];
+	dst[o + 1] = alpha.chars[v >> 12 & 63];
+	if left == 2 => dst[o + 2] = alpha.chars[v >> 6 & 63];
+	if alpha.padding {
+		dst[o + 2 + left - 1] = '=';
+		if left == 1 => dst[o + 3] = '=';
+	}
+}
+
+/// Returns the value of the character `c` in `alpha`, from 0 to 63, or null when
+/// it is not one of its characters.
+inline func value(Alphabet alpha, byte c) ?int => match c {
+	'A'..='Z' => int(c) - 'A';
+	'a'..='z' => int(c) - 'a' + 26;
+	'0'..='9' => int(c) - '0' + 52;
+	_ => if c == alpha.chars[62] => 62 : if c == alpha.chars[63] => 63 : null;
+};
+
+/// Returns how many bytes of text `s` without its `=` signs at the end hold. It is
+/// the room `decode` needs for a valid `s`; an `s` that is not valid may take less.
+public func decodedLen(string s) int {
+	int n = len(s);
+	loop n > 0 && s[n - 1] == '=' && len(s) - n < 2 => n--;
+	return n * 6 / 8;
+}
+
+/// Reads the base64 text `s` and writes its bytes at the start of `dst`, returning
+/// how many. Fails with `Invalid` for a character that is not in `alpha`, for a
+/// length that no bytes make, and for the `=` signs: they are asked for, and must
+/// complete a multiple of 4, when `alpha.padding` is true, and refused when it is
+/// false. Fails with `NoSpace` when `dst` is too short. Spaces and line breaks are
+/// not skipped.
+public func decode(Alphabet alpha, []byte dst, string s) !int w = decodedLen(s) {
+	int n = len(s);
+	if alpha.padding {
+		if n % 4 != 0 => fail error(errors.Kind.Invalid);
+		loop n > 0 && s[n - 1] == '=' && len(s) - n < 2 => n--;
+	}
+	if n % 4 == 1 => fail error(errors.Kind.Invalid);
+	if len(dst) < w => fail error(errors.Kind.NoSpace);
+
+	int o, i; loop i < n {
+		int v, k; loop k < 4 && i + k < n {
+			let d = value(alpha, s[i + k]) ?? fail error(errors.Kind.Invalid);
+			v = v << 6 | d;
+			k++;
+		}
+		i += k;
+		if k == 4 {
+			dst[o] = byte(v >> 16);
+			dst[o + 1] = byte(v >> 8 & 0xFF);
+			dst[o + 2] = byte(v & 0xFF);
+			o += 3;
+			continue;
+		}
+		v <<= 6 * (4 - k);
+		dst[o] = byte(v >> 16);
+		if k == 3 => dst[o + 1] = byte(v >> 8 & 0xFF);
+		o += k - 1;
+	}
+	w = o;
+}
+
+/// Returns the base64 text of `src` as a new string, allocated from `a`. The
+/// caller frees it with `mem.free`, or leaves it to an arena or a `Fixed`. Fails
+/// with the error of the allocator.
+public func toString(mem.Allocator a, Alphabet alpha, string src) !string {
+	[]byte buf = mem.makeDirty<byte>(a, encodedLen(alpha, len(src)))!;
+	defer! a.free(buf);
+	return string(buf[..encode(alpha, buf, src)!]);
+}
+
+/// Returns the bytes that the base64 text `s` stands for, in a new slice allocated
+/// from `a`. The caller frees it with `mem.free`, or leaves it to an arena or a
+/// `Fixed`. Fails with `Invalid` as `decode` does, or with the error of the
+/// allocator.
+public func fromString(mem.Allocator a, Alphabet alpha, string s) ![]byte {
+	[]byte buf = mem.makeDirty<byte>(a, decodedLen(s))!;
+	defer! a.free(buf);
+	return buf[..decode(alpha, buf, s)!];
+}

@@ -62,25 +62,31 @@ func intText([]byte buf, int n, base, bool upper) !string {
 /// memory with `buf`. Digits above 9 are lowercase, or uppercase when `upper` is
 /// true. Fails with `Invalid` when `base` is out of range and `NoSpace` when `buf`
 /// is too small.
-func uintText([]byte buf, uint n, int base, bool upper) !string {
+inline func uintText([]byte buf, uint n, int base, bool upper) !string {
 	errors.ensure(base in 2..=36, errors.Kind.Invalid)!;
 	return formatUnsigned(buf, n, base, upper)!;
 }
 
-func integerText<math.Integer T>([]byte buf, T n, int base, bool upper) !string {
-	match type n {
-		signed => return intText(buf, int(n), base, upper)!;
-		_ => return uintText(buf, uint(n), base, upper)!;
-	}
-}
+inline func integerText<math.Integer T>([]byte buf, T n, int base, bool upper) !string => match type n {
+	signed => intText(buf, int(n), base, upper)!;
+	_ => uintText(buf, uint(n), base, upper)!;
+};
 
 /// Writes `n` in `base` (2 to 36) to `w` and returns the number of bytes written.
 /// A signed `n` gets a leading `-` when it is negative, and digits above 9 are
 /// lowercase, or uppercase when `upper` is true. Fails with `Invalid` when `base`
 /// is out of range, and with the error of `w`.
-public func writeInt<math.Integer T>(io.Writer w, T n, int base, bool upper) !int {
+public func writeInt<math.Integer T>(io.Writer w, T n, int base) !int {
 	[MaxDigits]byte buf;
-	string text = integerText(buf[..], n, base, upper)!;
+	string text = integerText(buf, n, base, false)!;
+	io.writeString(w, text)!;
+	return len(text);
+}
+
+/// Same as `writeInt` but with uppercase letters
+public func writeIntUpper<math.Integer T>(io.Writer w, T n, int base) !int {
+	[MaxDigits]byte buf;
+	string text = integerText(buf, n, base, true)!;
 	io.writeString(w, text)!;
 	return len(text);
 }
@@ -89,14 +95,20 @@ public func writeInt<math.Integer T>(io.Writer w, T n, int base, bool upper) !in
 /// `writeInt` does. The caller owns the string and gives it back with
 /// `mem.free(a, text)`. Fails with `Invalid` when `base` is out of range, and with
 /// the error of `a`.
-public func formatInt<math.Integer T>(mem.Allocator a, T n, int base, bool upper) !string {
+public func formatInt<math.Integer T>(mem.Allocator a, T n, int base) !string {
 	[MaxDigits]byte buf;
-	return strings.clone(a, integerText(buf[..], n, base, upper)!)!;
+	return strings.clone(a, integerText(buf, n, base, false)!)!;
+}
+
+/// Same as `formatInt` but with uppercase letters
+public func formatIntUpper<math.Integer T>(mem.Allocator a, T n, int base) !string {
+	[MaxDigits]byte buf;
+	return strings.clone(a, integerText(buf, n, base, true)!)!;
 }
 
 /// Returns `n` in base 10 as a new string made with `a`. Same as
 /// `formatInt(a, n, 10, false)`.
-public inline func itoa<math.Integer T>(mem.Allocator a, T n) !string => formatInt(a, n, 10, false)!;
+public inline func itoa<math.Integer T>(mem.Allocator a, T n) !string => formatInt(a, n, 10)!;
 
 func digitValue(byte c) ?int _ {
 	if c >= '0' && c <= '9' => return c - '0';
