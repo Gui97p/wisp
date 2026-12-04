@@ -22,6 +22,9 @@ public func (*Builder b) write([]byte data) !int _ = len(data) {
 	b.bytes.extend(data)!;
 }
 
+/// Appends `c` as UTF-8, 1 to 4 bytes.
+public inline func (*Builder b) writeChar(char c) ! => io.writeChar(b, c)!;
+
 /// Makes room for `n` more bytes, so that the next writes up to that size cannot
 /// fail and do not allocate again.
 public inline func (*Builder b) reserve(int n) ! => b.bytes.reserve(n)!;

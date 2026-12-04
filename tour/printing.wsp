@@ -59,11 +59,13 @@ func values() {
 //
 // Integers, strings and bools print as you would write them. A `byte` is a
 // number, so it prints as one, and the `c` spec (see below) writes it as a
-// character. An enum prints its number, and its `name()` method gives the name.
+// character. A `char` is a character, so it prints as one, in UTF-8. An enum
+// prints its number, and its `name()` method gives the name.
 
 func types() {
-	fmt.println("an int {}, a string {}, a byte {}, a bool {}", 42, "text", 'x', true);  // an int 42, a string text, a byte 120, a bool true
-	fmt.println("the same byte as a character: {'x':c}");  // the same byte as a character: x
+	byte letter = 'x';
+	fmt.println("an int {}, a string {}, a byte {}, a char {}, a bool {}", 42, "text", letter, 'x', true);  // an int 42, a string text, a byte 120, a char x, a bool true
+	fmt.println("the same byte as a character: {letter:c}");  // the same byte as a character: x
 
 	Color favorite = .Green;
 	fmt.println("{favorite.name()} is {favorite}");  // Green is 1
@@ -80,13 +82,27 @@ func types() {
 // `{x:08.2f}` is an expression with a spec, and `{:08.2f}` is the next value
 // after the string with it. `align` is `<`, `^` or `>`, `fill` is the
 // character that pads (a space when left out), `#` adds a prefix such as 0x, a
-// leading `0` pads with zeros, and `type` is one of `d x X b o c e E f v p`. A
-// number aligns right and text aligns left unless you say otherwise.
+// leading `0` pads with zeros, and `type` is one of `d x X b o c U q e E f v p`.
+// A number aligns right and text aligns left unless you say otherwise. The width
+// counts characters, not bytes, so an accent does not shift the column.
 
 func integers() {
 	fmt.println("{255:x} {255:X} {255:#x}");  // ff FF 0xff
 	fmt.println("{5:b} {5:#b} {8:#o}");  // 101 0b101 0o10
 	fmt.println("{65:c}");  // A
+}
+
+// A `char` takes the number types too: `d`, `x`, `X`, `b` and `o` write its
+// number. `U` writes it as `U+` and at least four hexadecimal digits, and `q`
+// puts it in quotes, with an escape for what cannot be seen, as it would be
+// written in code.
+
+func characters() {
+	char accent = 'é';
+	fmt.println("{accent} {accent:d} {accent:x} {accent:U} {accent:q}");  // é 233 e9 U+00E9 'é'
+	fmt.println("{'\n':q} {'\\':q} {'\x01':q}");  // '\n' '\\' '\x01'
+	string word = "café";
+	fmt.println("[{accent:>4}] [{word:>6}] [{word:<6}]");  // [   é] [  café] [café  ]
 }
 
 func widths() {
@@ -174,6 +190,7 @@ public func demo() {
 	values();
 	types();
 	integers();
+	characters();
 	widths();
 	floats();
 	mistakes();

@@ -510,6 +510,9 @@ func (p *Parser) parseReturnStatement() ast.Statement {
 		p.advance()
 	}
 
+	if !stmt.Fail {
+		p.keepResults(stmt, line, col)
+	}
 	return p.endJump(stmt, line, col)
 }
 
@@ -1083,4 +1086,24 @@ func (p *Parser) parseBareBlock() ast.Statement {
 func (p *Parser) rejectColonLabel() ast.Statement {
 	p.errorf("a label is written with a #, not a colon: #name for ... { }")
 	return nil
+}
+
+func (p *Parser) keepResults(stmt *ast.ReturnStmt, line, col int) {
+	for i, value := range stmt.Values {
+		blank, ok := value.(*ast.IdentLiteral)
+		if !ok || blank.Value != "_" {
+			continue
+		}
+		if p.results == nil {
+			bl, bc := blank.Position()
+			p.errorAt(ast.Position{Line: bl, Col: bc, EndLine: bl, EndCol: bc}, "`_` in a return keeps the value of a named result, and this function has none")
+			continue
+		}
+		if i < len(p.results) {
+			kept := p.resultIdents(p.results, line, col)[i]
+			kept.SetPos(blank.Position())
+			kept.SetEndPos(blank.EndPosition())
+			stmt.Values[i] = kept
+		}
+	}
 }

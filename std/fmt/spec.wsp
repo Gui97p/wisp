@@ -41,7 +41,7 @@ func parse(string braces) !Spec {
 	string text = braces[1..];
 	if len(text) == 0 => return spec;
 	[3]byte aligns = .{'<', '>', '^'};
-	const kinds = "dxXbocpeEfv";
+	const kinds = "dxXbocpeEfvUq";
 
 	Cursor c = Cursor{text: text};
 
@@ -91,34 +91,25 @@ func parse(string braces) !Spec {
 
 func validate(Spec s, Value v) ! {
 	match v {
-		.Int, .Uint, .Char => {
-			if s.kind in "pv" ||
-				(s.zero && s.kind == 'c') ||
-				(s.alt && s.kind !in "xXbop") ||
-				s.precision >= 0 {
-				fail error(SpecError.NotForType);
-			}
-		}
-		.Bool => {
-			if s.kind != 0 || s.zero || s.alt || s.precision >= 0 => fail error(SpecError.NotForType);
-		}
-		.String => {
-			if s.kind != 0 || s.zero || s.alt => fail error(SpecError.NotForType);
-		}
-		.Pointer => {
-			if (s.kind != 0 && s.kind != 'p') || s.alt || s.precision >= 0 {
-				fail error(SpecError.NotForType);
-			}
-		}
-		.Float => {
-			if !(s.kind == 0 || s.kind in "eEf") || s.alt || s.precision > 1000 {
-				fail error(SpecError.NotForType);
-			}
-		}
-		.Error => {
-			if (s.kind != 0 && s.kind != 'v') || s.zero || s.alt || s.precision >= 0 || (s.kind == 'v' && s.width > 0) {
-				fail error(SpecError.NotForType);
-			}
-		}
+		.Int, .Uint => if s.kind in "pvUq" ||
+			(s.zero && s.kind == 'c') ||
+			(s.alt && s.kind !in "xXbop") ||
+			s.precision >= 0 => fail error(SpecError.NotForType);
+		.Char => if s.kind in "pv" ||
+			(s.zero && s.kind == 'c') ||
+			(s.alt && s.kind !in "xXbo") ||
+			s.precision >= 0 => fail error(SpecError.NotForType);
+		.Bool => if s.kind != 0 ||
+			s.zero || s.alt ||
+			s.precision >= 0 => fail error(SpecError.NotForType);
+		.String => if s.kind != 0 ||
+			s.zero || s.alt => fail error(SpecError.NotForType);
+		.Pointer => if (s.kind != 0 && s.kind != 'p') ||
+			s.alt || s.precision >= 0 => fail error(SpecError.NotForType);
+		.Float => if !(s.kind == 0 || s.kind in "eEf") ||
+			s.alt || s.precision > 1000 => fail error(SpecError.NotForType);
+		.Error => if (s.kind != 0 && s.kind != 'v') ||
+			s.zero || s.alt || s.precision >= 0 ||
+			(s.kind == 'v' && s.width > 0) => fail error(SpecError.NotForType);
 	}
 }

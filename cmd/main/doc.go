@@ -8,6 +8,7 @@ import (
 
 	"github.com/Gui97p/wisp/internal/analyser"
 	"github.com/Gui97p/wisp/internal/ast"
+	"github.com/Gui97p/wisp/internal/lsp"
 	"github.com/Gui97p/wisp/internal/module"
 	"github.com/spf13/cobra"
 )
@@ -47,7 +48,7 @@ func runDoc(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	modules, err := module.BuildGraph(files[0])
+	modules, err := module.BuildGraphOfFiles(files)
 	if err != nil {
 		return err
 	}
@@ -129,16 +130,88 @@ func runDoc(cmd *cobra.Command, args []string) error {
 
 func printSymbol(name string, sym *analyser.Symbol, program *ast.Program) {
 	fmt.Println(symbolLine(name, sym, program))
-	if sym.Doc == "" {
+	printDoc(sym.Doc, "    ")
+	printMethods(sym)
+}
+
+func printDoc(doc, indent string) {
+	if doc == "" {
 		return
 	}
-	for _, line := range strings.Split(sym.Doc, "\n") {
-		fmt.Println("    " + line)
+	for _, line := range strings.Split(doc, "\n") {
+		fmt.Println(indent + line)
+	}
+}
+
+func printMethods(sym *analyser.Symbol) {
+	if sym.Generic != nil {
+		type method struct {
+			fd      *ast.FuncDecl
+			generic bool
+		}
+		var decls []method
+		for _, fd := range sym.Generic.Methods {
+			decls = append(decls, method{fd, false})
+		}
+		for _, own := range sym.Generic.GenericMethods {
+			if own.Generic != nil && own.Generic.Func != nil {
+				decls = append(decls, method{own.Generic.Func, true})
+			}
+		}
+		sort.Slice(decls, func(i, j int) bool { return decls[i].fd.Name < decls[j].fd.Name })
+		for _, m := range decls {
+			if !m.fd.Exported {
+				continue
+			}
+			text := lsp.MethodDeclText(m.fd)
+			if m.generic {
+				text = lsp.GenericMethodDeclText(m.fd)
+			}
+			fmt.Println()
+			fmt.Println("  " + text)
+			printDoc(m.fd.Doc, "      ")
+		}
+		return
+	}
+
+	var methods map[string]*analyser.FuncType
+	switch t := sym.Type.(type) {
+	case *analyser.StructType:
+		methods = t.Methods
+	case analyser.NamedType:
+		methods = t.Methods
+	}
+	names := make([]string, 0, len(methods))
+	for name, ft := range methods {
+		if ft.Exported {
+			names = append(names, name)
+		}
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		ft := methods[name]
+		fmt.Println()
+		fmt.Println("  " + analyser.FuncSignature(name, ft, ft.Decl))
+		if ft.Decl != nil {
+			printDoc(ft.Decl.Doc, "      ")
+		}
 	}
 }
 
 func symbolLine(name string, sym *analyser.Symbol, program *ast.Program) string {
+	if sym.Generic != nil {
+		if text := lsp.GenericDeclText(sym); text != "" {
+			return text
+		}
+	}
 	switch sym.Kind {
+	case analyser.INTERFACE:
+		for _, d := range program.Declarations {
+			if decl, ok := d.(*ast.InterfaceDecl); ok && decl.Name == name {
+				return lsp.InterfaceDeclText(decl)
+			}
+		}
+		return "interface " + name
 	case analyser.FUNC:
 		if ft, ok := sym.Type.(*analyser.FuncType); ok {
 			var decl *ast.FuncDecl
@@ -151,7 +224,7 @@ func symbolLine(name string, sym *analyser.Symbol, program *ast.Program) string 
 		}
 	case analyser.STRUCT:
 		if st, ok := sym.Type.(*analyser.StructType); ok {
-			return analyser.StructText(st)
+			return analyser.StructBody(st)
 		}
 	case analyser.TYPE:
 		if nt, ok := sym.Type.(analyser.NamedType); ok {

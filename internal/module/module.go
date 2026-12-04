@@ -278,6 +278,12 @@ func BuildGraph(entryFile string) ([]*Module, error) {
 	return BuildGraphWithOverrides(entryFile, nil)
 }
 
+func BuildGraphOfFiles(files []string) ([]*Module, error) {
+	root := FindProjectRoot(filepath.Dir(files[0]))
+
+	return buildOrder(root, []moduleRoot{{path: "", dir: filepath.Dir(files[0]), files: files}}, nil), nil
+}
+
 func BuildGraphWithOverrides(entryFile string, overrides map[string][]byte) ([]*Module, error) {
 	root := FindProjectRoot(filepath.Dir(entryFile))
 

@@ -160,6 +160,8 @@ func (a *Analyser) checkFuncBodyOf(fd *ast.FuncDecl, ft *FuncType, recvType Type
 		declared = append(declared, paramSym)
 	}
 
+	a.info.Scopes[fd] = a.scope
+
 	prevReturns, prevFallible := a.currentReturns, a.currentFallible
 	a.currentReturns, a.currentFallible = ft.Returns, ft.Fallible
 	defer func() { a.currentReturns, a.currentFallible = prevReturns, prevFallible }()

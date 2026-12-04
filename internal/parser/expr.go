@@ -382,7 +382,7 @@ func (p *Parser) parseInfix(left ast.Expression) ast.Expression {
 	case lexer.TOKEN_IN:
 		return p.parseInExpr(left)
 	case lexer.TOKEN_NOT_IN:
-		line, col := p.current.Line, p.current.Column
+		line, col := left.Position()
 		inner := p.parseInExpr(left)
 		if inner == nil {
 			return nil
@@ -1143,6 +1143,7 @@ func (p *Parser) parseReturnHandler(expr *ast.CoalesceExpr) ast.Expression {
 
 	ret := &ast.ReturnStmt{Fail: p.current.Type == lexer.TOKEN_FAIL}
 	if p.peek.Type == lexer.TOKEN_SEMICOLON || p.peek.Type == lexer.TOKEN_RBRACE || p.peek.Type == lexer.TOKEN_RPAREN || p.peek.Type == lexer.TOKEN_COMMA {
+		p.bareResults(ret, retLine, retCol)
 		ret.SetPos(retLine, retCol)
 		ret.SetEndPos(p.currentEnd())
 		expr.Block = &ast.BlockStmt{Statements: []ast.Statement{ret}}
@@ -1161,6 +1162,9 @@ func (p *Parser) parseReturnHandler(expr *ast.CoalesceExpr) ast.Expression {
 		}
 		p.advance()
 	}
+	if !ret.Fail {
+		p.keepResults(ret, retLine, retCol)
+	}
 	ret.SetPos(retLine, retCol)
 	ret.SetEndPos(p.currentEnd())
 	expr.Block = &ast.BlockStmt{Statements: []ast.Statement{ret}}
@@ -1168,7 +1172,7 @@ func (p *Parser) parseReturnHandler(expr *ast.CoalesceExpr) ast.Expression {
 }
 
 func (p *Parser) parseInExpr(left ast.Expression) ast.Expression {
-	line, col := p.current.Line, p.current.Column
+	line, col := left.Position()
 	p.advance()
 
 	operand, held := left, (*ast.VarStmt)(nil)
@@ -1203,7 +1207,7 @@ func (p *Parser) parseInExpr(left ast.Expression) ast.Expression {
 
 		lower := &ast.BinaryExpr{Left: operand, Operator: ">=", Right: start}
 		lower.SetPos(line, col)
-		lower.SetEndPos(p.currentEnd())
+		lower.SetEndPos(start.EndPosition())
 		upper := &ast.BinaryExpr{Left: operand, Operator: upperOperator, Right: end}
 		upper.SetPos(line, col)
 		upper.SetEndPos(p.currentEnd())
@@ -1354,6 +1358,11 @@ func (p *Parser) parseReturnArm() ast.Statement {
 			}
 			p.advance()
 		}
+		if !ret.Fail {
+			p.keepResults(ret, line, col)
+		}
+	} else {
+		p.bareResults(ret, line, col)
 	}
 
 	ret.SetPos(line, col)
@@ -1527,4 +1536,11 @@ func isComparisonToken(t lexer.TokenType) bool {
 		return true
 	}
 	return false
+}
+
+func (p *Parser) bareResults(ret *ast.ReturnStmt, line, col int) {
+	if p.results != nil && !ret.Fail {
+		ret.Final = true
+		ret.Values = p.resultIdents(p.results, line, col)
+	}
 }

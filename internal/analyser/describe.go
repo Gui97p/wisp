@@ -136,6 +136,30 @@ func VariantText(sum *StructType, variant SumVariant) string {
 	return sum.Name + "." + variant.Name + variantFields(variant)
 }
 
+func StructBody(st *StructType) string {
+	var b strings.Builder
+	if st.Optional != nil {
+		return st.Name
+	}
+	if st.Sum != nil {
+		fmt.Fprintf(&b, "enum %s {\n", st.Name)
+		for _, variant := range st.Sum.Variants {
+			fmt.Fprintf(&b, "  %s%s;\n", variant.Name, variantFields(variant))
+		}
+		b.WriteString("}")
+		return b.String()
+	}
+	fmt.Fprintf(&b, "struct %s {\n", st.Name)
+	for _, field := range st.Order {
+		if strings.HasPrefix(field, "$") {
+			continue
+		}
+		fmt.Fprintf(&b, "  %s %s\n", TypeText(st.Fields[field]), field)
+	}
+	b.WriteString("}")
+	return b.String()
+}
+
 func StructText(st *StructType) string {
 	var b strings.Builder
 	if st.Optional != nil {

@@ -213,16 +213,79 @@ func paramsText(params []ast.Param) string {
 	return strings.Join(parts, ", ")
 }
 
+func GenericDeclText(sym *analyser.Symbol) string {
+	text, _ := genericDecl(sym)
+	return text
+}
+
+func InterfaceDeclText(decl *ast.InterfaceDecl) string {
+	return interfaceDeclText(decl)
+}
+
+func MethodDeclText(fd *ast.FuncDecl) string {
+	params := fd.Params
+	receiver := ""
+	switch {
+	case fd.Receiver != nil:
+		receiver = "(" + refText(fd.Receiver.Type)
+		if fd.Receiver.Name != "" {
+			receiver += " " + fd.Receiver.Name
+		}
+		receiver += ") "
+	case len(params) > 0:
+		receiver = "(" + refText(params[0].Type)
+		if params[0].Name != "" {
+			receiver += " " + params[0].Name
+		}
+		receiver += ") "
+		params = params[1:]
+	}
+	return fmt.Sprintf("func %s%s(%s)%s", receiver, fd.Name, paramsText(params), resultsText(fd))
+}
+
+func GenericMethodDeclText(fd *ast.FuncDecl) string {
+	return analyser.GenericMethodText(fd.Name, fd, refText(fd.Params[0].Type))
+}
+
+func resultsText(fd *ast.FuncDecl) string {
+	results := make([]string, len(fd.ReturnTypes))
+	for i := range fd.ReturnTypes {
+		results[i] = refText(fd.ReturnTypes[i])
+	}
+	bang := ""
+	if fd.Fallible {
+		bang = "!"
+	}
+	switch len(results) {
+	case 0:
+		if fd.Fallible {
+			return " !"
+		}
+		return ""
+	case 1:
+		return " " + bang + results[0]
+	}
+	return " " + bang + "(" + strings.Join(results, ", ") + ")"
+}
+
 func genericHover(sym *analyser.Symbol) string {
+	text, note := genericDecl(sym)
+	if text == "" {
+		return ""
+	}
+	return renderDoc(text, joinDocs(sym.Doc, note))
+}
+
+func genericDecl(sym *analyser.Symbol) (string, string) {
 	g := sym.Generic
 	switch {
 	case g.Func != nil:
 		fd := g.Func
 		if g.MethodName != "" && len(fd.Params) > 0 {
-			return renderDoc(analyser.GenericMethodText(g.MethodName, fd, refText(fd.Params[0].Type)), joinDocs(sym.Doc, "Generic method: each use picks its types."))
+			return analyser.GenericMethodText(g.MethodName, fd, refText(fd.Params[0].Type)), "Generic method: each use picks its types."
 		}
 		text := genericFuncText(fd)
-		return renderDoc(text, joinDocs(sym.Doc, "Generic function: each use picks its types."))
+		return text, "Generic function: each use picks its types."
 	case g.Struct != nil:
 		sd := g.Struct
 		var b strings.Builder
@@ -231,7 +294,7 @@ func genericHover(sym *analyser.Symbol) string {
 			fmt.Fprintf(&b, "\n  %s %s", refText(sd.Members[i].Type), sd.Members[i].Name)
 		}
 		b.WriteString("\n}")
-		return renderDoc(b.String(), joinDocs(sym.Doc, "Generic struct: each use picks its types."))
+		return b.String(), "Generic struct: each use picks its types."
 	case g.Sum != nil:
 		td := g.Sum
 		var b strings.Builder
@@ -244,14 +307,14 @@ func genericHover(sym *analyser.Symbol) string {
 			b.WriteString(";")
 		}
 		b.WriteString("\n}")
-		return renderDoc(b.String(), joinDocs(sym.Doc, "Generic enum: each use picks its types."))
+		return b.String(), "Generic enum: each use picks its types."
 	case g.Interface != nil:
-		return renderDoc(interfaceDeclText(g.Interface), joinDocs(sym.Doc, "Generic interface: each use picks its types."))
+		return interfaceDeclText(g.Interface), "Generic interface: each use picks its types."
 	case g.Alias != nil:
 		td := g.Alias
-		return renderDoc(fmt.Sprintf("type %s%s %s", td.Name, typeParamsText(td.TypeParams), refText(td.Underlying)), joinDocs(sym.Doc, "Generic type: each use picks its types."))
+		return fmt.Sprintf("type %s%s %s", td.Name, typeParamsText(td.TypeParams), refText(td.Underlying)), "Generic type: each use picks its types."
 	}
-	return ""
+	return "", ""
 }
 
 func methodDeclHover(program *ast.Program, src []byte, line, col int) (string, bool) {

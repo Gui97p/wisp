@@ -13788,6 +13788,23 @@ func find([]int items, int want) int index = -1 {
     }
 }
 
+func keep(int n) (int first = 10, int second = 20) {
+    if n == 0 => return _, 1;
+    if n == 1 => return 2, _;
+    if n == 2 => return _, _;
+    return 3, 4;
+}
+
+func viaMatch(int k) (int first = 5, int second = 6) {
+    int v = match k {
+        0 => 10;
+        1 => return _, 1;
+        2 => return;
+        _ => return 7, _;
+    };
+    return v, v;
+}
+
 func stats([]int items) (int total = 0, int best = -1) {
     for item in items {
         total += item;
@@ -13845,8 +13862,18 @@ func main() {
     check(scaled(5) == 11, "the starting value can use a parameter");
     Pair made = pair(4);
     check(made.a == 4 && made.b == 50, "a struct result with a starting value");
+    let k0a, k0b = keep(0);
+    let k1a, k1b = keep(1);
+    let k2a, k2b = keep(2);
+    let k3a, k3b = keep(3);
+    let m0a, m0b = viaMatch(0);
+    let m1a, m1b = viaMatch(1);
+    let m2a, m2b = viaMatch(2);
+    let m3a, m3b = viaMatch(3);
+    check(m0a == 10 && m0b == 10 && m1a == 5 && m1b == 1 && m2a == 5 && m2b == 6 && m3a == 7 && m3b == 6, "return, bare or with _, keeps the named results inside a match");
+    check(k0a == 10 && k0b == 1 && k1a == 2 && k1b == 20 && k2a == 10 && k2b == 20 && k3a == 3 && k3b == 4, "_ in a return keeps the named result");
 }
-`, expected: []string{"a result with no zero value needs its starting value", "a result that starts true, left as it is when nothing returns", "a result that starts at -1", "several results with their own starting values", "nothing changes the starting values", "the starting value can use a parameter", "a struct result with a starting value"}},
+`, expected: []string{"a result with no zero value needs its starting value", "a result that starts true, left as it is when nothing returns", "a result that starts at -1", "several results with their own starting values", "nothing changes the starting values", "the starting value can use a parameter", "a struct result with a starting value", "return, bare or with _, keeps the named results inside a match", "_ in a return keeps the named result"}},
 	{dir: "struct_float32_by_value", src: `struct Vec2 {
     float32 x, y;
 }
@@ -14300,6 +14327,78 @@ func main() {
     check(a == 0, "never printed");
 }
 `, expected: []string{"a count inside the width shifts"}, abort: "panic: shift count out of range", profile: "debug"},
+	{dir: "utf8_basic", src: `import "std/utf8";
+
+func replaced(string s) bool {
+    let c, size = utf8.decode(s, 0);
+    return c == utf8.REPLACEMENT && size == 1;
+}
+
+func main() {
+    [4]byte buf;
+    bool roundTrip = true;
+    for n in 0..=0x10FFFF {
+        if !utf8.validChar(n) => continue;
+        char c = char(n);
+        let written = utf8.encode(buf[..], c) ?? 0;
+        let back, size = utf8.decode(string(buf[..written]), 0);
+        if back != c || size != written || written != utf8.width(c) => roundTrip = false;
+    }
+    check(roundTrip, "every character encodes and decodes back to itself with its width");
+    check(replaced("\xC3") && replaced("\xC3\x41") && replaced("\xC0\x80") && replaced("\xED\xA0\x80") && replaced("\xF4\x90\x80\x80") && replaced("\x80") && replaced("\xF8\x88\x80\x80\x80"), "invalid sequences give the replacement with one byte");
+    let end, none = utf8.decode("ab", 2);
+    check(none == 0 && end == utf8.REPLACEMENT, "the end of the string gives size 0");
+    let c1, n1 = utf8.decodeLast("a\u{20AC}", 4);
+    let c2, n2 = utf8.decodeLast("a\x80", 2);
+    let c3, n3 = utf8.decodeLast("\x80\x80", 2);
+    check(c1 == '\u{20AC}' && n1 == 3 && c2 == utf8.REPLACEMENT && n2 == 1 && c3 == utf8.REPLACEMENT && n3 == 1, "decodeLast reads the character that ends there");
+    string mixed = "h\u{E9}\u{20AC}\u{1F600}!";
+    check(utf8.valid(mixed) && utf8.count(mixed) == 5 && len(mixed) == 11 && !utf8.valid("ab\x80") && utf8.validPrefix("ab\x80cd") == 2, "valid, validPrefix and count");
+    int total = 0;
+    int last = -1;
+    for item in utf8.charIndices(mixed) {
+        total += int(item.c);
+        last = item.at;
+    }
+    int n = 0;
+    for c in utf8.chars("a\x80b") => n++;
+    check(total == 0x68 + 0xE9 + 0x20AC + 0x1F600 + 0x21 && last == 10 && n == 3, "chars and charIndices walk the characters");
+    check(utf8.isBoundary(mixed, 0) && utf8.isBoundary(mixed, 3) && !utf8.isBoundary(mixed, 2) && utf8.isBoundary(mixed, 11), "isBoundary");
+    check((utf8.digit('7') ?? -1) == 7 && (utf8.digit('x') ?? -1) == -1 && (utf8.digit('/') ?? -1) == -1 && (utf8.fromInt(0xD800) ?? 'z') == 'z' && (utf8.fromInt(65) ?? 'z') == 'A', "digit and fromInt");
+}
+`, expected: []string{"every character encodes and decodes back to itself with its width", "invalid sequences give the replacement with one byte", "the end of the string gives size 0", "decodeLast reads the character that ends there", "valid, validPrefix and count", "chars and charIndices walk the characters", "isBoundary", "digit and fromInt"}},
+	{dir: "fmt_char", src: `import "std/fmt";
+import "std/mem";
+import "std/strings";
+
+[1024]byte scratch;
+
+func fm(string format, ...args) string {
+    mem.Fixed room = mem.fixed(scratch[..]);
+    strings.Builder b = strings.builder(&room);
+    let _, err = fmt.format(&b, format, args...);
+    if err != null {
+        return "<error>";
+    }
+    return b.text();
+}
+
+func main() {
+    char a = 'A';
+    char e = '\u{E9}';
+    char smile = '\u{1F600}';
+    char nul = '\0';
+    check(fm("{}", a) == "A" && fm("{}", e) == "\u{E9}" && fm("{}", smile) == "\u{1F600}" && fm("{:c}", e) == "\u{E9}", "a char is written as the character");
+    check(fm("{:d}", e) == "233" && fm("{:x}", e) == "e9" && fm("{:X}", e) == "E9" && fm("{:b}", a) == "1000001", "a char in a number format");
+    check(fm("{:U}", a) == "U+0041" && fm("{:U}", e) == "U+00E9" && fm("{:U}", smile) == "U+1F600" && fm("{:U}", nul) == "U+0000", "U writes at least four digits");
+    check(fm("{:q}", a) == "'A'" && fm("{:q}", e) == "'\u{E9}'" && fm("{:q}", smile) == "'\u{1F600}'", "q puts the character in quotes");
+    check(fm("{:q}", '\n') == "'\\n'" && fm("{:q}", '\t') == "'\\t'" && fm("{:q}", '\r') == "'\\r'" && fm("{:q}", nul) == "'\\0'" && fm("{:q}", '\\') == "'\\\\'" && fm("{:q}", '\'') == "'\\''" && fm("{:q}", '\x01') == "'\\x01'" && fm("{:q}", '\x7F') == "'\\x7F'", "q escapes what cannot be seen");
+    check(fm("[{:>4}]", e) == "[   \u{E9}]" && fm("[{:<4}]", smile) == "[\u{1F600}   ]" && fm("[{:^5}]", e) == "[  \u{E9}  ]" && fm("[{:*>9U}]", e) == "[***U+00E9]" && fm("[{:>6q}]", a) == "[   'A']", "the width counts characters");
+    string word = "caf\u{E9}";
+    check(fm("[{:>6}]", word) == "[  caf\u{E9}]" && fm("[{:<6}]", word) == "[caf\u{E9}  ]" && fm("[{:^7}]", word) == "[ caf\u{E9}  ]", "the width of a string counts characters too");
+    check(fm("{:p}", a) == "<error>" && fm("{:.2}", a) == "<error>" && fm("{:U}", 65) == "<error>" && fm("{:q}", 65) == "<error>", "a format that does not fit the type is refused");
+}
+`, expected: []string{"a char is written as the character", "a char in a number format", "U writes at least four digits", "q puts the character in quotes", "q escapes what cannot be seen", "the width counts characters", "the width of a string counts characters too", "a format that does not fit the type is refused"}},
 	{dir: "mem_equal_compare", src: `import "std/mem";
 
 func main() {

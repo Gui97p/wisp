@@ -95,11 +95,12 @@ func typeContextAt(text string) (typeContext, bool) {
 		return ctx, true
 	case '(':
 		switch {
-		case funcHeader.MatchString(header):
-			ctx, _ := typingType(afterLast(body, ","))
-			return ctx, true
-		case returnHeader.MatchString(header):
-			ctx, _ := typingType(afterLast(body, ","))
+		case funcHeader.MatchString(header), returnHeader.MatchString(header):
+			segment := afterLast(body, ",")
+			if strings.Contains(segment, "=") {
+				return typeContext{}, false
+			}
+			ctx, _ := typingType(segment)
 			return ctx, true
 		}
 		if i := strings.LastIndex(body, ","); i >= 0 && lambdaFirst.MatchString(body[:strings.Index(body, ",")]) {

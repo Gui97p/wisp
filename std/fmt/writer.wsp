@@ -1,5 +1,8 @@
+import "std/bits";
+import "std/conv";
 import "std/io";
 import "std/math";
+import "std/utf8";
 
 /// A type that writes itself in a format: `{}` calls its `display` with the writer
 /// the text is going to, and what it writes counts in the bytes `format` returns.
@@ -46,7 +49,7 @@ func (*Sink w) fill(byte c, int n) ! => for n => w.put(c)!;
 inline func plain(Spec s) bool => s.width == 0 && s.precision == -1 && s.kind == 0 && !s.alt && !s.zero && s.align == Align.Default && s.fill == ' ';
 
 func (*Sink w) writePiece(Piece p, Spec s, bool numeric) ! {
-	int used = len(p.sign) + len(p.radix) + len(p.body);
+	int used = len(p.sign) + len(p.radix) + utf8.count(p.body);
 	int pad = math.max(0, s.width - used);
 
 	if s.zero && numeric {
@@ -107,7 +110,41 @@ func (*Sink w) putString(string v, Spec s) !bool _ = true {
 
 func (*Sink w) putChar(char v, Spec s) !bool _ = true {
 	validate(s, .Char) ?? return false;
-	Piece piece = w.renderUint(uint(v), s)!;
+	Piece piece; match s.kind {
+		0, 'c' => {
+			w.scratch.reset();
+			io.writeChar(&w.scratch, v)!;
+			piece.body = w.scratch.text();
+		}
+		'U' => {
+			w.scratch.reset();
+			for math.max(0, 4 - math.max(1, int(bits.length(uint(v)) + 3) / 4)) => io.writeByte(&w.scratch, '0')!;
+			conv.writeInt(&w.scratch, uint(v), 16, true)!;
+			piece.radix = "U+";
+			piece.body = w.scratch.text();
+		}
+		'q' => {
+			w.scratch.reset();
+			io.writeByte(&w.scratch, '\'')!;
+			match uint(v) {
+				'\n' => io.writeString(&w.scratch, "\\n")!;
+				'\t' => io.writeString(&w.scratch, "\\t")!;
+				'\r' => io.writeString(&w.scratch, "\\r")!;
+				'\0' => io.writeString(&w.scratch, "\\0")!;
+				'\\' => io.writeString(&w.scratch, "\\\\")!;
+				'\'' => io.writeString(&w.scratch, "\\\'")!;
+				..0x20, 0x7F => {
+					io.writeString(&w.scratch, "\\x")!;
+					if uint(v) < 16 => io.writeByte(&w.scratch, '0')!;
+					conv.writeInt(&w.scratch, uint(v), 16, true)!;
+				}
+				_ => io.writeChar(&w.scratch, v)!;
+			}
+			io.writeByte(&w.scratch, '\'')!;
+			piece.body = w.scratch.text();
+		}
+		_ => piece = w.renderUint(uint(v), s)!;
+	}
 	w.writePiece(piece, s, false)!;
 }
 
