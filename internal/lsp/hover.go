@@ -161,6 +161,17 @@ func hover(uri protocol.DocumentUri, pos protocol.Position) *protocol.Hover {
 		if narrow := literalHoverRange(expr, line, col); narrow != nil {
 			rng = narrow
 		}
+		switch expr.(type) {
+		case *ast.MemberExpr, *ast.CallExpr:
+			word := wordRange(fileBuffer[path], line, col)
+			if word.Start == word.End {
+				return nil
+			}
+			if lines := splitLines(fileBuffer[path]); line <= len(lines) && col-1 < len(lines[line-1]) && !isIdentByte(lines[line-1][col-1]) {
+				return nil
+			}
+			rng = word
+		}
 		if block, isBlock := expr.(*ast.BlockExpr); isBlock && block.Static {
 			startLine, startCol := block.Position()
 			rng = positionRange(ast.Position{Line: startLine, Col: startCol, EndLine: startLine, EndCol: startCol + len("static") - 1})

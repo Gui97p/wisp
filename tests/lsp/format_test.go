@@ -89,7 +89,7 @@ func TestDefinitionAndRenameInsideAFormatString(t *testing.T) {
 
 func TestSemanticTokensInsideAFormatString(t *testing.T) {
 	c := start(t)
-	src := formatSource(`  fmt.println("n {count} sum {add(count, 2)} x {p.x:>4} first {nums[0]:03} ok {true} {{lit}} {:x}", 255);`)
+	src := formatSource(`  fmt.println("n {count} sum {add(count, 2)} x {p.x:>4} first {nums[0]:03} ok {true} conv {char(count)} {{lit}} {:x}", 255);`)
 	p := c.open(map[string]string{"main.wsp": src})
 	line := strings.Index(src, "fmt.println(\"n") // used only to find the line below
 	_ = line
@@ -110,7 +110,7 @@ func TestSemanticTokensInsideAFormatString(t *testing.T) {
 		{"add", "function"}, {"(", "formatPlain"}, {",", "formatPlain"}, {"2", "number"},
 		{"p", "formatPlain"}, {".", "formatPlain"}, {"x", "property"},
 		{":>4", "formatSpec"}, {"nums", "formatPlain"}, {"[", "formatPlain"}, {"]", "formatPlain"}, {":03", "formatSpec"},
-		{"true", "keyword"}, {":x", "formatSpec"},
+		{"true", "keyword"}, {"char", "formatPrimitive"}, {":x", "formatSpec"},
 	} {
 		if !slices.Contains(got, want) {
 			t.Errorf("missing the token %+v in %+v", want, got)

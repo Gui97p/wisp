@@ -744,15 +744,26 @@ func (m *Module) PrimaryFile() string {
 
 func (m *Module) Doc() string {
 	primary := m.PrimaryFile()
+	var docs []string
 	for i, path := range m.FilePaths {
 		if path == primary && m.Files[i] != nil && m.Files[i].Doc != "" {
-			return m.Files[i].Doc
+			docs = append(docs, m.Files[i].Doc)
 		}
 	}
 	for i, path := range m.FilePaths {
-		if !IsTestFile(path) && m.Files[i] != nil && m.Files[i].Doc != "" {
-			return m.Files[i].Doc
+		if path != primary && !IsTestFile(path) && m.Files[i] != nil && m.Files[i].Doc != "" {
+			docs = append(docs, m.Files[i].Doc)
 		}
 	}
-	return ""
+	return strings.Join(docs, "\n\n")
+}
+
+func (m *Module) NonTestFiles() []string {
+	var files []string
+	for _, path := range m.FilePaths {
+		if !IsTestFile(path) {
+			files = append(files, path)
+		}
+	}
+	return files
 }

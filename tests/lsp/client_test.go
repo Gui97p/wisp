@@ -62,6 +62,7 @@ type location struct {
 	URI   string `json:"uri"`
 	Range struct {
 		Start position `json:"start"`
+		End   position `json:"end"`
 	} `json:"range"`
 }
 
@@ -278,6 +279,29 @@ func (p *project) hover() string {
 	return h.Contents.Value
 }
 
+func (p *project) hoverRange() (start, end int) {
+	p.c.t.Helper()
+	raw := p.c.call("textDocument/hover", p.at())
+	var h struct {
+		Range struct {
+			Start position `json:"start"`
+			End   position `json:"end"`
+		} `json:"range"`
+	}
+	json.Unmarshal(raw, &h)
+	return h.Range.Start.Character, h.Range.End.Character
+}
+
+func (p *project) references() []location {
+	p.c.t.Helper()
+	params := p.at()
+	params["context"] = map[string]any{"includeDeclaration": true}
+	raw := p.c.call("textDocument/references", params)
+	var locations []location
+	json.Unmarshal(raw, &locations)
+	return locations
+}
+
 func (p *project) definition() []location {
 	p.c.t.Helper()
 	raw := p.c.call("textDocument/definition", p.at())
@@ -460,7 +484,7 @@ func (p *project) semanticTokens() []semanticToken {
 		Data []int `json:"data"`
 	}
 	json.Unmarshal(raw, &result)
-	kinds := []string{"property", "enumMember", "type", "typeParameter", "function", "method", "number", "keyword", "operator", "formatPlain", "formatBrace", "formatSpec"}
+	kinds := []string{"property", "enumMember", "type", "typeParameter", "function", "method", "number", "keyword", "operator", "formatPlain", "formatBrace", "formatSpec", "formatPrimitive"}
 	var tokens []semanticToken
 	line, col := 0, 0
 	for i := 0; i+4 < len(result.Data); i += 5 {

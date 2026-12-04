@@ -1,0 +1,256 @@
+package lsp
+
+import (
+	"fmt"
+	"reflect"
+
+	"github.com/Gui97p/wisp/internal/analyser"
+	"github.com/Gui97p/wisp/internal/ast"
+	protocol "github.com/tliron/glsp/protocol_3_16"
+)
+
+func declarationAt(m *moduleAnalysis, own *ast.Program, path string, line, col int) *protocol.Location {
+	for _, decl := range own.Declarations {
+		switch d := decl.(type) {
+		case *ast.StructDecl:
+			for i := range d.Members {
+				if paramContains(&d.Members[i], line, col) {
+					loc := pointLocation(path, d.Members[i].Line, d.Members[i].Col)
+					return &loc
+				}
+			}
+		case *ast.TypeDecl:
+			if !d.IsEnum {
+				continue
+			}
+			for _, member := range d.Members {
+				if positionContains(ast.Position{Line: member.Line, Col: member.Col, EndLine: member.EndLine, EndCol: member.EndCol}, line, col) {
+					loc := pointLocation(path, member.Line, member.Col)
+					return &loc
+				}
+			}
+		case *ast.FuncDecl:
+			if d.Receiver != nil && positionContains(d.NameAt, line, col) {
+				startLine, startCol := d.Position()
+				loc := pointLocation(path, startLine, startCol)
+				return &loc
+			}
+		}
+	}
+	if sym := symbolAt(own, m.info, path, fileBuffer[path], line, col); sym != nil {
+		return symbolLocation(sym)
+	}
+	return nil
+}
+
+func sameStart(a, b protocol.Location) bool {
+	return a.URI == b.URI && a.Range.Start == b.Range.Start
+}
+
+func references(uri protocol.DocumentUri, pos protocol.Position, includeDeclaration bool) []protocol.Location {
+	path := uriToPath(uri)
+	pa, err := analyseProject(path)
+	if err != nil || pa == nil {
+		return nil
+	}
+	if m := pa.moduleOf(path); m != nil {
+		line, col := int(pos.Line)+1, int(pos.Character)+1
+		own := declarationsOf(m.merged, m.declFiles, path)
+		if hit := typeParamAt(own, line, col); hit != nil {
+			var out []protocol.Location
+			for _, site := range hit.sites {
+				if !includeDeclaration && site.Line == hit.param.At.Line && site.Col == hit.param.At.Col {
+					continue
+				}
+				out = append(out, protocol.Location{URI: pathToURI(path), Range: rangeOf(site.Line, site.Col, site.Line, site.Col+len(hit.param.Name)-1)})
+			}
+			return out
+		}
+		if onModuleName(m, own, path, line, col) {
+			return nil
+		}
+	}
+
+	locations, _ := definitionTarget(uri, pos)
+	if len(locations) != 1 {
+		return nil
+	}
+	target := locations[0]
+
+	var out []protocol.Location
+	seen := map[string]bool{}
+	add := func(file string, line, col, length int) {
+		key := fmt.Sprintf("%s:%d:%d", pathToURI(file), line, col)
+		if seen[key] {
+			return
+		}
+		seen[key] = true
+		out = append(out, protocol.Location{URI: pathToURI(file), Range: rangeOf(line, col, line, col+length-1)})
+	}
+
+	if includeDeclaration {
+		file := uriToPath(target.URI)
+		line, col := int(target.Range.Start.Line)+1, int(target.Range.Start.Character)+1
+		length := 1
+		if nameAt := declNameAt(pa, file, line, col); nameAt != nil {
+			line, col = nameAt.Line, nameAt.Col
+		}
+		if lines, ok := bufferLines(file); ok && line <= len(lines) {
+			if word := wordRange(fileBuffer[file], line, col); word != nil && word.End.Character > word.Start.Character {
+				length = int(word.End.Character - word.Start.Character)
+				col = int(word.Start.Character) + 1
+			}
+		}
+		add(file, line, col, length)
+	}
+
+	hits := func(mm *moduleAnalysis, expr ast.Expression, line, col, length int, file string) {
+		if defs := exprDefinition(pa, mm, expr, line, col); len(defs) > 0 && sameStart(defs[0], target) {
+			add(file, line, col, length)
+		}
+	}
+
+	skip := map[ast.Expression]bool{}
+	for _, group := range [][]moduleAnalysis{pa.modules, pa.tests} {
+		for gi := range group {
+			mm := &group[gi]
+			for _, d := range mm.merged.Declarations {
+				file := mm.declFiles[d]
+				if file == "" {
+					continue
+				}
+				bindModuleFile(mm.info, file)
+				prog := &ast.Program{Declarations: []ast.Declaration{d}}
+				walkProgram(prog, func(expr ast.Expression) {
+					switch e := expr.(type) {
+					case *ast.IdentLiteral:
+						if sym := mm.info.Idents[e]; sym != nil && sym.Kind == analyser.MODULE {
+							return
+						}
+						if !e.Synthetic && !skip[e] {
+							line, col := e.Position()
+							hits(mm, e, line, col, len(e.Value), file)
+						}
+					case *ast.CallExpr:
+						if g, ok := e.Generic.(*ast.GenericExpr); ok {
+							skip[e.Name] = true
+							switch base := g.Base.(type) {
+							case *ast.MemberExpr:
+								hits(mm, base, base.FieldAt.Line, base.FieldAt.Col, len(base.Field), file)
+							case *ast.IdentLiteral:
+								line, col := base.Position()
+								hits(mm, base, line, col, len(base.Value), file)
+							}
+						}
+					case *ast.MemberExpr:
+						hits(mm, e, e.FieldAt.Line, e.FieldAt.Col, len(e.Field), file)
+					case *ast.DotIdent:
+						line, col := e.Position()
+						hits(mm, e, line, col, len(e.Name)+1, file)
+					case *ast.StructLiteral:
+						line, col := e.Position()
+						nameCol := col
+						if e.Module != "" {
+							nameCol += len(e.Module) + 1
+						}
+						if v, ok := mm.info.Variants[e]; ok {
+							if e.Name != "" {
+								if loc := literalNameLocation(e, mm.info, line, nameCol); loc != nil && sameStart(*loc, target) {
+									add(file, line, nameCol, len(e.Name))
+								}
+								nameCol += len(e.Name) + 1
+							} else if e.Dot {
+								nameCol++
+							}
+							if defs := pa.variant(v); len(defs) > 0 && sameStart(defs[0], target) {
+								add(file, line, nameCol, len(v.Variant.Name))
+							}
+							return
+						}
+						for i, at := range e.KeyAt {
+							if i < len(e.Keys) {
+								hits(mm, e, at.Line, at.Col, len(e.Keys[i]), file)
+							}
+						}
+						hits(mm, e, line, nameCol, len(e.Name), file)
+					default:
+						if v, ok := mm.info.Variants[expr]; ok {
+							line, col := expr.Position()
+							hits(mm, expr, line, col, len(v.Variant.Name)+1, file)
+						}
+					}
+				})
+				walkTypeRefs(reflect.ValueOf(prog), func(ref ast.TypeRef) {
+					if ref.Name == "" || ref.IsFunc || ref.Line == 0 {
+						return
+					}
+					col := ref.Col
+					if ref.Module != "" {
+						col += len(ref.Module) + 1
+					}
+					if loc := symbolLocation(typeRefSymbol(&ref, mm.info, ref.Line, col)); loc != nil && sameStart(*loc, target) {
+						add(file, ref.Line, col, len(ref.Name))
+					}
+				})
+			}
+		}
+	}
+	return out
+}
+
+func declNameAt(pa *projectAnalysis, file string, line, col int) *ast.Position {
+	m := pa.moduleOf(file)
+	if m == nil {
+		return nil
+	}
+	for _, d := range m.merged.Declarations {
+		if m.declFiles[d] != file {
+			continue
+		}
+		dl, dc := d.Position()
+		if dl != line || dc != col {
+			continue
+		}
+		if f, ok := d.(*ast.FuncDecl); ok && f.NameAt.Line > 0 {
+			return &f.NameAt
+		}
+		field := reflect.Indirect(reflect.ValueOf(d)).FieldByName("Name")
+		lines, ok := bufferLines(file)
+		if !field.IsValid() || field.Kind() != reflect.String || !ok || line > len(lines) {
+			return nil
+		}
+		text, name := lines[line-1], field.String()
+		for at := col - 1; name != "" && at+len(name) <= len(text); at++ {
+			if text[at:at+len(name)] != name {
+				continue
+			}
+			before := at == 0 || !isWordByte(text[at-1])
+			after := at+len(name) == len(text) || !isWordByte(text[at+len(name)])
+			if before && after {
+				return &ast.Position{Line: line, Col: at + 1}
+			}
+		}
+	}
+	return nil
+}
+
+func onModuleName(m *moduleAnalysis, own *ast.Program, path string, line, col int) bool {
+	for _, d := range m.merged.Declarations {
+		if imp, ok := d.(*ast.ImportDecl); ok && m.declFiles[d] == path && contains(imp, line, col) {
+			return true
+		}
+	}
+	if ident, ok := exprInProgram(own, line, col).(*ast.IdentLiteral); ok {
+		if sym := m.info.Idents[ident]; sym != nil && sym.Kind == analyser.MODULE {
+			return true
+		}
+	}
+	if ref := typeRefAt(own, line, col); ref != nil && ref.Module != "" && line == ref.Line && col >= ref.Col && col < ref.Col+len(ref.Module) {
+		return true
+	}
+	return false
+}
+
+func isWordByte(c byte) bool {
+	return c == '_' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= 0x80
+}

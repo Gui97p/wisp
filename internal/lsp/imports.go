@@ -2,12 +2,15 @@ package lsp
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
 
+	"github.com/Gui97p/wisp/internal/lexer"
 	"github.com/Gui97p/wisp/internal/module"
+	"github.com/Gui97p/wisp/internal/parser"
 	protocol "github.com/tliron/glsp/protocol_3_16"
 )
 
@@ -153,11 +156,25 @@ func importHover(path string, pos protocol.Position) *protocol.Hover {
 	if files, err := module.ResolveImport(root, importPath); err != nil {
 		text = err.Error()
 	} else {
-		file := files[0]
-		if rel, err := filepath.Rel(root, file); err == nil && !strings.HasPrefix(rel, "..") {
-			file = filepath.ToSlash(rel)
+		names := make([]string, len(files))
+		for i, f := range files {
+			names[i] = filepath.Base(f)
 		}
-		text = renderDoc("import \""+importPath+"\"", "Module file: `"+file+"`")
+		where := ""
+		if len(files) == 1 {
+			file := files[0]
+			if rel, err := filepath.Rel(root, file); err == nil && !strings.HasPrefix(rel, "..") {
+				file = filepath.ToSlash(rel)
+			}
+			where = "Module file: `" + file + "`"
+		} else {
+			dir := filepath.Dir(files[0])
+			if rel, err := filepath.Rel(root, dir); err == nil && !strings.HasPrefix(rel, "..") {
+				dir = filepath.ToSlash(rel)
+			}
+			where = "Module folder: `" + dir + "/` (" + plural(len(files), "file") + ": " + strings.Join(names, ", ") + ")"
+		}
+		text = renderDoc("import \""+importPath+"\"", joinDocs(moduleDocOf(files), where))
 	}
 
 	return &protocol.Hover{
@@ -167,4 +184,21 @@ func importHover(path string, pos protocol.Position) *protocol.Hover {
 			End:   protocol.Position{Line: pos.Line, Character: uint32(end)},
 		},
 	}
+}
+
+func moduleDocOf(files []string) string {
+	var docs []string
+	for _, f := range files {
+		if module.IsTestFile(f) {
+			continue
+		}
+		src, err := os.ReadFile(f)
+		if err != nil {
+			continue
+		}
+		if doc := parser.NewParser(lexer.NewLexer(src)).ParseProgram().Doc; doc != "" {
+			docs = append(docs, doc)
+		}
+	}
+	return strings.Join(docs, "\n\n")
 }

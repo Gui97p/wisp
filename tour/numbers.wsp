@@ -74,8 +74,8 @@ func text() {
 	defer arena.release();
 
 	string negative = conv.itoa(&arena, -42)!!;  // "-42"
-	string hex = conv.formatInt(&arena, 255, 16, true)!!;  // "FF"
-	string binary = conv.formatInt(&arena, 10, 2, false)!!;  // "1010"
+	string hex = conv.formatIntUpper(&arena, 255, 16)!!;  // "FF"
+	string binary = conv.formatInt(&arena, 10, 2)!!;  // "1010"
 	string fixed = conv.formatFixed(&arena, 3.14159, 2)!!;  // "3.14"
 	string scientific = conv.formatExp(&arena, 1500.0, 1, false)!!;  // "1.5e+03"
 }
@@ -91,7 +91,7 @@ func builders() {
 	strings.Builder line;
 	defer line.release();
 
-	conv.writeInt(&line, 7, 10, false)!!;
+	conv.writeInt(&line, 7, 10)!!;
 	conv.writeFloat(&line, 0.5)!!;
 	conv.writeFixed(&line, 2.0, 3)!!;
 	string built = line.text();  // "70.52.000"

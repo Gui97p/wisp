@@ -14404,6 +14404,41 @@ func main() {
 	fmt.println("{one}");
 }
 `, expected: []string{"3 4", "4 8 6 15", "30 7.5", "9 10", "5 6", "5"}},
+	{dir: "unicode_text", src: `import "std/fmt";
+import "std/mem";
+import "std/unicode";
+
+func main() !{
+	fmt.println("letters {unicode.isLetter('a')} {unicode.isLetter('\u{3B1}')} {unicode.isLetter('1')} {unicode.isLetter('\u{4E2D}')}");
+	fmt.println("upper/lower {unicode.isUpper('A')} {unicode.isUpper('a')} {unicode.isLower('\u{DF}')}");
+	fmt.println("digit {unicode.isDigit('\u{663}')} {unicode.isNumber('\u{BD}')} {unicode.isDigit('\u{BD}')}");
+	fmt.println("space {unicode.isSpace(' ')} {unicode.isSpace('\u{3000}')} {unicode.isSpace('\u{A0}')} {unicode.isSpace('a')}");
+	fmt.println("punct {unicode.isPunct('!')} {unicode.isSymbol('+')} {unicode.isControl('\n')} {unicode.isMark('\u{301}')}");
+	fmt.println("print {unicode.isPrint('a')} {unicode.isPrint('\n')} {unicode.isPrint(' ')}");
+	fmt.println("case {unicode.toUpper('\u{FF}'):U} {unicode.toUpper('\u{101}'):U} {unicode.toUpper('\u{DF}'):U} {unicode.toLower('\u{100}'):U} {unicode.toUpper('a'):U} {unicode.toLower('Z'):U} {unicode.toUpper('1'):U}");
+	fmt.println("greek {unicode.toUpper('\u{3C3}'):U} {unicode.toLower('\u{3A3}'):U} {unicode.toUpper('\u{44F}'):U} {unicode.toLower('\u{1C5}'):U} {unicode.toUpper('\u{1C5}'):U}");
+	fmt.println("fold {unicode.fold('A'):U} {unicode.fold('\u{3A3}'):U} {unicode.fold('\u{3C2}'):U} {unicode.fold('\u{17F}'):U} {unicode.fold('\u{DF}'):U} {unicode.fold('1'):U}");
+	let a = mem.heap;
+	let up = unicode.upper(a, "h\u{E9}llo \u{FF} w\u{F6}rld")!;
+	let lo = unicode.lower(a, "\u{C0}\u{C9} HELLO \u{3A3}")!;
+	fmt.println("{up} {lo}");
+	let bad = unicode.upper(a, "ab\xFFcd")!;
+	fmt.println("bad {len(bad)} {bad[2]} {bad[0]}");
+	let empty = unicode.lower(a, "")!;
+	fmt.println("empty {len(empty)}");
+	let real = unicode.upper(a, "\u{FFFD}x")!;
+	fmt.println("fffd {len(real)}");
+	mem.free(a, up); mem.free(a, lo); mem.free(a, bad); mem.free(a, empty); mem.free(a, real);
+	bool e1 = unicode.equalFold("Hello", "hELLO");
+	bool e2 = unicode.equalFold("\u{C9}t\u{E9}", "\u{E9}T\u{C9}");
+	bool e3 = unicode.equalFold("Stra\u{DF}e", "strasse");
+	bool e4 = unicode.equalFold("a", "ab");
+	bool e5 = unicode.equalFold("", "");
+	bool e6 = unicode.equalFold("\u{3A3}", "\u{3C2}");
+	bool e7 = unicode.equalFold("ab", "a");
+	fmt.println("eq {e1} {e2} {e3} {e4} {e5} {e6} {e7}");
+}
+`, expected: []string{"letters true true false true", "upper/lower true false true", "digit true true false", "space true true true false", "punct true true true true", "print true false true", "case U+0178 U+0100 U+00DF U+0101 U+0041 U+007A U+0031", "greek U+03A3 U+03C3 U+042F U+01C6 U+01C4", "fold U+0061 U+03C3 U+03C3 U+0073 U+00DF U+0031", "HÉLLO Ÿ WÖRLD àé hello σ", "bad 5 255 65", "empty 0", "fffd 4", "eq true true false false true true false"}},
 	{dir: "unicode_category", src: `import "std/unicode";
 import "std/fmt";
 func show(char c) { fmt.println("{c:U} {unicode.category(c).name()}"); }
@@ -20188,26 +20223,26 @@ func main() {
     mem.Fixed room = mem.fixed(store[..]);
     strings.Builder b = strings.builder(&room);
 
-    int n = conv.writeInt(&b, -42, 10, false)!!;
-    n += conv.writeInt(&b, 255, 16, true)!!;
+    int n = conv.writeInt(&b, -42, 10)!!;
+    n += conv.writeIntUpper(&b, 255, 16)!!;
     n += conv.writeFloat(&b, 0.1)!!;
     n += conv.writeFixed(&b, 2.5, 3)!!;
     n += conv.writeExp(&b, 1234.5, 2, false)!!;
     check(b.text() == "-42FF0.12.5001.23e+03", "the write functions append the text in order");
     check(n == len(b.text()), "they return the bytes they wrote");
-    let _, refused = conv.writeInt(&b, 1, 99, false);
+    let _, refused = conv.writeInt(&b, 1, 99);
     check(refused != null, "a bad base is refused");
 
     string a = conv.itoa(&room, -7)!!;
     string u = conv.itoa(&room, uint(18446744073709551615))!!;
     string f = conv.ftoa(&room, 1e21)!!;
     string g = conv.ftoa(&room, 0.1)!!;
-    string hex = conv.formatInt(&room, -255, 16, true)!!;
-    string bin = conv.formatInt(&room, 10, 2, false)!!;
+    string hex = conv.formatIntUpper(&room, -255, 16)!!;
+    string bin = conv.formatInt(&room, 10, 2)!!;
     string fx = conv.formatFixed(&room, 2.5, 2)!!;
     string ex = conv.formatExp(&room, 1500.0, 1, true)!!;
     check(hex == "-FF" && bin == "1010" && fx == "2.50" && ex == "1.5E+03", "formatInt, formatUint, formatFixed and formatExp return new strings in any base");
-    let _, badBase = conv.formatInt(&room, 1, 40, false);
+    let _, badBase = conv.formatInt(&room, 1, 40);
     check(badBase != null, "a base out of range is refused");
     check(a == "-7" && u == "18446744073709551615" && f == "1e+21" && g == "0.1", "itoa, utoa, ftoa and ftoa32 return new strings");
     mem.free(&room, a);
@@ -21263,20 +21298,20 @@ func main() {
     uint64 big = 18446744073709551615;
     float32 single = 0.1;
     float wide = 0.1;
-    conv.writeInt(&out, small, 10, false)!!;
+    conv.writeInt(&out, small, 10)!!;
     check(out.text() == "-100", "writeInt of an int8");
     out.reset();
-    conv.writeInt(&out, byteValue, 16, true)!!;
+    conv.writeIntUpper(&out, byteValue, 16)!!;
     check(out.text() == "C8", "writeInt of a uint8 in base 16");
     out.reset();
-    conv.writeInt(&out, big, 10, false)!!;
+    conv.writeInt(&out, big, 10)!!;
     check(out.text() == "18446744073709551615", "writeInt of a uint64");
     out.reset();
-    conv.writeInt(&out, -255, 16, false)!!;
+    conv.writeInt(&out, -255, 16)!!;
     check(out.text() == "-ff", "writeInt of an int");
     string a = conv.itoa(&arena, small)!!;
     string b = conv.itoa(&arena, byteValue)!!;
-    string c = conv.formatInt(&arena, int16(-32768), 2, false)!!;
+    string c = conv.formatInt(&arena, int16(-32768), 2)!!;
     check(a == "-100" && b == "200" && c == "-1000000000000000", "itoa and formatInt on other widths");
     out.reset();
     conv.writeFloat(&out, single)!!;

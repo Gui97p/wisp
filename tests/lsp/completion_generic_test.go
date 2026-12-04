@@ -418,8 +418,84 @@ func TestImportGoesToTheMainFileOfTheModule(t *testing.T) {
 	for want, files := range cases {
 		files["main.wsp"] = main
 		locations := c.openAs("main.wsp", files).definition()
-		if len(locations) != 1 || !strings.HasSuffix(locations[0].URI, want) {
-			t.Errorf("want %s, got %v", want, locations)
+		if len(locations) != 3 || !strings.HasSuffix(locations[0].URI, want) {
+			t.Errorf("want %s first of 3, got %v", want, locations)
+		}
+	}
+}
+
+func TestModuleOfSeveralFilesIsAFolder(t *testing.T) {
+	c := start(t)
+	files := map[string]string{
+		"lib/a.wsp": "/// The first part.\n\npublic func one() int => 1;\n",
+		"lib/b.wsp": "/// The second part.\n\npublic func two() int => 2;\n",
+	}
+	main := "import \"li¦b\";\n\nfunc main() {\n\tint a = lib.one();\n}\n"
+	files["main.wsp"] = main
+	got := c.openAs("main.wsp", files).hover()
+	if !strings.Contains(got, "Module folder") || strings.Contains(got, "Module file") || !strings.Contains(got, "a.wsp, b.wsp") || !strings.Contains(got, "The first part.") || !strings.Contains(got, "The second part.") {
+		t.Errorf("the hover of an import of a folder: %q", got)
+	}
+
+	files["main.wsp"] = "import \"lib\";\n\nfunc main() {\n\tint a = li¦b.one();\n}\n"
+	got = c.openAs("main.wsp", files).hover()
+	if !strings.Contains(got, "The first part.") || !strings.Contains(got, "The second part.") {
+		t.Errorf("the hover of a module name uses one file only: %q", got)
+	}
+
+	files["main.wsp"] = "import \"lib\";\n\nfunc main() {\n\tint a = lib.on¦e();\n}\n"
+	p := c.openAs("main.wsp", files)
+	if start, end := p.hoverRange(); end-start != len("one") {
+		t.Errorf("the hover of a call marks %d characters, want %d", end-start, len("one"))
+	}
+}
+
+func TestReferencesOfADeclaration(t *testing.T) {
+	c := start(t)
+	files := map[string]string{
+		"lib/lib.wsp": "public struct Box {\n\tpublic int size;\n}\npublic func (Box b) grow() int => b.size + 1;\npublic func twice(int x) int => x * 2;\n",
+		"main.wsp":    "import \"lib\";\n\nfunc local(int n) int => n;\n\nfunc main() {\n\tlib.Box b = lib.Box{size: 1};\n\tint a = lib.twice(b.size);\n\tint c = lib.twice(a) + local(a) + local(2);\n\tint d = b.grow();\n}\n",
+	}
+	cases := []struct {
+		file, text string
+		want       int
+	}{
+		{"main.wsp", "func lo¦cal", 3},
+		{"lib/lib.wsp", "func tw¦ice", 3},
+		{"main.wsp", "lib.tw¦ice(b.size)", 3},
+		{"lib/lib.wsp", "public int si¦ze", 4},
+		{"main.wsp", "b.si¦ze", 4},
+		{"lib/lib.wsp", "func (Box b) gr¦ow", 2},
+		{"lib/lib.wsp", "struct Bo¦x", 4},
+	}
+	for _, tc := range cases {
+		src := files[tc.file]
+		marker := strings.Replace(tc.text, "¦", "", 1)
+		at := strings.Index(src, marker)
+		if at < 0 {
+			t.Fatalf("%q not in %s", marker, tc.file)
+		}
+		cursor := at + strings.Index(tc.text, "¦")
+		withMark := map[string]string{}
+		for k, v := range files {
+			withMark[k] = v
+		}
+		withMark[tc.file] = src[:cursor] + "¦" + src[cursor:]
+		p := c.openAs(tc.file, withMark)
+		if got := p.references(); len(got) != tc.want {
+			t.Errorf("references at %q: want %d, got %d: %v", tc.text, tc.want, len(got), got)
+		}
+		defs := p.definition()
+		if len(defs) != 1 {
+			t.Errorf("definition at %q: got %v", tc.text, defs)
+		} else if declaration := strings.HasPrefix(tc.text, "func") || strings.HasPrefix(tc.text, "public") || strings.HasPrefix(tc.text, "struct"); declaration {
+			before := src[:cursor]
+			row := strings.Count(before, "\n")
+			col := cursor - (strings.LastIndex(before, "\n") + 1)
+			r := defs[0].Range
+			if int(r.Start.Line) != row || int(r.Start.Character) > col || int(r.End.Character) <= col {
+				t.Errorf("the definition at the name %q is %+v, which does not hold the cursor (line %d, column %d)", tc.text, r, row, col)
+			}
 		}
 	}
 }

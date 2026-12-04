@@ -104,6 +104,10 @@ func NewHandler() *protocol.Handler {
 		return locations, nil
 	}
 
+	handler.TextDocumentReferences = func(context *glsp.Context, params *protocol.ReferenceParams) ([]protocol.Location, error) {
+		return references(params.TextDocument.URI, params.Position, params.Context.IncludeDeclaration), nil
+	}
+
 	handler.TextDocumentImplementation = func(context *glsp.Context, params *protocol.ImplementationParams) (any, error) {
 		locations := implementation(params.TextDocument.URI, params.Position)
 		if len(locations) == 0 {

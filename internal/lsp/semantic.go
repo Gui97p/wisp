@@ -11,7 +11,7 @@ import (
 	protocol "github.com/tliron/glsp/protocol_3_16"
 )
 
-var semanticTokenTypes = []string{"property", "enumMember", "type", "typeParameter", "function", "method", "number", "keyword", "operator", "formatPlain", "formatBrace", "formatSpec"}
+var semanticTokenTypes = []string{"property", "enumMember", "type", "typeParameter", "function", "method", "number", "keyword", "operator", "formatPlain", "formatBrace", "formatSpec", "formatPrimitive"}
 
 const (
 	tokenProperty = iota
@@ -26,6 +26,7 @@ const (
 	tokenFormatPlain
 	tokenFormatBrace
 	tokenFormatSpec
+	tokenFormatPrimitive
 )
 
 type semanticToken struct {
@@ -220,11 +221,16 @@ func formatExprTokens(expr ast.Expression, info *analyser.Info, add func(ast.Pos
 				return true
 			}
 			line, col := e.Position()
+			if primitiveType(e.Value) {
+				word(line, col, len(e.Value), tokenFormatPrimitive)
+				return true
+			}
 			if sym := info.Idents[e]; sym != nil {
 				switch sym.Kind {
 				case analyser.FUNC:
 					word(line, col, len(e.Value), tokenFunction)
 				case analyser.TYPE, analyser.STRUCT:
+					word(line, col, len(e.Value), tokenType)
 				default:
 					word(line, col, len(e.Value), tokenFormatPlain)
 				}
@@ -242,6 +248,20 @@ func formatExprTokens(expr ast.Expression, info *analyser.Info, add func(ast.Pos
 			endLine, endCol := e.(ast.Expression).EndPosition()
 			if line == endLine {
 				word(line, col, endCol-col+1, tokenKeyword)
+			}
+		case *ast.ConvExpr:
+			ref := e.Type
+			if ref.Name == "" || ref.IsFunc || ref.Module != "" || len(ref.Layers) > 0 {
+				return true
+			}
+			line, col := e.Position()
+			if ref.Line != 0 {
+				line, col = ref.Line, ref.Col
+			}
+			if primitiveType(ref.Name) {
+				word(line, col, len(ref.Name), tokenFormatPrimitive)
+			} else {
+				word(line, col, len(ref.Name), tokenType)
 			}
 		case *ast.CallExpr:
 			if member, ok := e.Name.(*ast.MemberExpr); ok && info.MethodCalls[e] != nil {

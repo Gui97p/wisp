@@ -12,61 +12,76 @@ import (
 )
 
 func definition(uri protocol.DocumentUri, pos protocol.Position) []protocol.Location {
+	locations, isDeclaration := definitionTarget(uri, pos)
+	if isDeclaration && len(locations) == 1 {
+		path := uriToPath(uri)
+		if word := wordRange(fileBuffer[path], int(pos.Line)+1, int(pos.Character)+1); word != nil && word.End.Character > word.Start.Character {
+			return []protocol.Location{{URI: uri, Range: *word}}
+		}
+	}
+	return locations
+}
+
+func definitionTarget(uri protocol.DocumentUri, pos protocol.Position) ([]protocol.Location, bool) {
 	path := uriToPath(uri)
 	line := int(pos.Line) + 1
 	col := int(pos.Character) + 1
 
 	if locations := labelDefinition(path, pos, uri); len(locations) > 0 {
-		return locations
+		return locations, false
 	}
 
 	pa, err := analyseProject(path)
 	if err != nil || pa == nil {
-		return nil
+		return nil, false
 	}
 	m := pa.moduleOf(path)
 	if m == nil {
-		return nil
+		return nil, false
 	}
 
 	for _, d := range m.merged.Declarations {
 		if imp, ok := d.(*ast.ImportDecl); ok && m.declFiles[d] == path && contains(imp, line, col) {
-			return pa.moduleFile(imp.Path)
+			return pa.moduleFile(imp.Path), false
 		}
 	}
 
 	own := declarationsOf(m.merged, m.declFiles, path)
 
 	if hit := typeParamAt(own, line, col); hit != nil {
-		return typeParamLocation(path, hit)
+		return typeParamLocation(path, hit), false
 	}
 
 	if sym := nativeSymbolAt(m.info, path, line, col); sym != nil {
 		if loc := symbolLocation(sym); loc != nil {
-			return []protocol.Location{*loc}
+			return []protocol.Location{*loc}, false
 		}
 	}
 
 	if expr := exprInProgram(own, line, col); expr != nil {
 		if ref := exprTypeRef(expr); ref != nil && refContains(ref, line, col) {
 			if loc := symbolLocation(typeRefSymbol(ref, m.info, line, col)); loc != nil {
-				return []protocol.Location{*loc}
+				return []protocol.Location{*loc}, false
 			}
 		}
 		if locations := exprDefinition(pa, m, expr, line, col); len(locations) > 0 {
-			return locations
+			return locations, false
 		}
 	}
 
 	if ref := typeRefAt(own, line, col); ref != nil {
 		if ref.Module != "" && line == ref.Line && col >= ref.Col && col < ref.Col+len(ref.Module) {
-			return pa.moduleLocations(m, scopeFor(m.info, line, col), ref.Module)
+			return pa.moduleLocations(m, scopeFor(m.info, line, col), ref.Module), false
 		}
 		if loc := symbolLocation(typeRefSymbol(ref, m.info, line, col)); loc != nil {
-			return []protocol.Location{*loc}
+			return []protocol.Location{*loc}, false
 		}
 	}
-	return nil
+
+	if loc := declarationAt(m, own, path, line, col); loc != nil {
+		return []protocol.Location{*loc}, true
+	}
+	return nil, false
 }
 
 func (pa *projectAnalysis) moduleOf(path string) *moduleAnalysis {
@@ -95,7 +110,14 @@ func (pa *projectAnalysis) moduleFile(modulePath string) []protocol.Location {
 	if target == nil || len(target.mod.FilePaths) == 0 {
 		return nil
 	}
-	return []protocol.Location{pointLocation(target.mod.PrimaryFile(), 1, 1)}
+	primary := target.mod.PrimaryFile()
+	locations := []protocol.Location{pointLocation(primary, 1, 1)}
+	for _, file := range target.mod.NonTestFiles() {
+		if file != primary {
+			locations = append(locations, pointLocation(file, 1, 1))
+		}
+	}
+	return locations
 }
 
 func (pa *projectAnalysis) moduleLocations(m *moduleAnalysis, scope *analyser.Scope, name string) []protocol.Location {

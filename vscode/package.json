@@ -142,6 +142,10 @@
             {
                 "id": "formatSpec",
                 "description": "The spec of a placeholder in a format string, such as :08.2f in {total:08.2f}."
+            },
+            {
+                "id": "formatPrimitive",
+                "description": "A built-in type inside the braces of a format string, such as char in {char(x)}."
             }
         ],
         "semanticTokenScopes": [
@@ -183,6 +187,9 @@
                     ],
                     "formatSpec": [
                         "constant.character.escape.wisp"
+                    ],
+                    "formatPrimitive": [
+                        "storage.type.primitive.wisp"
                     ]
                 }
             }

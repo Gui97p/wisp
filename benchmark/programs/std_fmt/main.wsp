@@ -10,7 +10,7 @@ func main() {
 	strings.Builder line;
 	for i in 1..=ROUNDS {
 		line.reset();
-		conv.writeInt(&line, i * 7919 - 1000000, 10, false)!!;
+		conv.writeInt(&line, i * 7919 - 1000000, 10)!!;
 		width += line.len();
 		sum += conv.atoi(line.text())!!;
 	}
