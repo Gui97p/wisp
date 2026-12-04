@@ -14,9 +14,20 @@ const (
 )
 
 const rangeSource = `
+/// Something that gives its values one at a time: next returns the next one, and null when there are no more.
+/// What for walks has to declare it, and the functions that take an iterator ask for it.
+public interface Iterator<T> {
+	func next() ?T;
+}
+
+/// A type that makes an iterator when asked: the declaration says it has an iter() that gives an Iterator<T>, and
+/// then for can walk a value of the type directly.
+public interface Iterable<T> {
+}
+
 /// The values from start up to end, counting by one: end is left out for start..end and included for start..=end.
 /// Give it another step with step.
-public struct Range<T> {
+public struct Range<T> implements Iterable<T> {
 	public T start;
 	public T end;
 	internal int by;
@@ -24,7 +35,7 @@ public struct Range<T> {
 }
 
 /// Walks a range once: what for gives when it takes a range.
-public struct RangeIter<T> {
+public struct RangeIter<T> implements Iterator<T> {
 	internal T cur;
 	internal T end;
 	internal int by;
@@ -157,9 +168,13 @@ func (a *Analyser) registerRange() {
 	}
 
 	for _, d := range program.Declarations {
-		if sd, ok := d.(*ast.StructDecl); ok {
-			g := &GenericDecl{Name: sd.Name, File: rangeFile, Scope: a.universe, Params: sd.TypeParams, Struct: sd, Exported: true}
-			define(sd.Name, STRUCT, g, sd.Doc)
+		switch decl := d.(type) {
+		case *ast.StructDecl:
+			g := &GenericDecl{Name: decl.Name, File: rangeFile, Scope: a.universe, Params: decl.TypeParams, Struct: decl, Exported: true}
+			define(decl.Name, STRUCT, g, decl.Doc)
+		case *ast.InterfaceDecl:
+			g := &GenericDecl{Name: decl.Name, File: rangeFile, Scope: a.universe, Params: decl.TypeParams, Interface: decl, Exported: true}
+			define(decl.Name, INTERFACE, g, decl.Doc)
 		}
 	}
 

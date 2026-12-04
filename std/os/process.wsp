@@ -12,16 +12,12 @@ public inline func args() []string => sys.args();
 
 /// An iterator over the environment variables. Get one from `environ`, read it
 /// with `next` and call `close` when done.
-public struct Environ {
+public struct Environ implements Iterator<Variable> {
 	sys.Env state;
 }
 
 /// Starts an iteration over the environment variables of the process.
-public func environ() Environ {
-	Environ e;
-	sys.envOpen(&e.state);
-	return e;
-}
+public func environ() Environ e => sys.envOpen(&e.state);
 
 /// One environment variable. Both strings point into the environment and must
 /// not be freed.

@@ -58,7 +58,7 @@ public struct Cut {
 /// Walks the pieces of a string between separators, from the left. Make one with
 /// `splitter` or `tokens` and call `next` until it returns null. Pieces are slices
 /// of the original string and nothing is allocated.
-public struct Splitter {
+public struct Splitter implements Iterator<string> {
 	string s, sep;
 	bool done, skipEmpty;
 }

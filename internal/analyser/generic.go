@@ -840,7 +840,40 @@ func (a *Analyser) inferTypeArgs(expr *ast.CallExpr, g *GenericDecl, argTypes []
 			return false
 		}
 	}
+	a.inferFromConstraints(g, bound)
 	return true
+}
+
+func (a *Analyser) inferFromConstraints(g *GenericDecl, bound []*TypeValue) {
+	for i, param := range g.Params {
+		c := param.Constraint
+		if param.Const || c == nil || c.Kind != ast.ConstraintType || c.Type == nil || len(c.Type.Args) == 0 {
+			continue
+		}
+		if i >= len(bound) || bound[i] == nil || bound[i].Type == nil {
+			continue
+		}
+		set := implSetOf(bound[i].Type)
+		if set == nil {
+			continue
+		}
+		set.ensure()
+		symbol, found := a.lookupType(g.Scope, c.Type.Module, c.Type.Name)
+		if !found || symbol.Generic == nil {
+			continue
+		}
+		for _, declared := range set.declared {
+			if declared.Instance == nil || declared.Instance.Decl != symbol.Generic {
+				continue
+			}
+			for k, arg := range c.Type.Args {
+				if k < len(declared.Instance.Args) && arg.Type != nil && declared.Instance.Args[k].Value == nil {
+					a.unify(g, *arg.Type, declared.Instance.Args[k].Type, bound)
+				}
+			}
+			break
+		}
+	}
 }
 
 func (a *Analyser) inferTypeArgsPass(expr *ast.CallExpr, fd *ast.FuncDecl, g *GenericDecl, argTypes []Type, bound []*TypeValue, untyped bool) bool {

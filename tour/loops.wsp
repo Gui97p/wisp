@@ -188,12 +188,14 @@ func rangeValues() {
 // 7. Your own iterators
 // ---------------------------------------------------------------------------
 //
-// Anything with a `next() ?T` method can be walked by `for`: it gives the items
-// until it answers null. When `next` can fail, `next() !?T`, the `for` takes a
+// A type that declares `implements Iterator<T>` and has a `next() ?T` method can
+// be walked by `for`: it gives the items until it answers null. The declaration
+// is what says the type is an iterator, and it is what the functions that take
+// one, such as the adapters of `std/iter`, ask for. When `next` can fail, `next() !?T`, the `for` takes a
 // `!` after the iterator, `for item in reader! { ... }`, and an error leaves the
 // function like any other `!`. `!!` stops the program instead.
 
-struct Countdown {
+struct Countdown implements Iterator<int> {
 	int left;
 }
 

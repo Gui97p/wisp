@@ -455,8 +455,12 @@ func (a *Analyser) satisfiesInterface(t Type, i *InterfaceType) string {
 	return ""
 }
 
+func isBuiltinIterator(i *InterfaceType) bool {
+	return i.Instance != nil && i.Instance.Decl != nil && i.Instance.Decl.File == rangeFile && i.Instance.Decl.Name == "Iterator"
+}
+
 func copiedStateProblem(t Type, i *InterfaceType) string {
-	if _, isPointer := t.(PointerType); isPointer {
+	if _, isPointer := t.(PointerType); isPointer || isBuiltinIterator(i) {
 		return ""
 	}
 	st, isStruct := underlyingOf(t).(*StructType)

@@ -127,8 +127,7 @@ public func split(mem.Allocator a, string s, string sep) ![]string {
 
 	[]string parts = mem.make<string>(a, n)!;
 	Splitter it = splitter(s, sep);
-	int at;
-	for piece in &it {
+	int at; for piece in &it {
 		parts[at] = piece;
 		at++;
 	}

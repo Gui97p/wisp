@@ -6,7 +6,7 @@ import "std/mem";
 ///
 /// The zero value is an empty set that is ready to use, and it takes its memory
 /// from the heap.
-public struct Set<Hashable T> {
+public struct Set<Hashable T> implements Iterable<T> {
 	Map<T, byte> inner;
 }
 

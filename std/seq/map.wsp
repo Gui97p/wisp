@@ -13,7 +13,7 @@ import "std/slices";
 ///
 /// The zero value is an empty map that is ready to use, and it takes its memory
 /// from `parent`, or from the heap when that is null.
-public struct Map<Hashable K, V> {
+public struct Map<Hashable K, V> implements Iterable<Entry<K, V>> {
 	?mem.Allocator parent;
 	[]Entry<K, V> entries;
 	[]int32 index;
@@ -158,7 +158,7 @@ public func (*Map<K, V> m) clone() !Map<K, V> cm {
 
 /// Walks the entries of a map in the order they were added. It comes from
 /// `iter`, and `for e in m` uses it.
-public struct MapIter<K, V> {
+public struct MapIter<K, V> implements Iterator<Entry<K, V>> {
 	[]Entry<K, V> entries;
 	int at;
 }
@@ -174,7 +174,7 @@ public func (*MapIter<K, V> it) next() ?Entry<K, V> _ {
 }
 
 /// Walks the keys of a map in the order they were added. It comes from `keys`.
-public struct KeyIter<K, V> {
+public struct KeyIter<K, V> implements Iterator<K> {
 	[]Entry<K, V> entries;
 	int at;
 }
@@ -191,7 +191,7 @@ public func (*KeyIter<K, V> it) next() ?K _ {
 
 /// Walks the values of a map in the order their keys were added. It comes from
 /// `values`.
-public struct ValueIter<K, V> {
+public struct ValueIter<K, V> implements Iterator<V> {
 	[]Entry<K, V> entries;
 	int at;
 }

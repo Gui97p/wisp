@@ -129,7 +129,7 @@ public func count(string s) int n {
 }
 
 /// The characters of a string, one at a time. `for c in utf8.chars(s)` walks them.
-public struct Chars {
+public struct Chars implements Iterator<char> {
 	string s;
 	int at;
 }
@@ -145,7 +145,7 @@ public func (*Chars c) next() ?char {
 
 /// The characters of a string with the offset where each one starts.
 /// `for item in utf8.charIndices(s)` walks them.
-public struct CharIndices {
+public struct CharIndices implements Iterator<Item> {
 	string s;
 	int at;
 }

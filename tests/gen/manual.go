@@ -10662,7 +10662,7 @@ func (*Countdown c) next() !?int {
     return c.left;
 }
 
-struct Wrapper {
+struct Wrapper implements Iterable<int> {
     Countdown inner;
 }
 
@@ -15561,7 +15561,7 @@ func main() {
 }
 `, expected: []string{"a switch returned as an interface converts each case", "a switch returned as an optional interface converts each case", "a switch returned as an optional enum takes dotted variants and null", "a block takes the declared type for its dotted yields", "an assignment gives the switch its target type"}},
 
-	{dir: "for_in_iterators", src: `struct Count { int n; int max; }
+	{dir: "for_in_iterators", src: `struct Count implements Iterator<int> { int n; int max; }
 
 func (*Count c) next() ?int {
     if c.n >= c.max {
@@ -15571,7 +15571,7 @@ func (*Count c) next() ?int {
     return c.n;
 }
 
-struct Bag { [3]int items; }
+struct Bag implements Iterable<int> { [3]int items; }
 
 func (*Bag b) iter() Count {
     return Count{n: 0, max: 3};

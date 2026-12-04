@@ -325,6 +325,9 @@ func (a *Analyser) verifyImpl(set *ImplSet) {
 
 	for _, entry := range set.explicit {
 		problems := a.methodProblems(set.typ, entry.iface)
+		if isBuiltinIterable(entry.iface) {
+			problems = append(problems, iterableProblems(set.typ, entry.iface)...)
+		}
 		if entry.iface.Exported && typeExported(set.typ) {
 			methods := MethodsOf(set.typ)
 			for _, want := range entry.iface.AllMethods() {

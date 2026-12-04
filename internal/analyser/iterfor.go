@@ -2,6 +2,7 @@ package analyser
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/Gui97p/wisp/internal/ast"
 )
@@ -86,12 +87,25 @@ func (a *Analyser) lowerIteratorFor(stmt *ast.ForStmt, rangeType Type, source as
 		if !walkable(iter.Returns[0]) {
 			return false
 		}
+		if !declaresIterable(rangeType) {
+			a.errorf(stmt.Range, "%s is not iterable: it has iter() but does not declare that it is", rangeType.String()).
+				WithHelp("add `implements Iterable<%s>` to its declaration, or walk what iter() gives", iterableElementText(iter.Returns[0]))
+			a.emptyLowering(stmt)
+			return true
+		}
 		iterType = iter.Returns[0]
 		call := &ast.CallExpr{Name: &ast.MemberExpr{Object: source, Field: "iter"}}
 		a.at(source, call)
 		a.at(source, call.Name)
 		source = call
 		direct = false
+	}
+
+	if !failingNext(iterType) && !declaresIterator(iterType) {
+		a.errorf(stmt.Range, "%s has next() but does not declare that it is an iterator", iterType.String()).
+			WithHelp("add `implements Iterator<%s>` to its declaration", iteratorElementText(iterType))
+		a.emptyLowering(stmt)
+		return true
 	}
 
 	fails := failingNext(iterType)
@@ -270,4 +284,71 @@ func (a *Analyser) pointerWalk(stmt *ast.ForStmt, source ast.Expression, deref b
 	a.synthetic(stmt, outer)
 	stmt.Lowered = outer
 	return true
+}
+
+func declaresIterator(t Type) bool {
+	set := implSetOf(t)
+	if set == nil {
+		return false
+	}
+	set.ensure()
+	return slices.ContainsFunc(set.declared, isBuiltinIterator)
+}
+
+func iteratorElementText(t Type) string {
+	if next, ok := iteratorNext(t); ok {
+		if element, isOptional := optionalElement(next.Returns[0]); isOptional {
+			return TypeText(element)
+		}
+	}
+	return "T"
+}
+
+func isBuiltinIterable(i *InterfaceType) bool {
+	return i.Instance != nil && i.Instance.Decl != nil && i.Instance.Decl.File == rangeFile && i.Instance.Decl.Name == "Iterable"
+}
+
+func declaresIterable(t Type) bool {
+	set := implSetOf(t)
+	if set == nil {
+		return false
+	}
+	set.ensure()
+	for _, declared := range set.declared {
+		if isBuiltinIterable(declared) {
+			return true
+		}
+	}
+	return false
+}
+
+func nextElement(t Type) (Type, bool) {
+	next := MethodsOf(t)["next"]
+	if next == nil || len(next.Params) != 0 || len(next.Returns) != 1 {
+		return nil, false
+	}
+	return optionalElement(next.Returns[0])
+}
+
+func iterableProblems(t Type, i *InterfaceType) []string {
+	iter := MethodsOf(t)["iter"]
+	if iter == nil || len(iter.Params) != 0 || len(iter.Returns) != 1 {
+		return []string{"it needs a method iter() that gives an iterator"}
+	}
+	made := iter.Returns[0]
+	if !declaresIterator(made) && !failingNext(made) {
+		return []string{fmt.Sprintf("iter() gives %s, which does not declare Iterator<T>", TypeText(made))}
+	}
+	element, ok := nextElement(made)
+	if ok && len(i.Instance.Args) == 1 && i.Instance.Args[0].Type != nil && !element.Equals(i.Instance.Args[0].Type) {
+		return []string{fmt.Sprintf("iter() gives an iterator of %s, and the declaration says Iterable<%s>", TypeText(element), TypeText(i.Instance.Args[0].Type))}
+	}
+	return nil
+}
+
+func iterableElementText(t Type) string {
+	if element, ok := nextElement(t); ok {
+		return TypeText(element)
+	}
+	return "T"
 }

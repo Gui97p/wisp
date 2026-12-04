@@ -13,7 +13,7 @@ import "std/mem";
 ///
 /// The zero value is an empty list that is ready to use, and it takes its
 /// memory from `parent`, or from the heap when that is null.
-public struct Vec<T> {
+public struct Vec<T> implements Iterable<T> {
 	public []T items;
 	?mem.Allocator parent;
 	int cap;
@@ -147,7 +147,7 @@ public func (*Vec<T> l) take() []T {
 /// Walks the elements of a `Vec` from the first to the last. Get one from `iter`,
 /// or let `for` do it. It keeps the elements the list had when it was made, so
 /// adding to the list while walking it is not seen, and may move the elements.
-public struct VecIter<T> {
+public struct VecIter<T> implements Iterator<T> {
 	[]T items;
 	int at;
 }

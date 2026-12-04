@@ -43,7 +43,7 @@ public func<windows> isAbs(string p) bool {
 public inline func<!windows> isAbs(string p) bool => len(p) > 0 && p[0] == '/';
 
 /// An iterator over the elements of a path, made by `elements`.
-public struct Elements {
+public struct Elements implements Iterator<string> {
 	string rest;
 }
 
