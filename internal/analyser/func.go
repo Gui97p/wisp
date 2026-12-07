@@ -2,6 +2,8 @@ package analyser
 
 import "github.com/Gui97p/wisp/internal/ast"
 
+var SkipBody func(file string) bool
+
 func (a *Analyser) registerFuncSignatures() {
 	for _, d := range a.program.Declarations {
 		a.currentFile = a.declFiles[d]
@@ -86,6 +88,9 @@ func (a *Analyser) checkFuncBodies() {
 		a.currentFile = a.declFiles[d]
 		fd, ok := d.(*ast.FuncDecl)
 		if !ok || isGenericDecl(fd) || fd.Instance != "" {
+			continue
+		}
+		if SkipBody != nil && SkipBody(a.currentFile) {
 			continue
 		}
 		if fd.Body != nil {

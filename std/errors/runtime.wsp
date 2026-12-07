@@ -44,6 +44,17 @@ int cursor;
 #format
 public inline func errorf(Here at, string format, ...args) Error => annotate(at, format, args...);
 
+/// Makes an error of a kind with a message written at run time:
+/// `errors.kindf(Config.BadValue, "bad value {raw}")` is the short way to write
+/// `errors.annotate(error(Config.BadValue), "bad value {raw}")`. `kind` is a
+/// member of any enum and must be a constant, such as `Config.BadValue`, because
+/// an error is a constant record of its kind. The message is cut
+/// at 256 bytes, and the error is valid until 8 more like it are made: to keep
+/// one longer, use `keep`. For a message with no value in it, `error(kind,
+/// "text")` needs no call.
+#format
+public inline func kindf<Enum E>(const E kind, string format, ...args) Error => annotate(error(kind), format, args...);
+
 /// Gives an error a message written at run time and keeps its kind and the place
 /// it was raised: `errors.annotate(e, "loading {path}: {e}")` says more about
 /// `e`, and `errors.annotate(error(Kind.NotFound), "no file {path}")` makes an
@@ -78,7 +89,7 @@ public func keep(mem.Allocator a, Error e) Error {
 		file: from.file,
 		line: from.line,
 		message: string(text[..shown]),
-		block: string((text + shown)[..len(from.block)])
+		block: string((text + shown)[..len(from.block)]),
 	};
 	return error(to);
 }

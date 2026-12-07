@@ -111,7 +111,41 @@ func searching() {
 	?strings.Cut pair = strings.cut("key=value", "=");  // before "key", after "value"
 }
 
+// ---------------------------------------------------------------------------
+// 5. Making new text
+// ---------------------------------------------------------------------------
+//
+// A string is never changed in place, so everything that builds one takes an
+// allocator and gives back a new string that the caller frees, or leaves to an
+// arena. `concat` joins any number of parts, `join` and `split` go between one
+// string and a slice of them, `rep` repeats and `replace` swaps a piece, with a
+// count of how many to swap, `-1` for all. A `Builder` is the same for text that
+// is made in steps: it grows as you write to it, `text()` looks at what is there
+// and `take()` hands the result over.
+
+func building() ! {
+	string joined = strings.concat(mem.heap, "a", "b", "c")!;  // "abc"
+	[]string parts = strings.split(mem.heap, "x,y,z", ",")!;  // "x", "y", "z"
+	string dashed = strings.join(mem.heap, parts, "-")!;  // "x-y-z"
+	defer mem.free(mem.heap, joined, parts, dashed);
+
+	string repeated = strings.rep(mem.heap, "ab", 3)!;  // "ababab"
+	string all = strings.replace(mem.heap, "a-b-a", "a", "X", -1)!;  // "X-b-X"
+	string first = strings.replace(mem.heap, "a-b-a", "a", "X", 1)!;  // "X-b-a"
+	defer mem.free(mem.heap, repeated, all, first);
+
+	strings.Builder b = strings.builder(mem.heap);
+	defer b.release();
+	b.write([]byte("hello "))!;
+	b.writeChar('é')!;
+	string looking = b.text();  // "hello é"
+	int size = b.len();  // 8, bytes
+	string result = b.take();  // "hello é", and the Builder is empty again
+	mem.free(mem.heap, result);
+}
+
 public func demo() ! {
+	building()!;
 	counting();
 	classes();
 	cases()!;

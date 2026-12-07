@@ -36,7 +36,6 @@ func scalarKind(k reflect.Kind) bool {
 	return k != reflect.Pointer && k != reflect.Interface && k != reflect.Struct && k != reflect.Slice && k != reflect.Map && k != reflect.Array
 }
 
-
 type CloneOptions struct {
 	Replace func(Node) (Node, bool)
 	At      *Position

@@ -1,0 +1,75 @@
+#standalone
+// The helpers of std/testing, one test each. A test is a function marked
+// `#test("name")` that ends in `testing.finish()!`: it fails with the first error
+// it meets, and `finish` also fails when memory taken from `testing.allocator()`
+// was not given back. `wisp test` runs them all and prints what failed.
+//
+// None of these tests needs a module of its own: they check plain values.
+
+import "std/errors";
+import "std/mem";
+import "std/strings";
+import "std/testing";
+
+#test("expect checks a condition and prints the message when it is false")
+func condition() ! {
+	int total = 2 + 3;
+	testing.expect(total == 5, "total is {total}")!;
+	testing.finish()!;
+}
+
+#test("expectEqual compares values of one type")
+func equal() ! {
+	testing.expectEqual(4, 2 * 2)!;
+	testing.expectEqual('a', 'a')!;
+	testing.expectEqual(true, 3 > 2)!;
+	testing.finish()!;
+}
+
+#test("expectEqualStrings and expectEqualSlices compare what they hold")
+func contents() ! {
+	testing.expectEqualStrings("wisp", strings.trimSpace("  wisp "))!;
+	[3]int want = [3]int{1, 2, 3};
+	[3]int got = [3]int{1, 2, 3};
+	testing.expectEqualSlices([]int(want), []int(got))!;
+	testing.finish()!;
+}
+
+#test("expectApprox allows a tolerance for floats")
+func approx() ! {
+	testing.expectApprox(0.3, 0.1 + 0.2, 0.0001)!;
+	testing.finish()!;
+}
+
+#test("expectNull and expectNotNull look at an optional")
+func optionals() ! {
+	?int nothing = null;
+	?int something = 7;
+	testing.expectNull(nothing)!;
+	testing.expectNotNull(something)!;
+	testing.finish()!;
+}
+
+func lookup(int key) !int {
+	if key == 0 => fail error(errors.Kind.NotFound, "nothing here");
+	return key * 2;
+}
+
+#test("expectKind and expectNoError look at an error")
+func errorsSeen() ! {
+	let _, missing = lookup(0);
+	testing.expectKind(missing, errors.Kind.NotFound)!;
+	let value, fine = lookup(4);
+	testing.expectNoError(fine)!;
+	testing.expectEqual(8, value)!;
+	testing.finish()!;
+}
+
+#test("the allocator of a test reports memory that was not freed")
+func allocation() ! {
+	[]int items = mem.make<int>(testing.allocator(), 8)!;
+	items[0] = 1;
+	testing.expectEqual(1, items[0])!;
+	mem.free(testing.allocator(), items);
+	testing.finish()!;
+}

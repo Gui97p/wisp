@@ -707,6 +707,9 @@ func (a *Analyser) drainInstances() {
 }
 
 func (a *Analyser) checkInstanceBody(p pendingBody) {
+	if SkipBody != nil && p.gen != nil && SkipBody(p.gen.File) {
+		return
+	}
 	if p.depth > maxInstanceDepth {
 		savedFile := a.currentFile
 		a.currentFile = p.file

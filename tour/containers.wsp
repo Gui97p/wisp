@@ -12,6 +12,7 @@
 // line gives.
 
 import "std/cmp";
+import "std/hash";
 import "std/mem";
 import "std/seq";
 import "std/slices";
@@ -136,10 +137,46 @@ func ordering() {
 	cmp.Ordering tie = b.then(cmp.compare(1, 2));  // .Less, since the first was a tie
 }
 
+// ---------------------------------------------------------------------------
+// 6. Your own keys
+// ---------------------------------------------------------------------------
+//
+// Integers, strings, enums and pointers are hashed by `std/hash`. A struct is a
+// `Hashable` key when it has two methods: `eq`, which says when two keys are the
+// same, and `hash`, which gives the same number to keys that are the same.
+// `hash.combine` joins the hashes of the fields, in order. `hash.bytes` hashes a
+// run of bytes, which is what a string uses.
+
+struct Point {
+	int x;
+	int y;
+}
+
+func (Point p) hash() uint64 => hash.combine(hash.of(p.x), hash.of(p.y));
+
+func (Point p) eq(Point q) bool => p.x == q.x && p.y == q.y;
+
+func keys() ! {
+	Point a = .{x: 1, y: 2};
+	Point b = .{x: 1, y: 2};
+	Point c = .{x: 2, y: 1};
+	bool same = hash.of(a) == hash.of(b);  // true
+	bool other = hash.of(a) == hash.of(c);  // false, `combine` cares about the order
+
+	seq.Map<Point, string> m = seq.map<Point, string>(mem.heap);
+	defer m.release();
+	m.set(a, "first")!;
+	m.set(c, "second")!;
+	m.set(b, "again")!;  // a and b are the same key
+	int count = m.len();  // 2
+	?string found = m.get(b);  // "again"
+}
+
 public func demo() ! {
 	lists()!;
 	tables()!;
 	groups()!;
 	slicing();
 	ordering();
+	keys()!;
 }

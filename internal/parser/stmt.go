@@ -575,7 +575,8 @@ func (p *Parser) parseSwitchStatement() ast.Statement {
 	}
 
 	if first && !p.atDefaultArm() {
-		p.errorf("a match needs at least one arm: `value => statement;`, or `_ => statement;` for everything")
+		p.errorAt(ast.Position{Line: line, Col: col, EndLine: line, EndCol: col + len("match") - 1}, "a match needs at least one arm: `value => statement;`, or `_ => statement;` for everything")
+		p.synchronize()
 		return nil
 	}
 

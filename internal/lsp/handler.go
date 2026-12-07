@@ -3,6 +3,7 @@ package lsp
 import (
 	"path/filepath"
 
+	"github.com/Gui97p/wisp/internal/analyser"
 	"github.com/Gui97p/wisp/internal/module"
 	"github.com/Gui97p/wisp/internal/version"
 	"github.com/tliron/glsp"
@@ -18,6 +19,7 @@ var fileBuffer = map[string][]byte{}
 func NewHandler() *protocol.Handler {
 	handler := &protocol.Handler{}
 	module.ConfigureTests(true)
+	analyser.SkipBody = skipStdBody
 
 	handler.Initialize = func(context *glsp.Context, params *protocol.InitializeParams) (any, error) {
 		capabilities := handler.CreateServerCapabilities()

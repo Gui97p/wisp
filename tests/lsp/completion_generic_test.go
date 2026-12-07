@@ -502,23 +502,26 @@ func TestReferencesOfADeclaration(t *testing.T) {
 func TestReferencesOfVariantsTypeParametersAndLabels(t *testing.T) {
 	c := start(t)
 	files := map[string]string{
-		"lib/lib.wsp": "public enum Shape {\n\tCircle { int r };\n\tNone;\n}\npublic func id<T>(T x) T => x;\npublic func area(Shape s) int => match s {\n\t.Circle => 1;\n\t.None => 0;\n};\n",
-		"main.wsp":    "import \"lib\";\n\nfunc main() {\n\tlib.Shape a = lib.Shape.Circle{r: 2};\n\tlib.Shape b = lib.Shape.None;\n\tint n = lib.id<int>(3);\n\t#loop for i in 0..3 {\n\t\tif i == 1 => continue #loop;\n\t}\n}\n",
+		"lib/lib.wsp": "public enum Shape {\n\tCircle { int r };\n\tNone;\n}\npublic func id<T>(T x) T => x;\npublic func area(Shape s) int => match s {\n\t.Circle |c| => c.r;\n\t.None => 0;\n};\n",
+		"main.wsp":    "import \"lib\";\n\nfunc main() {\n\tlib.Shape a = lib.Shape.Circle{r: 2};\n\tlib.Shape b = lib.Shape.None;\n\tint n = lib.id<int>(3);\n\tint k = lib.id(n);\n\t#loop for i in 0..3 {\n\t\tif i == 1 => continue #loop;\n\t}\n}\n",
 	}
 	cases := []struct {
 		file, text string
 		want       int
 	}{
 		{"lib/lib.wsp", "Circ¦le {", 3},
-		{"lib/lib.wsp", ".Circ¦le =>", 3},
+		{"lib/lib.wsp", ".Circ¦le |c|", 3},
 		{"main.wsp", "Shape.Circ¦le{", 3},
 		{"lib/lib.wsp", "No¦ne;", 3},
 		{"main.wsp", "Shape.No¦ne", 3},
 		{"lib/lib.wsp", "id<¦T>", 3},
 		{"lib/lib.wsp", "(¦T x)", 3},
-		{"lib/lib.wsp", "func i¦d<T>", 2},
-		{"main.wsp", "import \"li¦b\"", 6},
-		{"main.wsp", "li¦b.Shape a", 6},
+		{"lib/lib.wsp", "func i¦d<T>", 3},
+		{"lib/lib.wsp", "{ int ¦r }", 3},
+		{"lib/lib.wsp", "c.¦r;", 3},
+		{"main.wsp", "{¦r: 2}", 3},
+		{"main.wsp", "import \"li¦b\"", 7},
+		{"main.wsp", "li¦b.Shape a", 7},
 		{"main.wsp", "#lo¦op for", 2},
 		{"main.wsp", "continue #lo¦op", 2},
 	}

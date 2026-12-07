@@ -2,6 +2,7 @@ package lsp
 
 import (
 	"fmt"
+	"os"
 	"reflect"
 	"strings"
 
@@ -25,6 +26,12 @@ func declarationAt(m *moduleAnalysis, own *ast.Program, path string, line, col i
 				continue
 			}
 			for _, member := range d.Members {
+				for i := range member.Fields {
+					if paramContains(&member.Fields[i], line, col) {
+						loc := pointLocation(path, member.Fields[i].Line, member.Fields[i].Col)
+						return &loc
+					}
+				}
 				if positionContains(ast.Position{Line: member.Line, Col: member.Col, EndLine: member.EndLine, EndCol: member.EndCol}, line, col) {
 					loc := pointLocation(path, member.Line, member.Col)
 					return &loc
@@ -99,8 +106,8 @@ func references(uri protocol.DocumentUri, pos protocol.Position, includeDeclarat
 		if nameAt := declNameAt(pa, file, line, col); nameAt != nil {
 			line, col = nameAt.Line, nameAt.Col
 		}
-		if lines, ok := bufferLines(file); ok && line <= len(lines) {
-			if word := wordRange(fileBuffer[file], line, col); word != nil && word.End.Character > word.Start.Character {
+		if lines := fileLines(file); line <= len(lines) {
+			if word := wordRange([]byte(strings.Join(lines, "\n")), line, col); word != nil && word.End.Character > word.Start.Character {
 				length = int(word.End.Character - word.Start.Character)
 				col = int(word.Start.Character) + 1
 			}
@@ -133,7 +140,8 @@ func references(uri protocol.DocumentUri, pos protocol.Position, includeDeclarat
 						}
 						if !e.Synthetic && !skip[e] {
 							line, col := e.Position()
-							hits(mm, e, line, col, len(e.Value), file)
+							col, length := identSpan(file, line, col, e.Value)
+							hits(mm, e, line, col, length, file)
 						}
 					case *ast.CallExpr:
 						if g, ok := e.Generic.(*ast.GenericExpr); ok {
@@ -168,6 +176,13 @@ func references(uri protocol.DocumentUri, pos protocol.Position, includeDeclarat
 							}
 							if defs := pa.variant(v); len(defs) > 0 && sameStart(defs[0], target) {
 								add(file, line, nameCol, len(v.Variant.Name))
+							}
+							for i, at := range e.KeyAt {
+								if i < len(e.Keys) && v.Variant.Payload != nil {
+									if defs := pa.structField(v.Variant.Payload, e.Keys[i]); len(defs) > 0 && sameStart(defs[0], target) {
+										add(file, at.Line, at.Col, len(e.Keys[i]))
+									}
+								}
 							}
 							return
 						}
@@ -308,6 +323,12 @@ func moduleReferences(m *moduleAnalysis, own *ast.Program, path string, line, co
 					add(l, c, len(alias))
 				}
 			}
+			if ident, ok := expr.(*ast.IdentLiteral); ok && !ident.Synthetic && ident.Value != alias {
+				l, c := ident.Position()
+				if lines := fileLines(path); l >= 1 && l <= len(lines) && c >= 1 && c <= len(lines[l-1]) && strings.HasPrefix(lines[l-1][c-1:], alias+".") {
+					add(l, c, len(alias))
+				}
+			}
 			if ident, ok := expr.(*ast.IdentLiteral); ok && !ident.Synthetic && ident.Value == alias {
 				if sym := m.info.Idents[ident]; sym != nil && sym.Kind == analyser.MODULE {
 					l, c := ident.Position()
@@ -326,4 +347,35 @@ func moduleReferences(m *moduleAnalysis, own *ast.Program, path string, line, co
 
 func isWordByte(c byte) bool {
 	return c == '_' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= 0x80
+}
+
+func fileLines(file string) []string {
+	if src, ok := fileBuffer[file]; ok {
+		return splitLines(src)
+	}
+	if data, err := os.ReadFile(file); err == nil {
+		return splitLines(data)
+	}
+	return nil
+}
+
+func identSpan(file string, line, col int, value string) (int, int) {
+	lines := fileLines(file)
+	if line < 1 || line > len(lines) || col < 1 || col > len(lines[line-1]) {
+		return col, len(value)
+	}
+	text := lines[line-1]
+	if strings.HasPrefix(text[col-1:], value) {
+		return col, len(value)
+	}
+	end := col - 1
+	for end < len(text) && (isIdentByte(text[end]) || text[end] == '.') {
+		end++
+	}
+	segment := text[col-1 : end]
+	dot := strings.LastIndexByte(segment, '.')
+	if dot < 0 || dot == len(segment)-1 {
+		return col, len(value)
+	}
+	return col + dot + 1, len(segment) - dot - 1
 }

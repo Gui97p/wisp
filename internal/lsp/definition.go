@@ -261,7 +261,25 @@ func (pa *projectAnalysis) structField(st *analyser.StructType, field string) []
 	if target == nil {
 		return nil
 	}
+	enumName, variantName, isVariant := strings.Cut(name, ".")
 	for _, d := range target.merged.Declarations {
+		if isVariant {
+			decl, ok := d.(*ast.TypeDecl)
+			if !ok || !decl.IsEnum || decl.Name != enumName {
+				continue
+			}
+			for _, member := range decl.Members {
+				if member.Name != variantName {
+					continue
+				}
+				for _, param := range member.Fields {
+					if param.Name == field && param.Line > 0 {
+						return []protocol.Location{pointLocation(target.declFiles[d], param.Line, param.Col)}
+					}
+				}
+			}
+			continue
+		}
 		decl, ok := d.(*ast.StructDecl)
 		if !ok || decl.Name != name {
 			continue

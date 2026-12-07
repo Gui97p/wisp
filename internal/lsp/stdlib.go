@@ -1,6 +1,9 @@
 package lsp
 
 import (
+	"path/filepath"
+	"strings"
+
 	"github.com/Gui97p/wisp/internal/module"
 	"github.com/Gui97p/wisp/internal/target"
 )
@@ -51,4 +54,16 @@ func configureProfile(s *projectSettings) {
 		return
 	}
 	target.SetActiveProfile(s.profile)
+}
+
+func skipStdBody(file string) bool {
+	if _, open := fileBuffer[file]; open {
+		return false
+	}
+	root, err := module.StdlibRoot()
+	if err != nil {
+		return false
+	}
+	rel, err := filepath.Rel(root, file)
+	return err == nil && !strings.HasPrefix(rel, "..")
 }

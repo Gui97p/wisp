@@ -35,9 +35,9 @@
 //   generics      `<T>` on functions, structs and methods, value parameters, `match type` on `T`
 //   interfaces    `interface`, `implements`, interface values, `<Shape S>`, type sets, `Comparable`
 //   collections   arrays, slices, strings
-//   containers    `Vec`, `Map`, `Set`, `std/slices`, `std/cmp`
+//   containers    `Vec`, `Map`, `Set`, `std/slices`, `std/cmp`, your own keys with `std/hash`
 //   iterators     `std/iter`: adapters (`map`, `filter`, `zip`...) and terminals (`sum`, `find`, `collect`...)
-//   text          bytes and characters: `std/strings`, `std/utf8`, `std/unicode`
+//   text          bytes and characters: `std/strings` (searching, building), `std/utf8`, `std/unicode`
 //   encoding      `std/encoding`: hex and base64
 //   bits          `std/bits`: counting, rotating, byte order
 //   errors        `!` functions, Error, `!`, `??`, `|e|`, handlers
@@ -53,7 +53,7 @@
 //   geometry/     a folder as a module: public, internal and imported names
 //   _ffi/         calling C, C++ and Rust with extern (a project of its own)
 //   _project/     several programs, a library and an export in one wisp.toml (a project of its own)
-//   _testing/     `#test`, std/testing and `wisp test` (a project of its own)
+//   _testing/     `#test`, every helper of std/testing and `wisp test` (a project of its own)
 //
 // A folder is a module: its files see each other's names with no import, and
 // the folder is imported by its path (`import "geometry"`). A file that starts

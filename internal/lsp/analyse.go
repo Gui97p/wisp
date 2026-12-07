@@ -4,9 +4,11 @@ import (
 	"fmt"
 	"log"
 	"maps"
+	"net/url"
 	"path/filepath"
 	"runtime/debug"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 
@@ -285,4 +287,16 @@ func withoutGenerated(decls []ast.Declaration) []ast.Declaration {
 		kept = append(kept, d)
 	}
 	return kept
+}
+
+func uriToPath(uri string) string {
+	u, err := url.Parse(uri)
+	if err != nil {
+		return strings.TrimPrefix(uri, "file://")
+	}
+	return u.Path
+}
+
+func pathToURI(path string) string {
+	return (&url.URL{Scheme: "file", Path: path}).String()
 }
