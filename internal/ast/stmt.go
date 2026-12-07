@@ -180,6 +180,7 @@ type IfStmt struct {
 
 	SwitchLink    bool
 	SwitchDefault bool
+	Exhaustive    bool
 
 	Capture    string
 	CaptureAt  Position

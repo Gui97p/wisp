@@ -3526,6 +3526,72 @@ func main() {
 }
 `, expected: []string{"the payload of a variant can be passed as any", "every variant has a descriptor"}},
 
+	{dir: "enum_payload_global", src: `enum Shape {
+    Circle{int r;};
+    Label{string text; int n;};
+    Empty;
+}
+
+struct Holder {
+    Shape shape;
+    int tag;
+}
+
+Shape circle = .Circle{r: 3};
+Shape label = Shape.Label{text: "hi", n: 4};
+Shape empty = .Empty;
+[2]Shape pair = [_]Shape{.Circle{r: 7}, .Label{text: "yo", n: 2}};
+Holder holder = Holder{shape: .Circle{r: 9}, tag: 1};
+
+func area(Shape s) int => match s {
+    .Circle |c| => c.r;
+    .Label |l| => l.n;
+    .Empty => -1;
+};
+
+func main() {
+    check(area(circle) == 3, "a global variant keeps its payload");
+    check(area(label) == 4, "a global variant with a string");
+    match label {
+        .Label |l| => check(l.text == "hi", "the string of a global variant");
+        _ => check(false, "the string of a global variant");
+    }
+    check(area(empty) == -1, "a global variant without data");
+    check(area(pair[0]) == 7 && area(pair[1]) == 2, "an array of global variants");
+    check(area(holder.shape) == 9 && holder.tag == 1, "a variant inside a global struct");
+}
+`, expected: []string{"a global variant keeps its payload", "a global variant with a string", "the string of a global variant", "a global variant without data", "an array of global variants", "a variant inside a global struct"}},
+
+	{dir: "match_exhaustive_returns", src: `enum Kind {
+    A;
+    B;
+}
+
+enum Shape {
+    Circle{int r;};
+    Square{int s;};
+}
+
+func plain(Kind k) int {
+    match k {
+        .A => return 1;
+        .B => return 2;
+    }
+}
+
+func data(Shape s) int {
+    match s {
+        .Circle |c| => return c.r;
+        .Square |q| => return q.s * 2;
+    }
+}
+
+func main() {
+    check(plain(.A) == 1 && plain(.B) == 2, "a match with every arm returning ends the function");
+    check(data(.Circle{r: 3}) == 3 && data(.Square{s: 4}) == 8, "the same for a data enum");
+}
+`, expected: []string{"a match with every arm returning ends the function", "the same for a data enum"}},
+
 	{dir: "free_several", src: `import "std/errors";
 import "std/mem";
 

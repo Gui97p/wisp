@@ -717,6 +717,7 @@ func (a *Analyser) checkExhaustive(head *ast.IfStmt) {
 	}
 	missing := c.missing()
 	if len(missing) == 0 {
+		head.Exhaustive = true
 		return
 	}
 	a.errorRange(switchKeyword(head), "this match does not cover %s", strings.Join(missing, ", ")).

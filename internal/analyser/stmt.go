@@ -643,6 +643,9 @@ func (a *Analyser) stmtTerminates(stmt ast.Statement) bool {
 		if lit, isLit := s.Condition.(*ast.BoolLiteral); isLit && lit.Value && s.Capture == "" {
 			return a.blockTerminates(s.Then)
 		}
+		if s.IsSwitch && s.Exhaustive {
+			return a.exhaustiveChainTerminates(s)
+		}
 		if s.Else == nil {
 			return false
 		}
@@ -738,4 +741,27 @@ func (a *Analyser) warnEmptyRange(stmt *ast.ForStmt) {
 		a.quiet = false
 		a.warnf(stmt.End, "this range is empty: with a negative step it must start above its end")
 	}
+}
+
+func (a *Analyser) exhaustiveChainTerminates(head *ast.IfStmt) bool {
+	for cur := head; cur != nil; {
+		if !a.blockTerminates(cur.Then) {
+			return false
+		}
+		if cur.Else == nil {
+			return true
+		}
+		next, ok := cur.Else.(*ast.BlockStmt)
+		if !ok {
+			return false
+		}
+		if len(next.Statements) == 1 {
+			if link, isLink := next.Statements[0].(*ast.IfStmt); isLink && link.SwitchLink {
+				cur = link
+				continue
+			}
+		}
+		return a.blockTerminates(next)
+	}
+	return false
 }

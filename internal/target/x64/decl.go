@@ -218,6 +218,9 @@ func (t *X64Target) emitData(expr ast.Expression, tp analyser.Type) error {
 		}
 		return nil
 	case *analyser.StructType:
+		if variant, isVariant := t.info.Variants[expr]; isVariant {
+			return t.emitVariantData(expr, variant)
+		}
 		lit, ok := expr.(*ast.StructLiteral)
 		if !ok {
 			return fmt.Errorf("x86-64: unsupported global initializer")
@@ -268,6 +271,52 @@ func (t *X64Target) emitData(expr ast.Expression, tp analyser.Type) error {
 	}
 
 	return fmt.Errorf("x86-64: unsupported global initializer")
+}
+
+type variantCell struct {
+	offset int
+	size   int
+	tag    int
+	expr   ast.Expression
+	tp     analyser.Type
+}
+
+func (t *X64Target) emitVariantData(expr ast.Expression, variant *analyser.VariantInfo) error {
+	layout := layoutOf(variant.Sum)
+	tag := layout.Fields[sumTagField]
+	cells := []variantCell{{offset: tag.Offset, size: tag.Size, tag: int(variant.Variant.Tag)}}
+
+	if lit, ok := expr.(*ast.StructLiteral); ok && variant.Variant.Payload != nil {
+		payload := layout.Fields[variant.Variant.Field]
+		inner := layoutOf(variant.Variant.Payload)
+		for _, field := range variant.Variant.Payload.Order {
+			f := inner.Fields[field]
+			cell := variantCell{offset: payload.Offset + f.Offset, size: f.Size, tp: f.Type}
+			if index := slices.Index(lit.Keys, field); index != -1 {
+				cell.expr = lit.Values[index]
+			}
+			cells = append(cells, cell)
+		}
+	}
+
+	slices.SortFunc(cells, func(a, b variantCell) int { return cmp.Compare(a.offset, b.offset) })
+
+	pos := 0
+	for _, cell := range cells {
+		if cell.offset > pos {
+			t.data.printft("times %d db 0\n", cell.offset-pos)
+		}
+		if cell.tp == nil {
+			t.data.printft("%s %d\n", directive[cell.size], cell.tag)
+		} else if err := t.emitData(cell.expr, cell.tp); err != nil {
+			return err
+		}
+		pos = cell.offset + cell.size
+	}
+	if layout.Size > pos {
+		t.data.printft("times %d db 0\n", layout.Size-pos)
+	}
+	return nil
 }
 
 const minRegisterWeight = 8
