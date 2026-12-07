@@ -352,3 +352,112 @@ func iterableElementText(t Type) string {
 	}
 	return "T"
 }
+
+func (a *Analyser) reverseCall(expr ast.Expression) (*ast.CallExpr, bool) {
+	call, ok := expr.(*ast.CallExpr)
+	if !ok || call.Range || len(call.Args) != 1 {
+		return nil, false
+	}
+	id, ok := call.Name.(*ast.IdentLiteral)
+	if !ok || id.Value != "rev" {
+		return nil, false
+	}
+	sym, found := a.scope.Resolve("rev")
+	if !found || sym.File != rangeFile {
+		return nil, false
+	}
+	return call, true
+}
+
+func (a *Analyser) lowerReverseFor(stmt *ast.ForStmt) bool {
+	call, ok := a.reverseCall(stmt.Range)
+	if !ok {
+		return false
+	}
+	source := call.Args[0]
+	probe := ast.Clone(source, ast.CloneOptions{})
+	probeType := a.viewAsBase(probe, a.checkExpr(probe))
+	byAddress := false
+	switch underlyingOf(probeType).(type) {
+	case ArrayType:
+		byAddress = isAddressable(source)
+	case SpanType:
+	case InvalidType:
+		a.emptyLowering(stmt)
+		return true
+	default:
+		if rangeElement(probeType) != nil {
+			return false
+		}
+		a.errorf(call, "rev needs a range, an array or a slice, and %s has no end to start from", probeType.String()).
+			WithHelp("an iterator only goes forward: collect it first to walk it backwards")
+		a.emptyLowering(stmt)
+		return true
+	}
+	return a.reverseWalk(stmt, source, byAddress)
+}
+
+func (a *Analyser) reverseWalk(stmt *ast.ForStmt, source ast.Expression, byAddress bool) bool {
+	id := a.iterCount
+	a.iterCount++
+	holder := fmt.Sprintf("__wisp_walk_%d", id)
+	hiddenIndex := fmt.Sprintf("__wisp_slot_%d", id)
+
+	elemName, elemAt, indexName, indexAt := stmt.Var, stmt.VarAt, hiddenIndex, ast.Position{}
+	if stmt.Var2 != "" {
+		indexName, indexAt = stmt.Var, stmt.VarAt
+		elemName, elemAt = stmt.Var2, stmt.Var2At
+	}
+
+	ident := func(name string) *ast.IdentLiteral {
+		node := &ast.IdentLiteral{Value: name, Synthetic: true}
+		a.synthetic(stmt, node)
+		return node
+	}
+	collection := func() ast.Expression {
+		if !byAddress {
+			return ident(holder)
+		}
+		node := &ast.DerefExpr{Value: ident(holder)}
+		a.synthetic(stmt, node)
+		return node
+	}
+
+	body := stmt.Body
+	if elemName != "_" {
+		slot := &ast.IndexExpr{Array: collection(), Index: ident(indexName)}
+		a.synthetic(stmt, slot)
+		bind := &ast.VarStmt{Vars: []ast.Param{{Name: elemName, Line: elemAt.Line, Col: elemAt.Col, EndLine: elemAt.EndLine, EndCol: elemAt.EndCol}}, Values: []ast.Expression{slot}}
+		a.synthetic(stmt, bind)
+		a.place(bind, elemAt)
+		body.Statements = append([]ast.Statement{bind}, body.Statements...)
+	}
+
+	size := &ast.CallExpr{Name: &ast.IdentLiteral{Value: "len"}, Args: []ast.Expression{collection()}}
+	a.synthetic(stmt, size)
+	a.synthetic(stmt, size.Name)
+	one := &ast.IntLiteral{Value: 1}
+	a.synthetic(stmt, one)
+	last := &ast.BinaryExpr{Left: size, Operator: "-", Right: one}
+	a.synthetic(stmt, last)
+	zero := &ast.IntLiteral{Value: 0}
+	a.synthetic(stmt, zero)
+	unit := &ast.IntLiteral{Value: 1}
+	a.synthetic(stmt, unit)
+	down := &ast.UnaryExpr{Operator: "-", Value: unit}
+	a.synthetic(stmt, down)
+	loop := &ast.ForStmt{Label: stmt.Label, Var: indexName, VarAt: indexAt, Start: last, End: zero, Step: down, Body: body}
+	a.synthetic(stmt, loop)
+
+	var value ast.Expression = source
+	if byAddress {
+		value = &ast.UnaryExpr{Operator: "&", Value: source}
+		a.synthetic(stmt, value)
+	}
+	hold := &ast.VarStmt{Vars: []ast.Param{{Name: holder}}, Values: []ast.Expression{value}}
+	a.synthetic(stmt, hold)
+	outer := &ast.BlockStmt{Statements: []ast.Statement{hold, loop}}
+	a.synthetic(stmt, outer)
+	stmt.Lowered = outer
+	return true
+}

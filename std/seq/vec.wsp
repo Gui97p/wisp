@@ -137,11 +137,9 @@ public func (*Vec<T> l) release() {
 /// Nothing is copied: the slice is the block the list had, so its owner frees it
 /// with `mem.free`, using the allocator the list took it from, or leaves it to an
 /// arena or a `Fixed`. A list that never held anything gives an empty slice.
-public func (*Vec<T> l) take() []T {
-	[]T all = l.items;
+public func (*Vec<T> l) take() []T all = l.items {
 	l.items = .{};
 	l.cap = 0;
-	return all;
 }
 
 /// Walks the elements of a `Vec` from the first to the last. Get one from `iter`,

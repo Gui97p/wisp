@@ -504,7 +504,7 @@
             "patterns": [
                 {
                     "name": "support.function.builtin.wisp",
-                    "match": "\\b(emit|len|panic|sizeof|alignof|offsetof|staticAssert|error|truncate|saturate)\\b(?=\\s*\\()"
+                    "match": "\\b(emit|len|panic|sizeof|alignof|offsetof|staticAssert|error|truncate|saturate|step|rev)\\b(?=\\s*\\()"
                 }
             ]
         },

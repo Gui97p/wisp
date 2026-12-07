@@ -1428,25 +1428,6 @@ func (p *Parser) parseRangeExpr(start ast.Expression) ast.Expression {
 	return call
 }
 
-func rangeOperands(expr ast.Expression) (start, end, step ast.Expression, open, ok bool) {
-	call, isCall := expr.(*ast.CallExpr)
-	if !isCall {
-		return nil, nil, nil, false, false
-	}
-	if call.Range {
-		return call.Args[0], call.Args[1], nil, call.RangeOpen, true
-	}
-	member, isMember := call.Name.(*ast.MemberExpr)
-	if !isMember || member.Field != "step" || len(call.Args) != 1 {
-		return nil, nil, nil, false, false
-	}
-	inner, isRange := member.Object.(*ast.CallExpr)
-	if !isRange || !inner.Range {
-		return nil, nil, nil, false, false
-	}
-	return inner.Args[0], inner.Args[1], call.Args[0], inner.RangeOpen, true
-}
-
 func cloneArm(arm ast.SwitchArm, condition ast.Expression) ast.SwitchArm {
 	copied := ast.SwitchArm{Condition: condition, NodePos: arm.NodePos}
 	for _, v := range arm.Values {

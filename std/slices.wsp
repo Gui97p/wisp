@@ -34,8 +34,8 @@ public func sort<Orderable T>([]T items) {
 	int n = len(items);
 	if n < 2 => return;
 
-	for start in (n / 2 - 1..=0).step(-1) => siftDown(items, start, n - 1);
-	for end in (n - 1..=1).step(-1) {
+	for start in rev(0..n / 2) => siftDown(items, start, n - 1);
+	for end in rev(1..n) {
 		items[0], items[end] = items[end], items[0];
 		siftDown(items, 0, end - 1);
 	}

@@ -53,12 +53,12 @@ const MAX_SHIFT = 59;
 func (*Decimal dec) shiftLeftBy(int k) {
 	int extra = (k * 30103) / 100000 + 2;
 	uint carry;
-	for i in (dec.n - 1..=0).step(-1) {
+	for i in rev(0..dec.n) {
 		uint cur = (dec.d[i] << k) + carry;
 		dec.d[i + extra] = cur % 10;
 		carry = cur / 10;
 	}
-	for j in (extra - 1..=0).step(-1) {
+	for j in rev(0..extra) {
 		dec.d[j] = carry % 10;
 		carry /= 10;
 	}
@@ -146,7 +146,7 @@ inline func (*Decimal dec) roundDown(int nd) {
 }
 
 func (*Decimal dec) roundUp(int nd) {
-	if nd > 0 => for i in (nd - 1..=0).step(-1) {
+	if nd > 0 => for i in rev(0..nd) {
 		if dec.d[i] < 9 {
 			dec.d[i]++;
 			dec.n = i + 1;

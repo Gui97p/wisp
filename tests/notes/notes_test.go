@@ -167,3 +167,33 @@ func TestNotesParseAndCheck(t *testing.T) {
 		t.Fatalf("expected an unknown note, got:\n%s", out)
 	}
 }
+
+func TestRangeDiagnostics(t *testing.T) {
+	cases := []struct {
+		name string
+		src  string
+		want string
+	}{
+		{"a step of zero", "func main() {\n\tfor i in step(0..4, 0) {\n\t}\n}\n", "the step of a range must be positive"},
+		{"a negative step", "func main() {\n\tfor i in step(0..4, -1) {\n\t}\n}\n", "use rev(...) to count down"},
+		{"rev of a number", "func main() {\n\tint n = 3;\n\tfor i in rev(n) {\n\t}\n}\n", "rev needs a range, an array or a slice"},
+		{"a range that starts above its end", "func main() {\n\tfor i in 5..1 {\n\t}\n}\n", "wrap the range in rev(...)"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			out, err := check(t, c.src)
+			if c.name == "a range that starts above its end" {
+				if !strings.Contains(out, c.want) {
+					t.Fatalf("expected %q in:\n%s", c.want, out)
+				}
+				return
+			}
+			if err == nil {
+				t.Fatalf("expected an error, got success:\n%s", out)
+			}
+			if !strings.Contains(out, c.want) {
+				t.Fatalf("expected %q in:\n%s", c.want, out)
+			}
+		})
+	}
+}

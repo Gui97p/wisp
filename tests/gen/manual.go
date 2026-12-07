@@ -1212,11 +1212,11 @@ func main() {
     bool downOk = true;
     bool negativeOk = true;
     for _ in 0..500 {
-        int m = r.range((0..100).step(10));
+        int m = r.range(step(0..100, 10));
         if m < 0 || m > 90 || m % 10 != 0 {
             stepsOk = false;
         }
-        int k = r.range((10..=1).step(-3));
+        int k = r.range(step(rev(1..=10), 3));
         if k != 10 && k != 7 && k != 4 && k != 1 {
             downOk = false;
         }
@@ -1324,9 +1324,9 @@ func main() {
 	{dir: "range_at", src: `func main() {
     Range<int> a = 1..=6;
     check(a.at(0) == 1 && a.at(5) == 6, "at counts from the start of a range");
-    Range<int> b = (0..100).step(10);
+    Range<int> b = step(0..100, 10);
     check(b.at(3) == 30 && b.at(b.count() - 1) == 90, "at follows the step");
-    Range<int> c = (10..=1).step(-3);
+    Range<int> c = step(rev(1..=10), 3);
     check(c.at(0) == 10 && c.at(3) == 1, "at follows a step that counts down");
     Range<uint8> d = 250..=255;
     check(d.at(5) == 255, "at works for narrow types");
@@ -1813,13 +1813,13 @@ func main() {
     check(visited == 4 && calls == 1, "the end is evaluated once");
 
     int down;
-    for i in (5..0).step(-1) {
+    for i in rev(1..=5) {
         down = down * 10 + i;
     }
     check(down == 54321, "a negative step stops before the end");
 
     int jump;
-    for i in (0..9).step(2) {
+    for i in step(0..9, 2) {
         jump = jump * 10 + i;
     }
     check(jump == 2468, "a step skips over the open end");
@@ -1852,7 +1852,7 @@ func main() {
         walked = walked * 10 + v;
     }
     check(r.count() == 4 && r.contains(5) && !r.contains(6) && walked == 2345, "a range value counts, contains and walks without its end");
-    check((10..0).step(-3).count() == 4 && (0..0).count() == 0, "counting down and an empty range value");
+    check(step(rev(1..=10), 3).count() == 4 && (0..0).count() == 0, "counting down and an empty range value");
 
     uint zero = 0;
     Range<uint> none = zero..zero;
@@ -4261,7 +4261,7 @@ func main() {
     }
     check(sum == 55, "for inclusive range");
     int stepped = 0;
-    for i in (1..=10).step(4) {
+    for i in step(1..=10, 4) {
         stepped += i;
     }
     check(stepped == 15, "for range with step");
@@ -5917,11 +5917,11 @@ func main() ! {
         blocks[i] = debug.alloc(8 + i % 40)!;
     }
     check(debug.blocks() == 3000, "the table follows thousands of live blocks");
-    for i in (0..=2999).step(2) {
+    for i in step(0..=2999, 2) {
         debug.free(blocks[i]);
     }
     check(debug.blocks() == 1500, "freeing half leaves half");
-    for i in (0..=2999).step(2) {
+    for i in step(0..=2999, 2) {
         blocks[i] = debug.alloc(16)!;
     }
     for i in 0..=2999 {
@@ -7929,10 +7929,10 @@ func main() {
         }
         int a = 0;
         int b = 9;
-        int step = 1;
+        int by = 1;
         int count2 = 0;
         int sum2 = 0;
-        for j in (a..=b).step(step) {
+        for j in step(a..=b, by) {
             count2++;
             sum2 += j;
         }
@@ -7941,16 +7941,16 @@ func main() {
     if true {
         int count = 0;
         int sum = 0;
-        for i in (0..=9).step(2) {
+        for i in step(0..=9, 2) {
             count++;
             sum += i;
         }
         int a = 0;
         int b = 9;
-        int step = 2;
+        int by = 2;
         int count2 = 0;
         int sum2 = 0;
-        for j in (a..=b).step(step) {
+        for j in step(a..=b, by) {
             count2++;
             sum2 += j;
         }
@@ -7959,16 +7959,16 @@ func main() {
     if true {
         int count = 0;
         int sum = 0;
-        for i in (0..=9).step(3) {
+        for i in step(0..=9, 3) {
             count++;
             sum += i;
         }
         int a = 0;
         int b = 9;
-        int step = 3;
+        int by = 3;
         int count2 = 0;
         int sum2 = 0;
-        for j in (a..=b).step(step) {
+        for j in step(a..=b, by) {
             count2++;
             sum2 += j;
         }
@@ -7983,10 +7983,10 @@ func main() {
         }
         int a = 3;
         int b = 3;
-        int step = 1;
+        int by = 1;
         int count2 = 0;
         int sum2 = 0;
-        for j in (a..=b).step(step) {
+        for j in step(a..=b, by) {
             count2++;
             sum2 += j;
         }
@@ -7995,16 +7995,16 @@ func main() {
     if true {
         int count = 0;
         int sum = 0;
-        for i in (10..=0).step(-1) {
+        for i in rev(0..=10) {
             count++;
             sum += i;
         }
-        int a = 10;
-        int b = 0;
-        int step = -1;
+        int a = 0;
+        int b = 10;
+        int by = 1;
         int count2 = 0;
         int sum2 = 0;
-        for j in (a..=b).step(step) {
+        for j in step(rev(a..=b), by) {
             count2++;
             sum2 += j;
         }
@@ -8013,16 +8013,16 @@ func main() {
     if true {
         int count = 0;
         int sum = 0;
-        for i in (10..=0).step(-3) {
+        for i in step(rev(0..=10), 3) {
             count++;
             sum += i;
         }
-        int a = 10;
-        int b = 0;
-        int step = -3;
+        int a = 0;
+        int b = 10;
+        int by = 3;
         int count2 = 0;
         int sum2 = 0;
-        for j in (a..=b).step(step) {
+        for j in step(rev(a..=b), by) {
             count2++;
             sum2 += j;
         }
@@ -8037,10 +8037,10 @@ func main() {
         }
         int a = -5;
         int b = 5;
-        int step = 1;
+        int by = 1;
         int count2 = 0;
         int sum2 = 0;
-        for j in (a..=b).step(step) {
+        for j in step(a..=b, by) {
             count2++;
             sum2 += j;
         }
@@ -8049,16 +8049,16 @@ func main() {
     if true {
         int count = 0;
         int sum = 0;
-        for i in (5..=-5).step(-2) {
+        for i in step(rev(-5..=5), 2) {
             count++;
             sum += i;
         }
-        int a = 5;
-        int b = -5;
-        int step = -2;
+        int a = -5;
+        int b = 5;
+        int by = 2;
         int count2 = 0;
         int sum2 = 0;
-        for j in (a..=b).step(step) {
+        for j in step(rev(a..=b), by) {
             count2++;
             sum2 += j;
         }
@@ -8067,16 +8067,16 @@ func main() {
     if true {
         int count = 0;
         int sum = 0;
-        for i in (1..=100).step(7) {
+        for i in step(1..=100, 7) {
             count++;
             sum += i;
         }
         int a = 1;
         int b = 100;
-        int step = 7;
+        int by = 7;
         int count2 = 0;
         int sum2 = 0;
-        for j in (a..=b).step(step) {
+        for j in step(a..=b, by) {
             count2++;
             sum2 += j;
         }
@@ -8085,16 +8085,16 @@ func main() {
     if true {
         int count = 0;
         int sum = 0;
-        for i in (100..=1).step(-7) {
+        for i in step(rev(1..=100), 7) {
             count++;
             sum += i;
         }
-        int a = 100;
-        int b = 1;
-        int step = -7;
+        int a = 1;
+        int b = 100;
+        int by = 7;
         int count2 = 0;
         int sum2 = 0;
-        for j in (a..=b).step(step) {
+        for j in step(rev(a..=b), by) {
             count2++;
             sum2 += j;
         }
@@ -8109,10 +8109,10 @@ func main() {
         }
         int a = -100;
         int b = -90;
-        int step = 1;
+        int by = 1;
         int count2 = 0;
         int sum2 = 0;
-        for j in (a..=b).step(step) {
+        for j in step(a..=b, by) {
             count2++;
             sum2 += j;
         }
@@ -8127,10 +8127,10 @@ func main() {
         }
         int a = 0;
         int b = 1000;
-        int step = 1;
+        int by = 1;
         int count2 = 0;
         int sum2 = 0;
-        for j in (a..=b).step(step) {
+        for j in step(a..=b, by) {
             count2++;
             sum2 += j;
         }
@@ -8139,16 +8139,16 @@ func main() {
     if true {
         int count = 0;
         int sum = 0;
-        for i in (1000..=0).step(-10) {
+        for i in step(rev(0..=1000), 10) {
             count++;
             sum += i;
         }
-        int a = 1000;
-        int b = 0;
-        int step = -10;
+        int a = 0;
+        int b = 1000;
+        int by = 10;
         int count2 = 0;
         int sum2 = 0;
-        for j in (a..=b).step(step) {
+        for j in step(rev(a..=b), by) {
             count2++;
             sum2 += j;
         }
@@ -8163,10 +8163,10 @@ func main() {
         }
         int a = 1073741824;
         int b = 1073741830;
-        int step = 1;
+        int by = 1;
         int count2 = 0;
         int sum2 = 0;
-        for j in (a..=b).step(step) {
+        for j in step(a..=b, by) {
             count2++;
             sum2 += j;
         }
@@ -8175,16 +8175,16 @@ func main() {
     if true {
         int count = 0;
         int sum = 0;
-        for i in (-1073741830..=-1073741824).step(2) {
+        for i in step(-1073741830..=-1073741824, 2) {
             count++;
             sum += i;
         }
         int a = -1073741830;
         int b = -1073741824;
-        int step = 2;
+        int by = 2;
         int count2 = 0;
         int sum2 = 0;
-        for j in (a..=b).step(step) {
+        for j in step(a..=b, by) {
             count2++;
             sum2 += j;
         }
@@ -8199,10 +8199,10 @@ func main() {
         }
         int a = 2147483640;
         int b = 2147483650;
-        int step = 1;
+        int by = 1;
         int count2 = 0;
         int sum2 = 0;
-        for j in (a..=b).step(step) {
+        for j in step(a..=b, by) {
             count2++;
             sum2 += j;
         }
@@ -8211,16 +8211,16 @@ func main() {
     if true {
         int count = 0;
         int sum = 0;
-        for i in (-2147483650..=-2147483640).step(3) {
+        for i in step(-2147483650..=-2147483640, 3) {
             count++;
             sum += i;
         }
         int a = -2147483650;
         int b = -2147483640;
-        int step = 3;
+        int by = 3;
         int count2 = 0;
         int sum2 = 0;
-        for j in (a..=b).step(step) {
+        for j in step(a..=b, by) {
             count2++;
             sum2 += j;
         }
@@ -8235,10 +8235,10 @@ func main() {
         }
         int a = 5000000000;
         int b = 5000000009;
-        int step = 1;
+        int by = 1;
         int count2 = 0;
         int sum2 = 0;
-        for j in (a..=b).step(step) {
+        for j in step(a..=b, by) {
             count2++;
             sum2 += j;
         }
@@ -8247,16 +8247,16 @@ func main() {
     if true {
         int count = 0;
         int sum = 0;
-        for i in (9..=0).step(-1) {
+        for i in rev(0..=9) {
             count++;
             sum += i;
         }
-        int a = 9;
-        int b = 0;
-        int step = -1;
+        int a = 0;
+        int b = 9;
+        int by = 1;
         int count2 = 0;
         int sum2 = 0;
-        for j in (a..=b).step(step) {
+        for j in step(rev(a..=b), by) {
             count2++;
             sum2 += j;
         }
@@ -8265,16 +8265,16 @@ func main() {
     if true {
         int count = 0;
         int sum = 0;
-        for i in (0..=0).step(5) {
+        for i in step(0..=0, 5) {
             count++;
             sum += i;
         }
         int a = 0;
         int b = 0;
-        int step = 5;
+        int by = 5;
         int count2 = 0;
         int sum2 = 0;
-        for j in (a..=b).step(step) {
+        for j in step(a..=b, by) {
             count2++;
             sum2 += j;
         }
@@ -8310,7 +8310,7 @@ func main() {
     }
     if true {
         int total = 0;
-        for i in (5..=1).step(-1) {
+        for i in rev(1..=5) {
             for j in 1..=3 {
                 total += i * j;
             }
@@ -9159,7 +9159,7 @@ func main() {
     }
     check(up == 1234, "range ascending visits every value");
     int down = 0;
-    for i in (4..=1).step(-1) {
+    for i in rev(1..=4) {
         down = down * 10 + i;
     }
     check(down == 4321, "a negative step counts down");
@@ -9169,22 +9169,22 @@ func main() {
     }
     check(once == 1, "range with equal bounds runs once");
     int stepUp = 0;
-    for i in (1..=10).step(4) {
+    for i in step(1..=10, 4) {
         stepUp = stepUp * 100 + i;
     }
     check(stepUp == 10509, "range ascending with a step");
     int stepDown = 0;
-    for i in (10..=1).step(-3) {
+    for i in step(rev(1..=10), 3) {
         stepDown = stepDown * 100 + i;
     }
     check(stepDown == 10070401, "descending with a negative step");
     int skip = 0;
-    for i in (10..=1).step(-20) {
+    for i in step(rev(1..=10), 20) {
         skip += 1;
     }
     check(skip == 1, "range step larger than the distance visits only the start");
     int skipUp = 0;
-    for i in (1..=10).step(20) {
+    for i in step(1..=10, 20) {
         skipUp += 1;
     }
     check(skipUp == 1, "ascending step larger than the distance visits only the start");
@@ -9203,18 +9203,18 @@ func main() {
     }
     check(reversed == 0, "a range that starts above its end is empty");
     int wrongWay = 0;
-    for i in (low..=high).step(-1) {
+    for i in rev(high..=low) {
         wrongWay += 1;
     }
     check(wrongWay == 0, "a negative step over an ascending range is empty");
     int back = 0;
-    for i in (high..=low).step(-1) {
+    for i in rev(low..=high) {
         back = back * 10 + i;
     }
     check(back == 54321, "a runtime range counts down with a negative step");
-    int s = -2;
+    int s = 2;
     int dynamic = 0;
-    for i in (9..=1).step(s) {
+    for i in step(rev(1..=9), s) {
         dynamic = dynamic * 10 + i;
     }
     check(dynamic == 97531, "a runtime negative step counts down");
@@ -9239,11 +9239,11 @@ func main() {
         calls += 1;
     }
     check(calls == 3, "range with a call as its end runs the right number of times");
-    int step = 2;
+    int by = 2;
     int stepped = 0;
-    for i in (1..=9).step(step) {
+    for i in step(1..=9, by) {
         stepped += 1;
-        step = 100;
+        by = 100;
     }
     check(stepped == 5, "range step is read once");
     int edits = 0;
@@ -9255,7 +9255,7 @@ func main() {
     int a = 3;
     int b = 1;
     int dir = 0;
-    for i in (a..=b).step(-1) {
+    for i in rev(b..=a) {
         dir += 1;
     }
     check(dir == 3, "the step sign sets the direction when the bounds are variables");
@@ -9263,13 +9263,13 @@ func main() {
 `},
 
 	{dir: "abort_range_step_zero", src: `func main() {
-    int step = 0;
+    int by = 0;
     check(true, "abortstep before the loop");
-    for i in (1..=5).step(step) {
+    for i in step(1..=5, by) {
         check(true, "abortstep never printed");
     }
 }
-`, expected: []string{"abortstep before the loop"}, abort: "panic: range step cannot be zero"},
+`, expected: []string{"abortstep before the loop"}, abort: "panic: the step of a range must be positive: use rev(...) to count down"},
 
 	{dir: "abort_index_array", src: `func main() {
     [5]int nums = .{1, 2, 3, 4, 5};
@@ -9406,9 +9406,9 @@ func main() {
         turns += 1;
     }
     check(turns == 3, "rangetypes iteration count of a narrow type");
-    int8 step = 3;
+    int8 by = 3;
     int seen = 0;
-    for i in (1..=10).step(step) {
+    for i in step(1..=10, by) {
         seen += 1;
     }
     check(seen == 4, "rangetypes step of a narrow type");
@@ -16165,8 +16165,97 @@ func main() {
 }
 `, expected: []string{"a variable is consumed by the loop", "an index counts the items of a temporary iterator", "a type with iter is walked through it", "labels reach the loop of an iterator", "a single name over an array is the element"}},
 
+	{dir: "range_step_rev", src: `func take(Range<int> r) int {
+    int sum = 0;
+    for x in r {
+        sum = sum * 10 + x;
+    }
+    return sum;
+}
+
+func main() {
+    int n = 5;
+    int k = 2;
+    int by = 3;
+    int a = 0;
+    int got = 0;
+    for i in rev(0..n) {
+        got = got * 10 + i;
+    }
+    check(got == 43210, "rev counts a range down without writing the ends backwards");
+    got = 0;
+    for i in rev(1..=n) {
+        got = got * 10 + i;
+    }
+    check(got == 54321, "rev of a closed range starts at its end");
+    got = 0;
+    for i in rev(step(0..10, 4)) {
+        got = got * 10 + i;
+    }
+    check(got == 840, "rev of a stepped range reverses what it visits");
+    got = 0;
+    for i in step(rev(0..10), 4) {
+        got = got * 10 + i;
+    }
+    check(got == 951, "step of a reversed range counts down from its last value");
+    got = 0;
+    for i in rev(step(a..n + 5, by)) {
+        got = got * 10 + i;
+    }
+    check(got == 9630, "rev and step take expressions");
+    got = 0;
+    for i in step(a..=10, k) {
+        got = got * 10 + i;
+    }
+    check(got == 24690, "step takes a variable");
+    int none = 0;
+    for i in rev(0..0) {
+        none += 1;
+    }
+    for i in rev(n..a) {
+        none += 1;
+    }
+    check(none == 0, "rev of an empty range is empty");
+    check(take(rev(0..4)) == 3210 && take(step(0..9, 3)) == 36, "both give a range value");
+    Range<int> r = step(rev(1..=9), 4);
+    check(r.count() == 3 && r.contains(5) && !r.contains(4) && r.at(0) == 9 && take(r) == 951, "a stepped reversed range is a value");
+    check(take(rev(rev(0..3))) == 12, "rev of rev is the range again");
+    [4]int arr = .{10, 20, 30, 40};
+    []int part = arr[1..4];
+    int viaIndex = 0;
+    int viaValue = 0;
+    for i, v in rev(arr) {
+        viaIndex = viaIndex * 10 + i;
+        viaValue = viaValue * 100 + v / 10;
+    }
+    check(viaIndex == 3210 && viaValue == 4030201, "rev walks an array from the end with the index");
+    int total = 0;
+    for v in rev(part) {
+        total = total * 100 + v / 10;
+    }
+    check(total == 40302, "a single name over rev is the element");
+    int empty = 0;
+    for v in rev(arr[0..0]) {
+        empty += 1;
+    }
+    check(empty == 0, "rev of an empty slice is empty");
+    #outer for i in rev(0..3) {
+        for j in rev(0..3) {
+            if j == 1 {
+                continue #outer;
+            }
+            if i == 0 {
+                break #outer;
+            }
+            empty += 10;
+        }
+    }
+    check(empty == 20, "labels reach a reversed loop");
+}
+`, expected: []string{"rev counts a range down without writing the ends backwards", "rev of a closed range starts at its end", "rev of a stepped range reverses what it visits", "step of a reversed range counts down from its last value", "rev and step take expressions", "step takes a variable", "rev of an empty range is empty", "both give a range value", "a stepped reversed range is a value", "rev of rev is the range again", "rev walks an array from the end with the index", "a single name over rev is the element", "rev of an empty slice is empty", "labels reach a reversed loop"}},
+
 	{dir: "range_values", src: `func evens(int top) Range<int> {
-    return (0..=top).step(2);
+    return step(0..=top, 2);
 }
 
 func total(Range<int> r) int {
@@ -16181,8 +16270,8 @@ func main() {
     Range<int> r = 0..=9;
     check(r.count() == 10 && r.contains(9) && !r.contains(10), "a range is a value with a size and a membership test");
     check(total(r) == 45 && total(r) == 45, "a range can be walked again and again");
-    check(total(evens(10)) == 30 && evens(10).count() == 6, "a step is a method of the range");
-    Range<int> down = (10..=1).step(-3);
+    check(total(evens(10)) == 30 && evens(10).count() == 6, "step gives a range another step");
+    Range<int> down = step(rev(1..=10), 3);
     int sumX = 0;
     int sumI = 0;
     for i, x in down {
@@ -16198,7 +16287,7 @@ func main() {
     }
     check(visits == 0 && none.count() == 0, "a range that starts above its end is empty");
     int literal = 0;
-    for i in (3..=9).step(3) {
+    for i in step(3..=9, 3) {
         literal += i;
     }
     check(literal == 18, "a literal range with a step is still a counted loop");
@@ -16208,7 +16297,7 @@ func main() {
         seenBytes += 1 + int(x) - int(x);
     }
     check(seenBytes == 256 && bytes.count() == 256 && bytes.contains(255), "a range can end at the top of its type");
-    Range<uint8> sparse = (0..=255).step(100);
+    Range<uint8> sparse = step(0..=255, 100);
     int sparseSum = 0;
     for x in sparse {
         sparseSum += int(x);
@@ -16216,18 +16305,18 @@ func main() {
     check(sparseSum == 300 && sparse.count() == 3, "the range takes the type it is declared with");
     Range<int> wide = -9223372036854775807..=9223372036854775807;
     int jumps = 0;
-    for x in wide.step(4611686018427387904) {
+    for x in step(wide, 4611686018427387904) {
         jumps += 1 + x - x;
     }
     check(jumps == 4, "a range that spans most of int does not overflow");
-    Range<uint> backwards = (5..=0).step(-2);
+    Range<uint> backwards = step(rev(0..=5), 2);
     int backSum = 0;
     for x in backwards {
         backSum += int(x);
     }
     check(backSum == 9 && backwards.count() == 3 && backwards.contains(3) && !backwards.contains(4), "an unsigned range counts down");
 }
-`, expected: []string{"a range is a value with a size and a membership test", "a range can be walked again and again", "a step is a method of the range", "a negative step counts down", "a descending range knows its size and members", "a range that starts above its end is empty", "a literal range with a step is still a counted loop", "a range can end at the top of its type", "the range takes the type it is declared with", "a range that spans most of int does not overflow", "an unsigned range counts down"}},
+`, expected: []string{"a range is a value with a size and a membership test", "a range can be walked again and again", "step gives a range another step", "a negative step counts down", "a descending range knows its size and members", "a range that starts above its end is empty", "a literal range with a step is still a counted loop", "a range can end at the top of its type", "the range takes the type it is declared with", "a range that spans most of int does not overflow", "an unsigned range counts down"}},
 
 	{dir: "for_in_pointers", src: `struct P { int x; int y; }
 

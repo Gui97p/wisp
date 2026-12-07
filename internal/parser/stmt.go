@@ -810,13 +810,9 @@ func (p *Parser) parseForStatement() *ast.ForStmt {
 			stmt.End = p.parseExpressionPratt(RANGE)
 			p.allowStructLiteral = prev
 			if open && stmt.End != nil {
-				p.makeExclusive(stmt, nil)
+				p.makeExclusive(stmt, nil, false)
 			}
-		} else if start, end, step, open, ok := rangeOperands(expr); ok {
-			stmt.Start, stmt.End, stmt.Step = start, end, step
-			if open {
-				p.makeExclusive(stmt, expr)
-			}
+		} else if p.lowerRangeChain(stmt, expr) {
 		} else {
 			stmt.Range = expr
 		}

@@ -244,6 +244,10 @@ func (a *Analyser) checkForStmt(stmt *ast.ForStmt) {
 	}
 
 	if stmt.Range != nil {
+		if a.lowerReverseFor(stmt) {
+			a.checkStmt(stmt.Lowered)
+			return
+		}
 		source, failing := stmt.Range, (*ast.PropagateExpr)(nil)
 		if p, ok := stmt.Range.(*ast.PropagateExpr); ok && !p.Null {
 			inner := ast.Clone(p.Value, ast.CloneOptions{})
@@ -746,11 +750,11 @@ func (a *Analyser) warnEmptyRange(stmt *ast.ForStmt) {
 	switch {
 	case !down && start.Int.Cmp(end.Int) > 0:
 		a.quiet = false
-		a.warnf(stmt.End, "this range is empty: it starts above its end").
-			WithHelp("to count down, give a negative step, as in %s..%s:-1", start.Int, end.Int)
+		a.warnf(stmt.End, "this range is empty: it has no value between its start and its end").
+			WithHelp("to count down, write the low end first and wrap the range in rev(...)")
 	case down && start.Int.Cmp(end.Int) < 0:
 		a.quiet = false
-		a.warnf(stmt.End, "this range is empty: with a negative step it must start above its end")
+		a.warnf(stmt.End, "this range is empty: there is nothing for rev to walk")
 	}
 }
 

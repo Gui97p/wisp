@@ -58,7 +58,7 @@ func (*Generator r) below(int n) int {
 
 /// Returns one of the values of `values`, every one equally likely, counting its
 /// step: `range(1..=6)` is a die, `range(0..len(items))` is an index, and
-/// `range((0..100).step(10))` is a multiple of ten. Panics when the range has no
+/// `range(step(0..100, 10))` is a multiple of ten. Panics when the range has no
 /// values, as `5..5` or `9..2`, and when it has more than 2^63 - 1 of them.
 public func (*Generator r) range(Range<int> values) int {
 	int n = values.count();
@@ -90,7 +90,7 @@ public func (*Generator r) fill([]byte buf) {
 /// Puts the elements of `items` in a random order, in place, and every order is
 /// equally likely.
 public func (*Generator r) shuffle<T>([]T items) {
-	for i in (len(items) - 1..=1).step(-1) {
+	for i in rev(1..len(items)) {
 		int j = r.below(i + 1);
 		items[i], items[j] = items[j], items[i];
 	}
@@ -108,7 +108,7 @@ public inline func next() uint => shared.next();
 
 /// Returns one of the values of `values`, every one equally likely, counting its
 /// step: `range(1..=6)` is a die, `range(0..len(items))` is an index, and
-/// `range((0..100).step(10))` is a multiple of ten. Panics when the range has no
+/// `range(step(0..100, 10))` is a multiple of ten. Panics when the range has no
 /// values, as `5..5` or `9..2`, and when it has more than 2^63 - 1 of them.
 public inline func range(Range<int> values) int => shared.range(values);
 

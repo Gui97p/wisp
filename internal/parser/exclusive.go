@@ -7,8 +7,41 @@ import (
 )
 
 type forGuard struct {
-	temps []ast.Statement
-	cond  ast.Expression
+	temps  []ast.Statement
+	checks []ast.Statement
+	cond   ast.Expression
+}
+
+func (p *Parser) guardOf(stmt *ast.ForStmt) *forGuard {
+	if p.guards == nil {
+		p.guards = map[*ast.ForStmt]*forGuard{}
+	}
+	guard := p.guards[stmt]
+	if guard == nil {
+		guard = &forGuard{}
+		p.guards[stmt] = guard
+	}
+	return guard
+}
+
+func (p *Parser) bindOperand(guard *forGuard, expr ast.Expression) ast.Expression {
+	if simpleOperand(expr) {
+		return expr
+	}
+	name := fmt.Sprintf("__wisp_bound_%d", p.captureCount)
+	p.captureCount++
+	line, col := expr.Position()
+	endLine, endCol := expr.EndPosition()
+	decl := &ast.VarStmt{}
+	decl.Vars = append(decl.Vars, ast.Param{Name: name})
+	decl.Values = append(decl.Values, expr)
+	decl.SetPos(line, col)
+	decl.SetEndPos(endLine, endCol)
+	guard.temps = append(guard.temps, decl)
+	ident := &ast.IdentLiteral{Value: name, Synthetic: true}
+	ident.SetPos(line, col)
+	ident.SetEndPos(endLine, endCol)
+	return ident
 }
 
 func literalInt(expr ast.Expression) (int64, bool) {
@@ -41,6 +74,14 @@ func simpleOperand(expr ast.Expression) bool {
 }
 
 func (p *Parser) numberAt(value int64, at ast.Expression) ast.Expression {
+	if value < 0 {
+		neg := &ast.UnaryExpr{Operator: "-", Value: p.numberAt(-value, at)}
+		line, col := at.Position()
+		neg.SetPos(line, col)
+		endLine, endCol := at.EndPosition()
+		neg.SetEndPos(endLine, endCol)
+		return neg
+	}
 	literal := &ast.IntLiteral{Value: value}
 	line, col := at.Position()
 	literal.SetPos(line, col)
@@ -49,14 +90,18 @@ func (p *Parser) numberAt(value int64, at ast.Expression) ast.Expression {
 	return literal
 }
 
-func (p *Parser) makeExclusive(stmt *ast.ForStmt, whole ast.Expression) {
+func (p *Parser) makeExclusive(stmt *ast.ForStmt, whole ast.Expression, positive bool) {
 	step := int64(1)
 	if stmt.Step != nil {
 		value, ok := literalInt(stmt.Step)
+		if positive && !ok {
+			value, ok = 1, true
+		}
 		if !ok || value == 0 {
 			if whole != nil {
 				stmt.Range = whole
 				stmt.Start, stmt.End, stmt.Step = nil, nil, nil
+				delete(p.guards, stmt)
 			}
 			return
 		}
@@ -77,26 +122,8 @@ func (p *Parser) makeExclusive(stmt *ast.ForStmt, whole ast.Expression) {
 		}
 	}
 
-	guard := &forGuard{}
-	bound := func(expr ast.Expression) ast.Expression {
-		if simpleOperand(expr) {
-			return expr
-		}
-		name := fmt.Sprintf("__wisp_bound_%d", p.captureCount)
-		p.captureCount++
-		line, col := expr.Position()
-		endLine, endCol := expr.EndPosition()
-		decl := &ast.VarStmt{}
-		decl.Vars = append(decl.Vars, ast.Param{Name: name})
-		decl.Values = append(decl.Values, expr)
-		decl.SetPos(line, col)
-		decl.SetEndPos(endLine, endCol)
-		guard.temps = append(guard.temps, decl)
-		ident := &ast.IdentLiteral{Value: name, Synthetic: true}
-		ident.SetPos(line, col)
-		ident.SetEndPos(endLine, endCol)
-		return ident
-	}
+	guard := p.guardOf(stmt)
+	bound := func(expr ast.Expression) ast.Expression { return p.bindOperand(guard, expr) }
 	stmt.Start = bound(stmt.Start)
 	stmt.End = bound(stmt.End)
 
@@ -118,10 +145,6 @@ func (p *Parser) makeExclusive(stmt *ast.ForStmt, whole ast.Expression) {
 	last.SetEndPos(endLine, endCol)
 	stmt.End = last
 
-	if p.guards == nil {
-		p.guards = map[*ast.ForStmt]*forGuard{}
-	}
-	p.guards[stmt] = guard
 }
 
 func (p *Parser) wrapFor(stmt *ast.ForStmt) ast.Statement {
@@ -136,11 +159,16 @@ func (p *Parser) wrapFor(stmt *ast.ForStmt) ast.Statement {
 	inner := &ast.BlockStmt{Statements: []ast.Statement{stmt}}
 	inner.SetPos(line, col)
 	inner.SetEndPos(endLine, endCol)
-	check := &ast.IfStmt{Condition: guard.cond, Then: inner}
-	check.SetPos(line, col)
-	check.SetEndPos(endLine, endCol)
+	var body ast.Statement = inner
+	if guard.cond != nil {
+		check := &ast.IfStmt{Condition: guard.cond, Then: inner}
+		check.SetPos(line, col)
+		check.SetEndPos(endLine, endCol)
+		body = check
+	}
 
-	block := &ast.BlockStmt{Statements: append(append([]ast.Statement{}, guard.temps...), check)}
+	statements := append(append([]ast.Statement{}, guard.temps...), guard.checks...)
+	block := &ast.BlockStmt{Statements: append(statements, body)}
 	block.SetPos(line, col)
 	block.SetEndPos(endLine, endCol)
 	return block

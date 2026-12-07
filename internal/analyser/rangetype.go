@@ -26,7 +26,7 @@ public interface Iterable<T> {
 }
 
 /// The values from start up to end, counting by one: end is left out for start..end and included for start..=end.
-/// Give it another step with step.
+/// Give it another step with step(range, n), and walk it backwards with rev(range).
 public struct Range<T> implements Iterable<T> {
 	public T start;
 	public T end;
@@ -51,12 +51,25 @@ public func makeRangeOpen<T>(T start, T end) Range<T> {
 	return Range<T>{start: start, end: end, open: true};
 }
 
-/// The same range counting by n: negative to count down, never zero.
-public func (Range<T> r) step(int n) Range<T> {
-	if n == 0 {
-		panic("the step of a range cannot be zero");
+/// The same range counting by n, which has to be positive: the direction stays the one the range already has.
+public func step<T>(Range<T> r, int n) Range<T> {
+	if n <= 0 {
+		panic("the step of a range must be positive: use rev(...) to count down");
 	}
-	return Range<T>{start: r.start, end: r.end, by: n, open: r.open};
+	int by = n;
+	if r.by < 0 {
+		by = -n;
+	}
+	return Range<T>{start: r.start, end: r.end, by: by, open: r.open};
+}
+
+/// The range that visits the same values from the last to the first: rev(0..n) is n-1 down to 0.
+public func rev<T>(Range<T> r) Range<T> {
+	int n = r.count();
+	if n == 0 {
+		return Range<T>{start: r.start, end: r.start, open: true};
+	}
+	return Range<T>{start: r.at(n - 1), end: r.start, by: -r.stride()};
 }
 
 func (Range<T> r) stride() int {
@@ -233,10 +246,10 @@ func rangeChain(call *ast.CallExpr) bool {
 	if call.Range {
 		return true
 	}
-	member, ok := call.Name.(*ast.MemberExpr)
-	if !ok || member.Field != "step" {
+	id, ok := call.Name.(*ast.IdentLiteral)
+	if !ok || len(call.Args) == 0 || (id.Value != "step" && id.Value != "rev") {
 		return false
 	}
-	inner, ok := member.Object.(*ast.CallExpr)
-	return ok && inner.Range
+	inner, ok := call.Args[0].(*ast.CallExpr)
+	return ok && rangeChain(inner)
 }

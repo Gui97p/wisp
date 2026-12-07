@@ -51,25 +51,43 @@ func counting() {
 // 2. Steps and counting down
 // ---------------------------------------------------------------------------
 //
-// `.step(n)` gives a range a step. A range only counts up by itself, so one
-// that starts above its end is empty. To count down, give a negative step: the
-// sign of the step is the direction.
+// `step(range, n)` makes a range count by `n`, which has to be positive.
+// `rev(range)` visits the same values from the last to the first, so counting
+// down never needs the ends written the other way round: `rev(0..count)` is
+// `count - 1` down to 0. A range written from a high value to a low one is
+// empty, it never counts down by itself.
+//
+// `rev` also takes an array or a slice, and `for i, v in rev(items)` walks it
+// from the end with the position of each item.
 
 func stepping() {
 	int stepped = 0;
-	for i in (1..=10).step(4) {  // i is 1, 5 and 9
+	for i in step(1..=10, 4) {  // i is 1, 5 and 9
 		stepped += i;  // 1, 6, 15
 	}
 
 	int countdown = 0;
-	for i in (3..=1).step(-1) {  // i is 3, 2 and 1
+	for i in rev(1..=3) {  // i is 3, 2 and 1
 		countdown = countdown * 10 + i;  // 3, 32, 321
 	}
 
-	// It works with `..` too: `(3..0).step(-1)` also visits 3, 2 and 1.
+	// It works with `..` too: `rev(0..3)` visits 2, 1 and 0.
 	int digits = 0;
-	for i in (3..0).step(-1) {
-		digits = digits * 10 + i;  // 3, 32, 321
+	for i in rev(0..3) {
+		digits = digits * 10 + i;  // 2, 21, 210
+	}
+
+	// The two combine. `step(rev(0..10), 4)` starts at the last value, 9, and
+	// goes down by 4. `rev(step(0..10, 4))` reverses what `step` visits: 8, 4, 0.
+	int fromEnd = 0;
+	for i in step(rev(0..10), 4) {  // i is 9, 5 and 1
+		fromEnd = fromEnd * 10 + i;  // 9, 95, 951
+	}
+
+	[3]int items = .{10, 20, 30};
+	int last = 0;
+	for i, v in rev(items) {  // (2, 30), (1, 20) and (0, 10)
+		last = last * 100 + v;  // 30, 3020, 302010
 	}
 }
 
@@ -173,7 +191,7 @@ func collections() {
 // `step` gives it a step, and it can be walked as many times as you like.
 
 func rangeValues() {
-	Range<int> evens = (0..=10).step(2);
+	Range<int> evens = step(0..=10, 2);
 	int size = evens.count();  // 6
 	bool hasFour = evens.contains(4);  // true
 	bool hasFive = evens.contains(5);  // false

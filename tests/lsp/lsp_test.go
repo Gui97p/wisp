@@ -1388,12 +1388,12 @@ func TestRangeInLSP(t *testing.T) {
 	c := start(t)
 
 	members := c.open(map[string]string{"main.wsp": "func main() {\n\tRange<int> r = 0..=9;\n\tint n = r.¦\n}\n"}).completion()
-	for _, want := range []string{"start", "end", "contains", "count", "iter", "step"} {
+	for _, want := range []string{"start", "end", "contains", "count", "iter"} {
 		if !slices.Contains(members, want) {
 			t.Errorf("a range lacks %q: %v", want, members)
 		}
 	}
-	for _, hidden := range []string{"by", "stride", "makeRange"} {
+	for _, hidden := range []string{"by", "stride", "makeRange", "step", "rev"} {
 		if slices.Contains(members, hidden) {
 			t.Errorf("a range offers the internal %q: %v", hidden, members)
 		}

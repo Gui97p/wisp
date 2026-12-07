@@ -61,7 +61,7 @@ func TestRules(t *testing.T) {
 		{"defer with a bang", "func f() ! {\n\tdefer !g();\n\tdefer!|e| g();\n\tdefer ! |e| h(e);\n\tdefer g()!;\n\tdefer! k()!;\n}\n", "func f() ! {\n\tdefer! g();\n\tdefer! |e| g();\n\tdefer! |e| h(e);\n\tdefer g()!;\n\tdefer! k()!;\n}\n"},
 		{"an optional taken out", "func f() {\n\tx=a?+1;\n\ty=b?[0];\n\tz=g()!?;\n}\n", "func f() {\n\tx = a? + 1;\n\ty = b?[0];\n\tz = g()!?;\n}\n"},
 		{"propagation", "func f() ! {\n\tg() !;\n\tx=h()!+1;\n\ty=k()!!;\n}\n", "func f() ! {\n\tg()!;\n\tx = h()! + 1;\n\ty = k()!!;\n}\n"},
-		{"ranges and slices stay tight", "func f() {\n\tfor i in (0..=n-1).step(2) { a=s[1..n-1]; }\n}\n", "func f() {\n\tfor i in (0..=n - 1).step(2) { a = s[1..n - 1]; }\n}\n"},
+		{"ranges and slices stay tight", "func f() {\n\tfor i in step(0..=n-1, 2) { a=s[1..n-1]; }\n}\n", "func f() {\n\tfor i in step(0..=n - 1, 2) { a = s[1..n - 1]; }\n}\n"},
 		{"if with a colon for its else", "func f() {\n\tif a>b=>x=1:x=2;\n\ty=if a>b=>P{x:1}:P{x:2};\n\tif c=>g():if d=>h():k();\n}\n", "func f() {\n\tif a > b => x = 1 : x = 2;\n\ty = if a > b => P{x: 1} : P{x: 2};\n\tif c => g() : if d => h() : k();\n}\n"},
 		{"a labeled block", "func f() {\n\t#blk{ yield #blk; }\n\tint v=#pick{ yield #pick 1; };\n}\n", "func f() {\n\t#blk { yield #blk; }\n\tint v = #pick { yield #pick 1; };\n}\n"},
 		{"values after a comma keep their indent", "func f(int a, b) (int, int) =>\n\ta + 1,\nb + 2;\n\nfunc g() (int, int) {\n\treturn 1,\n2;\n}\n", "func f(int a, b) (int, int) =>\n\ta + 1,\n\tb + 2;\n\nfunc g() (int, int) {\n\treturn 1,\n\t\t2;\n}\n"},

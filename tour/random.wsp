@@ -20,7 +20,7 @@ import "std/rand";
 //
 // `range` takes a range, the same one `for` uses, and gives one of its values:
 // `range(1..=6)` is a die, `range(0..len(items))` is an index, and a step counts
-// too, so `range((0..100).step(10))` is a multiple of ten. A range with no values,
+// too, so `range(step(0..100, 10))` is a multiple of ten. A range with no values,
 // such as `5..5`, stops the program.
 
 func ranges() {
@@ -33,7 +33,7 @@ func ranges() {
 	int again = rand.range(1..=6);  // 5
 
 	int below = rand.range(0..100);  // 93
-	int tens = rand.range((0..100).step(10));  // 10
+	int tens = rand.range(step(0..100, 10));  // 10
 	int negative = rand.range(-5..0);  // -4
 }
 

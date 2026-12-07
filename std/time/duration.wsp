@@ -47,7 +47,7 @@ func fraction(io.Writer w, uint mag, uint unit, int digits) ! {
 
 	[9]byte text;
 	uint rest = frac;
-	for i in (digits - 1..=0).step(-1) {
+	for i in rev(0..digits) {
 		text[i] = byte(rest % 10) + '0';
 		rest /= 10;
 	}
