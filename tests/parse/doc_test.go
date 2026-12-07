@@ -96,3 +96,13 @@ interface Writer {
 		}
 	}
 }
+
+func TestMatchWithoutArmsIsAnError(t *testing.T) {
+	_, errors := parse(t, "func main() {\n\tint v = 1;\n\tmatch v {\n\t}\n}\n")
+	if len(errors) == 0 {
+		t.Fatal("an empty match was accepted")
+	}
+	if _, errors := parse(t, "func main() {\n\tint v = 1;\n\tmatch v {\n\t\t_ => v = 2;\n\t}\n}\n"); len(errors) != 0 {
+		t.Errorf("a match with only the default arm failed: %v", errors)
+	}
+}

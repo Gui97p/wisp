@@ -73,6 +73,14 @@ func (t *X64Target) compileDeclaration(decl ast.Declaration) error {
 		key := analyser.TypeKey(t.module, typeName)
 		sym := "__wisp_type_" + re.ReplaceAllString(key, "_")
 		t.data.printft("global %s\nalign 8\n%s:\n\tdq 1, %s\n", sym, sym, t.dynamicTable(key))
+		for _, member := range d.Members {
+			if !member.Payload {
+				continue
+			}
+			variantKey := analyser.TypeKey(t.module, typeName+"."+member.Name)
+			variantSym := "__wisp_type_" + re.ReplaceAllString(variantKey, "_")
+			t.data.printft("global %s\nalign 8\n%s:\n\tdq 1, 0\n", variantSym, variantSym)
+		}
 	case *ast.ConstDecl:
 		for _, sym := range t.info.VarSymbols[d] {
 			if err := t.emitConstSymbol(sym, true); err != nil {

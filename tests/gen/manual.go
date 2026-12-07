@@ -3499,6 +3499,33 @@ func main() ! {
 }
 `, expected: []string{"make gives a zeroed slice of the length asked", "make asks the allocator for count times the size", "the slice is usable", "make of a struct", "create gives a zeroed value and a pointer", "makeDirty asks for memory that is not cleared", "make of zero elements", "free hands each block back to the allocator", "make and free around a use", "make inside an inline function", "a failing allocator makes make fail", "make can be handled with ??"}},
 
+	{dir: "enum_payload_boxed", src: `enum Value {
+    Flag{bool b;};
+    Num{int i;};
+    Word{string t;};
+}
+
+func count(...args) int => len(args);
+
+func main() {
+    Value v = .Num{i: 5};
+    int seen = 0;
+    match v {
+        .Flag |f| => seen = count(f);
+        .Num |n| => seen = count(n, n.i);
+        .Word |w| => seen = count(w);
+    }
+    check(seen == 2, "the payload of a variant can be passed as any");
+    Value w = .Word{t: "hi"};
+    match w {
+        .Flag |f| => seen = count(f);
+        .Num |n| => seen = count(n);
+        .Word |x| => seen = count(x, x.t, x);
+    }
+    check(seen == 3, "every variant has a descriptor");
+}
+`, expected: []string{"the payload of a variant can be passed as any", "every variant has a descriptor"}},
+
 	{dir: "free_several", src: `import "std/errors";
 import "std/mem";
 

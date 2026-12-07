@@ -240,7 +240,37 @@ func runtime() {
 }
 
 // ---------------------------------------------------------------------------
-// 9. The failures every program shares
+// 9. One context for a whole block
+// ---------------------------------------------------------------------------
+//
+// When every `!` in a loop body should say where it happened, repeating
+// `?? |e| fail errors.annotate(e, ...)` on each call is noise. A `defer!` ends at
+// the end of its block, not of the function, and the body of a loop is a new block
+// every time round, so a `defer!` at the top of the body is set up and dropped on
+// each turn: nothing piles up, it only runs when that turn leaves with an error.
+// It sees the variables of the turn, such as the position, and the calls below it
+// pass their errors up with a plain `!`.
+
+func checkLine(int n) ! {
+	if n == 2 => fail error(errors.Kind.Invalid, "bad value");
+}
+
+func checkAll(int count) ! {
+	for n in 0..count {
+		defer! |e| e = errors.annotate(e, "line {n+1}: {e}");
+		checkLine(n)!;
+		checkLine(n + 5)!;
+	}
+}
+
+func blocks() {
+	string message = "";
+	checkAll(2) ?? |e| { message = e.message; };  // "" (no error)
+	checkAll(4) ?? |e| { message = e.message; };  // "line 3: bad value"
+}
+
+// ---------------------------------------------------------------------------
+// 10. The failures every program shares
 // ---------------------------------------------------------------------------
 //
 // std/errors has the failures that every program shares, as the enum
@@ -314,7 +344,7 @@ func shared() {
 // `errors.todo(message)` for code that is not written yet.
 
 // ---------------------------------------------------------------------------
-// 10. Dropping an error on purpose
+// 11. Dropping an error on purpose
 // ---------------------------------------------------------------------------
 //
 // A call that returns no value has nothing to fall back to, so its handler may
@@ -336,6 +366,7 @@ public func demo() {
 	inspecting();
 	plain();
 	runtime();
+	blocks();
 	shared();
 	helpers();
 }

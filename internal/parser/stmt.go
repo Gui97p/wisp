@@ -574,6 +574,11 @@ func (p *Parser) parseSwitchStatement() ast.Statement {
 		}
 	}
 
+	if first && !p.atDefaultArm() {
+		p.errorf("a match needs at least one arm: `value => statement;`, or `_ => statement;` for everything")
+		return nil
+	}
+
 	if p.atDefaultArm() {
 		p.advance()
 		stmt.SwitchDefault = true
