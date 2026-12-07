@@ -12,6 +12,9 @@
             "include": "#characters"
         },
         {
+            "include": "#notes"
+        },
+        {
             "include": "#function-signature"
         },
         {
@@ -250,6 +253,17 @@
                     ]
                 },
                 {
+                    "match": "\\b(note)\\s+([A-Za-z_][A-Za-z0-9_]*)(?=\\s*[{<])",
+                    "captures": {
+                        "1": {
+                            "name": "storage.type.struct.wisp"
+                        },
+                        "2": {
+                            "name": "entity.name.type.wisp"
+                        }
+                    }
+                },
+                {
                     "match": "\\b(struct|enum|type|interface)\\s+([A-Za-z_][A-Za-z0-9_]*)",
                     "captures": {
                         "1": {
@@ -357,6 +371,60 @@
                 }
             ]
         },
+        "notes": {
+            "begin": "(?<=[\\w})])(\\s+)(\\[)(?=\\s*[A-Za-z_]\\w*\\s*:)",
+            "beginCaptures": {
+                "2": {
+                    "name": "punctuation.definition.note.begin.wisp"
+                }
+            },
+            "end": "\\]",
+            "endCaptures": {
+                "0": {
+                    "name": "punctuation.definition.note.end.wisp"
+                }
+            },
+            "name": "meta.note.wisp",
+            "patterns": [
+                {
+                    "include": "#comments"
+                },
+                {
+                    "include": "#strings"
+                },
+                {
+                    "include": "#characters"
+                },
+                {
+                    "match": "(?:(?<=\\[)|(?<=;))\\s*([A-Za-z_]\\w*)\\s*(:)",
+                    "captures": {
+                        "1": {
+                            "name": "entity.name.namespace.wisp"
+                        },
+                        "2": {
+                            "name": "punctuation.separator.key-value.wisp"
+                        }
+                    }
+                },
+                {
+                    "match": "(?:(?<=:)|(?<=,))\\s*([A-Za-z_]\\w*)\\b(?=\\s*(?:=(?!=)|,|;|\\]))",
+                    "captures": {
+                        "1": {
+                            "name": "variable.other.property.wisp"
+                        }
+                    }
+                },
+                {
+                    "include": "#numbers"
+                },
+                {
+                    "include": "#constants"
+                },
+                {
+                    "include": "#operators"
+                }
+            ]
+        },
         "keywords": {
             "patterns": [
                 {
@@ -389,6 +457,10 @@
                 {
                     "name": "storage.type.primitive.wisp",
                     "match": "\\b(signed|unsigned)\\b(?=\\s*(?:[A-Za-z_]\\w*\\s*)?(?:=>|,))"
+                },
+                {
+                    "name": "keyword.control.loop.wisp",
+                    "match": "\\bstatic\\b(?=\\s+(?:for|if)\\b)"
                 },
                 {
                     "name": "keyword.control.conditional.wisp",

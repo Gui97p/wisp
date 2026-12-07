@@ -86,6 +86,10 @@ func completionItems(uri protocol.DocumentUri, pos protocol.Position, trigger st
 		return items
 	}
 
+	if items, ok := noteItems(path, pos); ok {
+		return items
+	}
+
 	if trigger == "[" || trigger == "=" || trigger == "\"" || trigger == "/" {
 		return nil
 	}

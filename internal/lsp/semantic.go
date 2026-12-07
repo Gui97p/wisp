@@ -11,7 +11,7 @@ import (
 	protocol "github.com/tliron/glsp/protocol_3_16"
 )
 
-var semanticTokenTypes = []string{"property", "enumMember", "type", "typeParameter", "function", "method", "number", "keyword", "operator", "formatPlain", "formatBrace", "formatSpec", "formatPrimitive"}
+var semanticTokenTypes = []string{"property", "enumMember", "type", "typeParameter", "function", "method", "number", "keyword", "operator", "formatPlain", "formatBrace", "formatSpec", "formatPrimitive", "namespace"}
 
 const (
 	tokenProperty = iota
@@ -27,6 +27,7 @@ const (
 	tokenFormatBrace
 	tokenFormatSpec
 	tokenFormatPrimitive
+	tokenNamespace
 )
 
 type semanticToken struct {
@@ -87,6 +88,17 @@ func collectTokens(program *ast.Program, info *analyser.Info, src []byte, path s
 		case *ast.TypeDecl:
 			for _, member := range d.Members {
 				add(ast.Position{Line: member.Line, Col: member.Col, EndLine: member.EndLine, EndCol: member.EndCol}, tokenEnumMember)
+			}
+		}
+	}
+
+	for _, decl := range program.Declarations {
+		for _, note := range declNotes(decl) {
+			add(ast.Position{Line: note.Line, Col: note.Col, EndLine: note.EndLine, EndCol: note.EndCol}, tokenNamespace)
+			for _, item := range note.Items {
+				if item.Field != "" {
+					add(ast.Position{Line: item.Line, Col: item.Col, EndLine: item.Line, EndCol: item.Col + len(item.Field) - 1}, tokenProperty)
+				}
 			}
 		}
 	}

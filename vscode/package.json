@@ -155,6 +155,9 @@
                     "property": [
                         "variable.other.property.wisp"
                     ],
+                    "namespace": [
+                        "entity.name.namespace.wisp"
+                    ],
                     "enumMember": [
                         "variable.other.enummember.wisp"
                     ],

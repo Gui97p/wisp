@@ -132,6 +132,7 @@ func references(uri protocol.DocumentUri, pos protocol.Position, includeDeclarat
 				}
 				bindModuleFile(mm.info, file)
 				prog := &ast.Program{Declarations: []ast.Declaration{d}}
+				noteReferences(pa, mm, d, target, func(line, col, length int) { add(file, line, col, length) })
 				walkProgram(prog, func(expr ast.Expression) {
 					switch e := expr.(type) {
 					case *ast.IdentLiteral:
