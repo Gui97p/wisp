@@ -47,10 +47,18 @@ func walkStmt(stmt ast.Statement, fn func(ast.Expression)) {
 		walkExprs(s.Values, fn)
 	case *ast.IfStmt:
 		walkExpr(s.Condition, fn)
+		if s.Static && s.Lowered != nil {
+			walkStmt(s.Lowered, fn)
+			return
+		}
 		walkStmt(s.Then, fn)
 		walkStmt(s.Else, fn)
 	case *ast.ForStmt:
 		walkExprs([]ast.Expression{s.Range, s.Start, s.End, s.Step}, fn)
+		if s.Static && s.Lowered != nil {
+			walkStmt(s.Lowered, fn)
+			return
+		}
 		walkStmt(s.Body, fn)
 	case *ast.LoopStmt:
 		walkExprs([]ast.Expression{s.Condition, s.UntilCondition}, fn)

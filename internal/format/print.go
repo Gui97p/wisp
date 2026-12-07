@@ -248,6 +248,8 @@ func (p *printer) needSpace(i int) bool {
 		return false
 	case nr == roleHash:
 		return true
+	case nr == roleNoteOpen:
+		return true
 	case nk == lexer.TOKEN_RPAREN || nk == lexer.TOKEN_RBRACKET:
 		return false
 	case pk == lexer.TOKEN_LPAREN || pk == lexer.TOKEN_LBRACKET:

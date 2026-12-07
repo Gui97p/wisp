@@ -454,6 +454,15 @@ func (p *Parser) parseGroupedExpression() ast.Expression {
 }
 
 func (p *Parser) parseMemberExpression(object ast.Expression) ast.Expression {
+	if p.peek.Type == lexer.TOKEN_LPAREN {
+		p.advance()
+		p.advance()
+		inner := p.parseExpression()
+		if inner == nil || !p.expect(lexer.TOKEN_RPAREN) {
+			return nil
+		}
+		return &ast.MemberExpr{Object: object, Splice: inner, FieldAt: p.currentPosition()}
+	}
 	if !p.expect(lexer.TOKEN_IDENT) {
 		return nil
 	}

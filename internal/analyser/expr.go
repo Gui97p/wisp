@@ -37,6 +37,12 @@ func (a *Analyser) checkExpr(expr ast.Expression) Type {
 		if !ok && a.lateNames[e.Value] && a.forceLate(e.Value) {
 			symbol, ok = a.scope.Resolve(e.Value)
 		}
+		if !ok && (e.Value == "fields" || e.Value == "variants") {
+			a.errorf(expr, "%s(T) only exists as the subject of a static for", e.Value).
+				WithHelp("write `static for f in %s(T) { ... }`", e.Value)
+			t = InvalidType{}
+			break
+		}
 		if !ok {
 			d := a.errorf(expr, "identifier %s not declared in this scope", e.Value)
 			if a.moduleScope.hasPrivate(e.Value) {
@@ -54,6 +60,11 @@ func (a *Analyser) checkExpr(expr ast.Expression) Type {
 		if a.privateElsewhere(symbol) {
 			a.reportPrivate(expr, symbol)
 			symbol.Used = true
+			t = InvalidType{}
+			break
+		}
+		if symbol.Kind == HANDLE {
+			a.errorf(expr, "%s is a static for variable: use .name, .index, .note(...) or .(%s) on it", e.Value, e.Value)
 			t = InvalidType{}
 			break
 		}
@@ -487,6 +498,15 @@ func (a *Analyser) checkCallExpr(expr *ast.CallExpr) []Type {
 	for _, name := range []string{"truncate", "saturate"} {
 		if a.isBuiltinCall(expr, name) {
 			returns := []Type{a.checkWidthBuiltin(expr, name)}
+			a.info.CallReturns[expr] = returns
+			return returns
+		}
+	}
+
+	if target, ok := a.typeCallee(expr, true); ok {
+		if sum, isSum := target.(*StructType); isSum && sum.Sum != nil {
+			t, _ := a.sumConversion(expr, sum)
+			returns := []Type{t}
 			a.info.CallReturns[expr] = returns
 			return returns
 		}

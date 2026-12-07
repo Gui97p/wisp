@@ -35,6 +35,7 @@ const (
 	roleRange
 	roleHash
 	roleStmtComma
+	roleNoteOpen
 )
 
 func isTypeKeyword(k lexer.TokenType) bool {
@@ -92,6 +93,7 @@ type frame struct {
 	literal   bool
 	atTop     bool
 	opensDecl bool
+	note      bool
 	declList  bool
 	sawIf     bool
 	elseColon int
@@ -204,6 +206,9 @@ func classify(tokens []token) []role {
 			} else {
 				r = roleBlockClose
 			}
+		case k == lexer.TOKEN_LBRACKET && opensNote(tokens, roles, stack, i):
+			r = roleNoteOpen
+			stack = append(stack, frame{open: k, note: true})
 		case k == lexer.TOKEN_LPAREN || k == lexer.TOKEN_LBRACKET:
 			if k == lexer.TOKEN_LBRACKET && !prevEnd(i) {
 				stack = append(stack, frame{open: k, opensDecl: true})
@@ -271,6 +276,8 @@ func classify(tokens []token) []role {
 				r = roleTernaryColon
 				top().elseColon--
 			case top().open == lexer.TOKEN_LBRACE && top().literal && pk == lexer.TOKEN_IDENT:
+				r = roleKeyColon
+			case top().note && pk == lexer.TOKEN_IDENT:
 				r = roleKeyColon
 			case !prevEnd(i) && i+1 < len(tokens) && tokens[i+1].kind == lexer.TOKEN_IDENT:
 				r = roleLabelColon
@@ -412,6 +419,23 @@ func genericOpens(tokens []token, open int, closers map[int]bool) bool {
 				return false
 			}
 		}
+	}
+	return false
+}
+
+func opensNote(tokens []token, roles []role, stack []frame, i int) bool {
+	if i == 0 {
+		return false
+	}
+	prev := tokens[i-1]
+	top := stack[len(stack)-1]
+	inDecl := top.open == lexer.TOKEN_LBRACE && top.declList
+	switch {
+	case inDecl && (operandEnd(prev, roles[i-1]) || prev.kind == lexer.TOKEN_RBRACE):
+		return true
+	case prev.kind == lexer.TOKEN_IDENT && i >= 2:
+		before := tokens[i-2]
+		return before.kind == lexer.TOKEN_IDENT || isTypeKeyword(before.kind) || roles[i-2] == roleTypeBracketClose || roles[i-2] == roleGenericClose
 	}
 	return false
 }

@@ -16,6 +16,7 @@ const (
 	TYPE
 	MODULE
 	INTERFACE
+	HANDLE
 )
 
 func (s SymbolKind) String() string {
@@ -36,6 +37,8 @@ func (s SymbolKind) String() string {
 		return "module"
 	case INTERFACE:
 		return "interface"
+	case HANDLE:
+		return "static for variable"
 	default:
 		return "unknown"
 	}
@@ -71,6 +74,7 @@ type Symbol struct {
 	Deprecated *string
 
 	Generic *GenericDecl
+	Handle  *compHandle
 	Builtin bool
 	Phantom string
 	Shared  bool

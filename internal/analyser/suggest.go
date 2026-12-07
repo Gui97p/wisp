@@ -1,6 +1,7 @@
 package analyser
 
 import (
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -56,12 +57,18 @@ func (s *Scope) names(accept func(*Symbol) bool) []string {
 	seen := map[string]bool{}
 	var out []string
 	for scope := s; scope != nil; scope = scope.parent {
-		for name, sym := range scope.symbols {
-			if seen[name] || (accept != nil && !accept(sym)) {
-				continue
+		tables := []map[string]*Symbol{scope.symbols}
+		if scope.privates != nil && scope.file != nil && *scope.file != "" {
+			tables = append(tables, scope.privates[filepath.Clean(*scope.file)])
+		}
+		for _, table := range tables {
+			for name, sym := range table {
+				if seen[name] || (accept != nil && !accept(sym)) {
+					continue
+				}
+				seen[name] = true
+				out = append(out, name)
 			}
-			seen[name] = true
-			out = append(out, name)
 		}
 	}
 	sort.Strings(out)

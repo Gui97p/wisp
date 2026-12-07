@@ -541,6 +541,7 @@ func (a *Analyser) instantiateStruct(node ast.Node, g *GenericDecl, args []TypeV
 		st.Fields[member.Name] = fieldType
 		st.FieldDocs[member.Name] = member.Doc
 		restrictField(st, member, g.File, g.ModuleFiles)
+		st.setNotes(member.Name, a.resolveNotes(scope, member.Notes))
 		st.Order = append(st.Order, member.Name)
 	}
 	a.currentFile = savedFile

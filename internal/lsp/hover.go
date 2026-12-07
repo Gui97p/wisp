@@ -74,6 +74,10 @@ func hover(uri protocol.DocumentUri, pos protocol.Position) *protocol.Hover {
 		return h
 	}
 
+	if h := noteHover(path, line, col); h != nil {
+		return h
+	}
+
 	if onPunctuation(fileBuffer[path], line, col) {
 		return nil
 	}

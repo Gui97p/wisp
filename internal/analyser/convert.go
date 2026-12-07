@@ -560,6 +560,9 @@ func explicitConversion(from, to Type) bool {
 }
 
 func (a *Analyser) checkConversion(expr *ast.CallExpr, target Type) Type {
+	if t, handled := a.sumConversion(expr, target); handled {
+		return t
+	}
 	if len(expr.Args) != 1 {
 		a.errorf(expr, "conversion to %s expects 1 argument, got %d", target.String(), len(expr.Args))
 		a.evalArgTypes(expr)
@@ -645,6 +648,11 @@ func (a *Analyser) checkConvExpr(expr *ast.ConvExpr) Type {
 		}
 		return result
 	}
+	if sum, toSum := result.(*StructType); toSum && sum.Sum != nil && len(expr.Args) == 1 {
+		if t, handled := a.checkPayloadBuild(expr, sum); handled {
+			return t
+		}
+	}
 	if _, toError := result.(ErrorType); toError {
 		return a.checkErrorConv(expr, result)
 	}
@@ -670,6 +678,9 @@ func (a *Analyser) checkConvExpr(expr *ast.ConvExpr) Type {
 
 	arg := expr.Args[0]
 	from := a.checkExpr(arg)
+	if t, handled := a.checkPayloadView(expr, arg, from, pointer, result); handled {
+		return t
+	}
 	if held, isHeld := from.(*InterfaceType); isHeld {
 		if t, handled := a.lowerInterfaceCast(expr, arg, held, pointer, result); handled {
 			return t

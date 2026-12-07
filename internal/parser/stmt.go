@@ -61,6 +61,25 @@ func (p *Parser) parseStatementInner() ast.Statement {
 		stmt = p.parseSwitchStatement()
 	case lexer.TOKEN_EACH:
 		stmt = p.parseEachStatement()
+	case lexer.TOKEN_STATIC:
+		switch p.peek.Type {
+		case lexer.TOKEN_IF:
+			p.advance()
+			stmt = p.parseIfStatement()
+			if ifStmt, isIf := stmt.(*ast.IfStmt); isIf {
+				ifStmt.Static = true
+			}
+		case lexer.TOKEN_FOR:
+			p.advance()
+			forStmt := p.parseForStatement()
+			if forStmt == nil {
+				return nil
+			}
+			forStmt.Static = true
+			stmt = p.wrapFor(forStmt)
+		default:
+			stmt = p.parseSimpleStatement()
+		}
 	case lexer.TOKEN_IF:
 		stmt = p.parseIfStatement()
 	case lexer.TOKEN_FOR:

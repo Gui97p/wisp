@@ -3592,6 +3592,209 @@ func main() {
 }
 `, expected: []string{"a match with every arm returning ends the function", "the same for a data enum"}},
 
+	{dir: "notes_fields", files: map[string]string{"tags/tags.wsp": `public note Rule {
+    string name;
+    bool skip;
+    bool omitEmpty;
+    int order;
+}
+`}, src: `import "tags";
+
+struct Inner {
+    int a;
+    int b;
+}
+
+struct User {
+    string userName [tags: "login"];
+    int age;
+    string email [tags: "mail", omitEmpty, order = 3];
+    Inner inner;
+    int cache [tags: skip];
+}
+
+[8]string keys;
+[8]int orders;
+[8]int offsets;
+
+func walk<T>() int {
+    int n = 0;
+    static for f in fields(T) {
+        const r = tags.Rule{};
+        const note = f.note(tags.Rule);
+        static if note.skip => continue;
+        string key = if note.name != "" => note.name : f.name;
+        keys[n] = key;
+        orders[n] = note.order;
+        offsets[n] = f.offset;
+        n++;
+    }
+    return n;
+}
+
+func sumInner<T>(*T v) int {
+    int total = 0;
+    static for f in fields(T) {
+        static if f.name == "inner" {
+            total += v.(f).a + v.(f).b;
+        } else if f.name == "age" {
+            total += v.(f);
+        }
+    }
+    return total;
+}
+
+func main() {
+    int n = walk<User>();
+    check(n == 4, "a skipped field is left out of the walk");
+    check(keys[0] == "login" && keys[1] == "age" && keys[2] == "mail" && keys[3] == "inner", "a note renames a field and the others keep their name");
+    check(orders[0] == 0 && orders[2] == 3, "a note sets a field by name and the rest stay zero");
+    check(offsets[0] == 0 && offsets[1] == 16 && offsets[2] == 24, "a field gives its offset");
+    User u = .{userName: "x", age: 3, inner: .{a: 1, b: 2}};
+    check(sumInner(&u) == 6, "v.(f) reads the field the handle names");
+}
+`, expected: []string{"a skipped field is left out of the walk", "a note renames a field and the others keep their name", "a note sets a field by name and the rest stay zero", "a field gives its offset", "v.(f) reads the field the handle names"}},
+
+	{dir: "static_for_flow", src: `struct P {
+    int a;
+    int b;
+    int c;
+}
+
+func firstOffset<T>() int {
+    int got = -1;
+    static for f in fields(T) {
+        if f.index == 1 {
+            got = f.offset;
+            break;
+        }
+    }
+    return got;
+}
+
+func skipOdd<T>() int {
+    int total = 0;
+    static for f in fields(T) {
+        static if f.index % 2 == 1 => continue;
+        total += f.index + 1;
+    }
+    return total;
+}
+
+func find<T>(string key) int {
+    int hit = -1;
+    #outer for i in 0..2 {
+        static for f in fields(T) {
+            if key == f.name {
+                hit = i * 100 + f.index;
+                continue #outer;
+            }
+        }
+    }
+    return hit;
+}
+
+func count<T>() int {
+    int n = 0;
+    static for f in fields(T) {
+        n += f.size;
+    }
+    return n;
+}
+
+func main() {
+    check(firstOffset<P>() == 8, "break leaves the static for");
+    check(skipOdd<P>() == 4, "continue skips the rest of one turn");
+    check(find<P>("c") == 102, "a label reaches the loop outside");
+    check(find<P>("zz") == -1, "a name that is not there is not found");
+    check(count<P>() == 24, "size is the size of the field");
+}
+`, expected: []string{"break leaves the static for", "continue skips the rest of one turn", "a label reaches the loop outside", "a name that is not there is not found", "size is the size of the field"}},
+
+	{dir: "variants_payload", files: map[string]string{"tags/tags.wsp": `public note Rule {
+    string name;
+    bool skip;
+}
+`}, src: `import "tags";
+
+enum Event {
+    Click{int x; int y;} [tags: "click"];
+    Text{int m; int n;};
+    Close [tags: skip];
+}
+
+enum Role {
+    Admin [tags: "adm"];
+    Guest;
+    Owner [tags: skip];
+}
+
+[8]string seen;
+
+func listed<T>() int {
+    int n = 0;
+    static for vt in variants(T) {
+        const r = vt.note(tags.Rule);
+        static if r.skip => continue;
+        string name = if r.name != "" => r.name : vt.name;
+        seen[n] = name;
+        n++;
+    }
+    return n;
+}
+
+func pick<T>(int k) T {
+    T result;
+    static for vt in variants(T) {
+        if vt.index == k {
+            vt.Payload p;
+            static for f in fields(vt.Payload) {
+                p.(f) = k + 10;
+            }
+            result = T(p);
+        }
+    }
+    return result;
+}
+
+func tagOf<T>(*T e) int {
+    int tag = -1;
+    static for vt in variants(T) {
+        if (?*vt.Payload)(e) |p| {
+            tag = vt.tag;
+        }
+    }
+    return tag;
+}
+
+func main() {
+    check(listed<Event>() == 2 && seen[0] == "click" && seen[1] == "Text", "variants walks the variants and reads their notes");
+    check(listed<Role>() == 2 && seen[0] == "adm" && seen[1] == "Guest", "variants walks a plain enum too");
+    Event a = pick<Event>(0);
+    Event b = pick<Event>(1);
+    Event c = pick<Event>(2);
+    check(tagOf(&a) == 0 && tagOf(&b) == 1 && tagOf(&c) == 2, "T(payload) builds the variant of that payload");
+    match a {
+        .Click |k| => check(k.x == 10 && k.y == 10, "the payload keeps its data");
+        _ => check(false, "the payload keeps its data");
+    }
+    match b {
+        .Text |t| => check(t.m == 11 && t.n == 11, "the data of another variant");
+        _ => check(false, "the data of another variant");
+    }
+    Event.Click direct = .{x: 4, y: 5};
+    Event d = Event(direct);
+    if (?*Event.Click)(&d) |q| {
+        q.x = 40;
+    }
+    match d {
+        .Click |m| => check(m.x == 40 && m.y == 5, "a pointer to the payload writes into the enum");
+        _ => check(false, "a pointer to the payload writes into the enum");
+    }
+    check((?*Event.Text)(&d) == null, "the pointer to another variant is null");
+}
+`, expected: []string{"variants walks the variants and reads their notes", "variants walks a plain enum too", "T(payload) builds the variant of that payload", "the payload keeps its data", "the data of another variant", "a pointer to the payload writes into the enum", "the pointer to another variant is null"}},
+
 	{dir: "free_several", src: `import "std/errors";
 import "std/mem";
 

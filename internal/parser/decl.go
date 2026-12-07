@@ -194,6 +194,15 @@ func (p *Parser) parseDeclarationInner() []ast.Declaration {
 			decls = append(decls, &ast.StaticAssertDecl{Call: call})
 			break
 		}
+		if p.atNoteDeclaration() {
+			decl := p.parseStructDeclaration()
+			if decl == nil {
+				return nil
+			}
+			decl.Note = true
+			decls = append(decls, decl)
+			break
+		}
 		if p.startsVarDeclaration() {
 			decl := p.parseVarDeclaration()
 			if decl == nil {
@@ -453,6 +462,16 @@ func (p *Parser) parseExported() []ast.Declaration {
 		decls = append(decls, decl)
 
 	case lexer.TOKEN_IDENT:
+		if p.atNoteDeclaration() {
+			decl := p.parseStructDeclaration()
+			if decl == nil {
+				return nil
+			}
+			decl.Note = true
+			decl.Exported = true
+			decls = append(decls, decl)
+			break
+		}
 		if p.looksLikeTypeDeclaration() {
 			decl := p.parseVarDeclaration()
 			if decl == nil {
@@ -652,11 +671,20 @@ func (p *Parser) parseEnumDeclaration() []ast.Declaration {
 			}
 			current = num
 		}
+		var memberNotes []ast.Note
+		if p.peek.Type == lexer.TOKEN_LBRACKET {
+			notes, ok := p.parseNotes()
+			if !ok {
+				return nil
+			}
+			memberNotes = notes
+		}
 		enum.Members = append(enum.Members, ast.EnumMember{
 			Name:     memberName,
 			Fields:   fields,
 			Payload:  payload,
 			Numbered: numbered,
+			Notes:    memberNotes,
 			Value:    current,
 			Doc:      memberDoc,
 			Line:     memberLine,

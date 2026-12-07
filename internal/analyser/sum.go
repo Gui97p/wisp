@@ -38,14 +38,30 @@ func (a *Analyser) buildSum(td *ast.TypeDecl, name, module, dir string) *StructT
 		if m.Payload {
 			variant.Field = "$" + m.Name
 			variant.Payload = &StructType{
-				Name:      name + "." + m.Name,
-				Fields:    make(map[string]Type),
-				Methods:   make(map[string]*FuncType),
-				FieldDocs: make(map[string]string),
-				FieldDirs: make(map[string]string),
-				Module:    module,
-				Dir:       dir,
-				Exported:  td.Exported,
+				Name:           name + "." + m.Name,
+				Fields:         make(map[string]Type),
+				Methods:        make(map[string]*FuncType),
+				FieldDocs:      make(map[string]string),
+				FieldDirs:      make(map[string]string),
+				Module:         module,
+				Dir:            dir,
+				Exported:       td.Exported,
+				PayloadOf:      st,
+				PayloadVariant: m.Name,
+			}
+		} else {
+			variant.Empty = &StructType{
+				Name:           name + "." + m.Name,
+				Fields:         make(map[string]Type),
+				Methods:        make(map[string]*FuncType),
+				FieldDocs:      make(map[string]string),
+				FieldDirs:      make(map[string]string),
+				Module:         module,
+				Dir:            dir,
+				Exported:       td.Exported,
+				PayloadOf:      st,
+				PayloadVariant: m.Name,
+				complete:       true,
 			}
 		}
 		st.Sum.ByName[m.Name] = len(st.Sum.Variants)
@@ -70,6 +86,12 @@ func (a *Analyser) fillSum(td *ast.TypeDecl, st *StructType, scope *Scope) {
 	st.Fields[sumTag] = PrimitiveType{Name: "int"}
 	st.Order = append(st.Order, sumTag)
 	for i, m := range td.Members {
+		if notes := a.resolveNotes(scope, m.Notes); len(notes) > 0 {
+			if st.Sum.Notes == nil {
+				st.Sum.Notes = map[string][]ResolvedNote{}
+			}
+			st.Sum.Notes[m.Name] = notes
+		}
 		variant := st.Sum.Variants[i]
 		if variant.Payload == nil {
 			continue
@@ -85,8 +107,10 @@ func (a *Analyser) fillSum(td *ast.TypeDecl, st *StructType, scope *Scope) {
 			}
 			variant.Payload.Fields[field.Name] = fieldType
 			variant.Payload.FieldDocs[field.Name] = field.Doc
+			variant.Payload.setNotes(field.Name, a.resolveNotes(scope, field.Notes))
 			variant.Payload.Order = append(variant.Payload.Order, field.Name)
 		}
+		variant.Payload.complete = true
 		st.Fields[variant.Field] = variant.Payload
 		st.Order = append(st.Order, variant.Field)
 	}

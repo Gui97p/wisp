@@ -41,6 +41,7 @@ func (a *Analyser) registerStructNames() {
 			Dir:       filepath.Dir(a.currentFile),
 			Exported:  sd.Exported,
 			Packed:    sd.TagNamed("packed") != nil,
+			Note:      sd.Note,
 			Opaque:    sd.Opaque,
 		}
 		st.Impl = a.newImplSet(sd.Implements, st, sd, a.moduleScope, nil)
@@ -106,13 +107,26 @@ func (a *Analyser) registerFieldsOf(sd *ast.StructDecl) {
 
 		st.Fields[member.Name] = fieldType
 		st.FieldDocs[member.Name] = member.Doc
-		restrictField(st, member, a.currentFile, a.moduleFileSet())
+		if !sd.Note {
+			restrictField(st, member, a.currentFile, a.moduleFileSet())
+		}
+		st.setNotes(member.Name, a.resolveNotes(a.scope, member.Notes))
 		st.Order = append(st.Order, member.Name)
 	}
 	st.complete = true
 }
 
 func (a *Analyser) checkStructLiteral(expr *ast.StructLiteral) Type {
+	if expr.Resolved > 0 {
+		st, _ := a.resolvedTypes[expr.Resolved-1].(*StructType)
+		if st == nil {
+			return InvalidType{}
+		}
+		if expr.Variant != "" {
+			return a.checkVariantLiteral(expr, st, expr.Variant)
+		}
+		return a.checkFieldInits(expr, st)
+	}
 	if expr.Dot {
 		a.pendingDotLits[expr] = true
 		return ImplicitEnumType{Name: expr.Name}

@@ -52,6 +52,10 @@ func definitionTarget(uri protocol.DocumentUri, pos protocol.Position) ([]protoc
 		return typeParamLocation(path, hit), false
 	}
 
+	if locations := noteDefinition(pa, m, own, line, col); len(locations) > 0 {
+		return locations, false
+	}
+
 	if sym := nativeSymbolAt(m.info, path, line, col); sym != nil {
 		if loc := symbolLocation(sym); loc != nil {
 			return []protocol.Location{*loc}, false

@@ -173,6 +173,7 @@ func (y *YieldStmt) Tree(indent string) string {
 }
 
 type IfStmt struct {
+	Static    bool
 	Condition Expression
 	Then      *BlockStmt
 	Else      Statement
@@ -181,6 +182,7 @@ type IfStmt struct {
 	SwitchLink    bool
 	SwitchDefault bool
 	Exhaustive    bool
+	Lowered       Statement
 
 	Capture    string
 	CaptureAt  Position
@@ -223,6 +225,7 @@ func (i *IfStmt) Tree(indent string) string {
 }
 
 type ForStmt struct {
+	Static bool
 	Label  string
 	Var    string
 	Var2   string

@@ -59,6 +59,9 @@ func (a *Analyser) checkStatements(stmts []ast.Statement) {
 		if loop, isFor := stmt.(*ast.ForStmt); isFor && loop.Lowered != nil {
 			stmts[i] = loop.Lowered
 		}
+		if branch, isIf := stmt.(*ast.IfStmt); isIf && branch.Lowered != nil {
+			stmts[i] = branch.Lowered
+		}
 		for _, sym := range a.freedSymbols(stmt) {
 			frees = append(frees, freedVariable{index: i, sym: sym, stmt: stmt})
 		}
@@ -101,9 +104,17 @@ func (a *Analyser) checkStmt(stmt ast.Statement) {
 	case *ast.IncDecStmt:
 		a.checkIncDecStmt(s)
 	case *ast.IfStmt:
-		a.checkIfStmt(s)
+		if s.Static {
+			a.checkStaticIf(s)
+		} else {
+			a.checkIfStmt(s)
+		}
 	case *ast.ForStmt:
-		a.checkForStmt(s)
+		if s.Static {
+			a.checkStaticFor(s)
+		} else {
+			a.checkForStmt(s)
+		}
 	case *ast.LoopStmt:
 		a.checkLoopStmt(s)
 	case *ast.BreakStmt:

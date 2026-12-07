@@ -157,6 +157,7 @@ type StructLiteral struct {
 	Implicit bool
 	Dot      bool
 	Variant  string
+	Resolved int
 
 	NodePos
 }

@@ -240,7 +240,16 @@ func (a *Analyser) scanFormat(literal *ast.StringLiteral) (string, []formatItem,
 						return p.Line, p.Col
 					}}
 				}
-				item.expr = ast.Clone(parsed, options)
+				cloneOptions := a.withHandles(options)
+				item.expr = nil
+				if cloneOptions.Replace != nil {
+					if replaced, ok := cloneOptions.Replace(parsed); ok {
+						item.expr, _ = replaced.(ast.Expression)
+					}
+				}
+				if item.expr == nil {
+					item.expr = ast.Clone(parsed, cloneOptions)
+				}
 				items = append(items, item)
 			}
 			i = end + 1

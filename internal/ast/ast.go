@@ -172,6 +172,8 @@ type TypeRef struct {
 	Name   string
 	Args   []TypeArg
 
+	Resolved int
+
 	Line, Col, EndLine, EndCol int
 
 	Layers []TypeLayer
@@ -238,6 +240,23 @@ func (t *TypeRef) Tree(indent string) string {
 	return b.String()
 }
 
+type NoteItem struct {
+	Field string
+	Value Expression
+	Flag  bool
+
+	Line, Col       int
+	EndLine, EndCol int
+}
+
+type Note struct {
+	Key   string
+	Items []NoteItem
+
+	Line, Col       int
+	EndLine, EndCol int
+}
+
 type Param struct {
 	Name     string
 	Type     TypeRef
@@ -247,6 +266,7 @@ type Param struct {
 	Init     Expression
 	Doc      string
 	Reach    int
+	Notes    []Note
 
 	Line, Col       int
 	EndLine, EndCol int

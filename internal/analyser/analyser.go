@@ -75,6 +75,9 @@ type Analyser struct {
 	currentFile string
 
 	staticVars       map[*Symbol]ConstValue
+	staticSeq        int
+	resolvedTypes    []Type
+	activeHandles    []activeHandle
 	staticExpansions map[*ast.FuncDecl]*InlineCall
 	nakedParams      map[string]string
 	staticSteps      int
@@ -261,6 +264,8 @@ func (a *Analyser) resolveTypeRef(node ast.Node, scope *Scope, ref ast.TypeRef) 
 			return InvalidType{}
 		}
 		result = &FuncType{Params: params, Returns: returns, Fallible: ref.FuncFallible}
+	} else if ref.Resolved > 0 {
+		result = a.resolvedTypes[ref.Resolved-1]
 	} else if primitives[ref.Name] {
 		result = PrimitiveType{Name: ref.Name}
 	} else if ref.Name == "void" && ref.Module == "" && len(ref.Layers) > 0 && ref.Layers[len(ref.Layers)-1].Pointer {
@@ -521,6 +526,16 @@ func (a *Analyser) lookupType(scope *Scope, module, name string) (*Symbol, bool)
 		return scope.Resolve(name)
 	}
 	modSym, ok := scope.Resolve(module)
+	if ok && modSym.Kind == HANDLE && modSym.Handle != nil {
+		return modSym.Handle.typeSymbol(name)
+	}
+	if ok && modSym.Kind == STRUCT {
+		if st, isStruct := modSym.Type.(*StructType); isStruct && st.Sum != nil {
+			if v, found := st.Sum.Find(name); found {
+				return &Symbol{Name: name, Kind: STRUCT, Type: v.PayloadType()}, true
+			}
+		}
+	}
 	if !ok || modSym.Kind != MODULE {
 		return nil, false
 	}

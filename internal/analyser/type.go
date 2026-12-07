@@ -240,6 +240,7 @@ type NamedType struct {
 	Dir         string
 	Exported    bool
 	Members     map[string]int64
+	MemberNotes map[string][]ResolvedNote
 	MemberOrder []string
 	MemberDocs  map[string]string
 	Nullable    bool
@@ -307,6 +308,10 @@ type StructType struct {
 	layout          *StructLayout
 	complete        bool
 	Packed          bool
+	Note            bool
+	Notes           map[string][]ResolvedNote
+	PayloadOf       *StructType
+	PayloadVariant  string
 
 	key        string
 	Instance   *InstanceInfo
@@ -318,12 +323,21 @@ type SumVariant struct {
 	Name    string
 	Tag     int64
 	Payload *StructType
+	Empty   *StructType
 	Field   string
+}
+
+func (v SumVariant) PayloadType() *StructType {
+	if v.Payload != nil {
+		return v.Payload
+	}
+	return v.Empty
 }
 
 type SumInfo struct {
 	Variants []SumVariant
 	ByName   map[string]int
+	Notes    map[string][]ResolvedNote
 }
 
 func (s *SumInfo) Find(name string) (SumVariant, bool) {

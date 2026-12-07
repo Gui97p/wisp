@@ -97,6 +97,7 @@ func (p *Parser) parseStructParamList() []ast.Param {
 			return nil
 		}
 
+		groupStart := len(params)
 		params = append(params, ast.Param{
 			Name:  name,
 			Type:  currentType,
@@ -127,6 +128,16 @@ func (p *Parser) parseStructParamList() []ast.Param {
 				Reach: reach,
 				Line:  line, Col: col, EndLine: endLine, EndCol: endCol,
 			})
+		}
+
+		if p.peek.Type == lexer.TOKEN_LBRACKET {
+			notes, ok := p.parseNotes()
+			if !ok {
+				return params
+			}
+			for i := groupStart; i < len(params); i++ {
+				params[i].Notes = notes
+			}
 		}
 
 		p.endStatement()

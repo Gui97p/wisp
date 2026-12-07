@@ -37,6 +37,12 @@ func (a *Analyser) registerTypeAliases() {
 				nt.MemberDocs[m.Name] = m.Doc
 				nt.Members[m.Name] = m.Value
 				nt.MemberOrder = append(nt.MemberOrder, m.Name)
+				if notes := a.resolveNotes(a.scope, m.Notes); len(notes) > 0 {
+					if nt.MemberNotes == nil {
+						nt.MemberNotes = map[string][]ResolvedNote{}
+					}
+					nt.MemberNotes[m.Name] = notes
+				}
 			}
 		}
 

@@ -181,6 +181,7 @@ type StructDecl struct {
 	TypeParams []TypeParam
 	Implements []TypeRef
 	Members    []Param
+	Note       bool
 	Opaque     bool
 	Exported   bool
 	Reach      int
@@ -213,6 +214,7 @@ type EnumMember struct {
 	Fields   []Param
 	Payload  bool
 	Numbered bool
+	Notes    []Note
 	Doc      string
 	Line     int
 	Col      int
