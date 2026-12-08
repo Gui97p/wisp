@@ -542,6 +542,9 @@ func (a *Analyser) lookupType(scope *Scope, module, name string) (*Symbol, bool)
 	if module == "" {
 		return scope.Resolve(name)
 	}
+	if head, enumName, qualifiedEnum := strings.Cut(module, "."); qualifiedEnum {
+		return a.lookupModuleVariant(scope, head, enumName, name)
+	}
 	modSym, ok := scope.Resolve(module)
 	if ok && modSym.Kind == HANDLE && modSym.Handle != nil {
 		return modSym.Handle.typeSymbol(name)
@@ -563,6 +566,31 @@ func (a *Analyser) lookupType(scope *Scope, module, name string) (*Symbol, bool)
 	}
 	sym, ok := mt.Exports[name]
 	return sym, ok
+}
+
+func (a *Analyser) lookupModuleVariant(scope *Scope, module, enumName, variant string) (*Symbol, bool) {
+	modSym, ok := scope.Resolve(module)
+	if !ok || modSym.Kind != MODULE {
+		return nil, false
+	}
+	mt, ok := modSym.Type.(*ModuleType)
+	if !ok {
+		return nil, false
+	}
+	modSym.Used = true
+	enumSym, ok := mt.Exports[enumName]
+	if !ok || enumSym.Kind != STRUCT {
+		return nil, false
+	}
+	st, isStruct := enumSym.Type.(*StructType)
+	if !isStruct || st.Sum == nil {
+		return nil, false
+	}
+	v, found := st.Sum.Find(variant)
+	if !found {
+		return nil, false
+	}
+	return &Symbol{Name: variant, Kind: STRUCT, Type: v.PayloadType()}, true
 }
 
 func silencesUnused(name string) bool {

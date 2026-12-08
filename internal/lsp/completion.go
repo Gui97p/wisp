@@ -484,9 +484,9 @@ func patchedInfo(path string, pos protocol.Position) *analyser.Info {
 	if semicolon >= 0 {
 		repairs = append(repairs, semicolon)
 	}
-	fillers := []string{"_", "_;", "_ {}", "_ {};"}
+	fillers := []string{"_", "_;", "_ {}", "_ {};", "_ => _;"}
 	if startsWithCondition(text, offset) {
-		fillers = []string{"_ {}", "_", "_;", "_ {};"}
+		fillers = []string{"_ {}", "_", "_;", "_ {};", "_ => _;"}
 	}
 	for _, repair := range repairs {
 		for _, filler := range fillers {

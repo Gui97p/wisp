@@ -45,10 +45,70 @@ func implicitDotItems(path string, pos protocol.Position, info *analyser.Info) (
 		return items, true
 	}
 
+	covered := coveredVariants(before, textBefore(path, int(pos.Line), int(pos.Character)))
 	for _, member := range members {
+		if covered[member] {
+			continue
+		}
 		items = append(items, item(member, protocol.CompletionItemKindEnumMember, name))
 	}
 	return items, true
+}
+
+var patternName = regexp.MustCompile(`\.(\w+)`)
+
+func coveredVariants(before, text string) map[string]bool {
+	if armBefore.MatchString(before) || yieldBefore.MatchString(before) {
+		return nil
+	}
+	subject, _, since, _, ok := switchHeader(text)
+	if !ok || subject == "" || strings.Contains(since, "=>") {
+		return nil
+	}
+
+	masked := maskLiterals(text)
+	var opens []int
+	for i := 0; i < len(masked); i++ {
+		switch masked[i] {
+		case '{':
+			opens = append(opens, i)
+		case '}':
+			if len(opens) > 0 {
+				opens = opens[:len(opens)-1]
+			}
+		}
+	}
+	if len(opens) == 0 {
+		return nil
+	}
+
+	body := masked[opens[len(opens)-1]+1:]
+	covered := map[string]bool{}
+	depth, start := 0, 0
+	for i := 0; i < len(body); i++ {
+		switch body[i] {
+		case '{', '(', '[':
+			depth++
+		case '}', ')', ']':
+			depth--
+			if depth == 0 && body[i] == '}' {
+				start = i + 1
+			}
+		case ';':
+			if depth == 0 {
+				start = i + 1
+			}
+		case '=':
+			if depth == 0 && i+1 < len(body) && body[i+1] == '>' {
+				for _, m := range patternName.FindAllStringSubmatch(body[start:i], -1) {
+					covered[m[1]] = true
+				}
+				start = i + 2
+				i++
+			}
+		}
+	}
+	return covered
 }
 
 func dotMembers(tp analyser.Type) (string, []string, bool) {
@@ -111,6 +171,8 @@ func expectedEnum(before, text string, scope *analyser.Scope) analyser.Type {
 	return tp
 }
 
+var arrowValue = regexp.MustCompile(`=>\s*(match|if|each)\b`)
+
 func yieldType(text string, scope *analyser.Scope) analyser.Type {
 	masked := maskLiterals(text)
 	var opens []int
@@ -129,6 +191,9 @@ func yieldType(text string, scope *analyser.Scope) analyser.Type {
 		start := strings.LastIndexAny(head, ";{}\n")
 		statement := head[start+1:]
 		if functionHeader.MatchString(statement) {
+			if arrowValue.MatchString(statement) {
+				return returnType(text, "return ", scope)
+			}
 			return nil
 		}
 		if statementBlock.MatchString(statement) {
@@ -212,6 +277,15 @@ func typeFromText(scope *analyser.Scope, text string) analyser.Type {
 
 func exprType(scope *analyser.Scope, text string) analyser.Type {
 	text = strings.TrimSpace(text)
+	if base, found := strings.CutSuffix(text, "@"); found {
+		if pointer, isPointer := exprType(scope, base).(analyser.PointerType); isPointer {
+			return pointer.Element
+		}
+		return nil
+	}
+	if base, found := strings.CutSuffix(text, "!"); found {
+		return exprType(scope, base)
+	}
 	if open := strings.Index(text, "("); open > 0 && strings.HasSuffix(text, ")") {
 		if ft := calleeType(scope, text[:open]); ft != nil && len(ft.Returns) > 0 {
 			return ft.Returns[0]

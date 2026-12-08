@@ -24,6 +24,10 @@ func (a *Analyser) checkYieldStmt(stmt *ast.YieldStmt) {
 			}
 		}
 	}
+	if len(stmt.Values) == 1 && stmt.Target == "" && len(a.yieldFrames) > 0 && a.callNeverReturns(stmt.Values[0]) {
+		a.checkExprList(stmt.Values)
+		return
+	}
 	types = a.rejectFallible(stmt.Values, a.checkExprList(stmt.Values))
 
 	if len(stmt.Values) == 0 && stmt.Target == "" {

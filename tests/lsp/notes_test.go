@@ -280,3 +280,70 @@ func TestStdFilesDoNotReportDeadCode(t *testing.T) {
 		}
 	}
 }
+
+func TestMatchArmPatternsOfAnUnwrappedSubject(t *testing.T) {
+	c := start(t)
+	head := "enum Token {\n\tObjectBegin;\n\tObjectEnd;\n\tInt{int i;};\n\tNull;\n}\nstruct S {\n\tbyte ch;\n}\nfunc (*S s) next() !Token => .Null;\n"
+	cases := map[string]string{
+		"arrow body":      head + "func f(*S s, int depth, limit) !int => match s.next()! {\n\t.¦\n};\n",
+		"arrow body arm":  head + "func f(*S s, int depth, limit) !int => match s.next()! {\n\t.Null => 1;\n\t.¦\n};\n",
+		"block body":      head + "func f(*S s) !int {\n\treturn match s.next()! {\n\t\t.¦\n\t};\n}\n",
+		"statement match": head + "func f(*S s) ! {\n\tmatch s.next()! {\n\t\t.¦\n\t}\n}\n",
+	}
+	for name, src := range cases {
+		got := c.open(map[string]string{"main.wsp": src}).completion()
+		if !slices.Contains(got, "ObjectEnd") {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+}
+
+func TestYieldInLoopInsideArmOfArrowFunction(t *testing.T) {
+	c := start(t)
+	head := "enum Token {\n\tArrayBegin;\n\tArrayEnd;\n\tInt{int i;};\n}\nenum Value {\n\tNull;\n\tInt{int i;};\n\tArray{[]Value items;};\n}\nstruct S {\n\tint i;\n}\nfunc (*S s) next() !Token => .ArrayEnd;\nfunc (*S s) peek() !Token => .ArrayEnd;\n"
+	cases := map[string]string{
+		"arrow":       head + "func value(*S s, int depth, limit) !Value => match s.next()! {\n\t.Int |i| => .Int{i: i.i};\n\t.ArrayBegin => {\n\t\tloop {\n\t\t\tlet p = s.peek()!;\n\t\t\tif p == .ArrayEnd {\n\t\t\t\ts.next()!;\n\t\t\t\tyield .¦\n\t\t\t}\n\t\t}\n\t}\n};\n",
+		"block":       head + "func value(*S s, int depth, limit) !Value {\n\treturn match s.next()! {\n\t\t.Int |i| => .Int{i: i.i};\n\t\t.ArrayBegin => {\n\t\t\tloop {\n\t\t\t\tlet p = s.peek()!;\n\t\t\t\tif p == .ArrayEnd {\n\t\t\t\t\ts.next()!;\n\t\t\t\t\tyield .¦\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t};\n}\n",
+		"simple arrow": head + "func value(*S s) !Value => match s.next()! {\n\t.ArrayBegin => {\n\t\tyield .¦\n\t}\n};\n",
+	}
+	for name, src := range cases {
+		got := c.open(map[string]string{"main.wsp": src}).completion()
+		if !slices.Contains(got, "Null") {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+}
+
+func TestMatchOffersOnlyTheVariantsStillMissing(t *testing.T) {
+	c := start(t)
+	head := "enum Value {\n\tNull;\n\tBool{bool b;};\n\tInt{int i;};\n\tFloat{float f;};\n\tString{string s;};\n}\nfunc use(int n) {}\n"
+	cases := []struct {
+		name string
+		src  string
+		want []string
+		not  []string
+	}{
+		{"arms with bindings", head + "func f(Value v) {\n\tmatch v {\n\t\t.Null => use(0);\n\t\t.Bool |b| => use(1);\n\t\t.Int |i| => use(i.i);\n\t\t.¦\n\t}\n}\n", []string{"Float", "String"}, []string{"Null", "Bool", "Int"}},
+		{"several patterns in one arm", head + "func f(Value v) {\n\tmatch v {\n\t\t.Null, .Bool => use(0);\n\t\t.¦\n\t}\n}\n", []string{"Int", "Float", "String"}, []string{"Null", "Bool"}},
+		{"arms with blocks", head + "func f(Value v) {\n\tmatch v {\n\t\t.Null => {\n\t\t\tuse(0);\n\t\t}\n\t\t.¦\n\t}\n}\n", []string{"Bool", "String"}, []string{"Null"}},
+		{"an arrow function", head + "func f(Value v) int => match v {\n\t.Null => 1;\n\t.Bool |b| => 2;\n\t.¦\n};\n", []string{"Int", "String"}, []string{"Null", "Bool"}},
+		{"a returned match", head + "func f(Value v) int {\n\treturn match v {\n\t\t.Null => 1;\n\t\t.¦\n\t};\n}\n", []string{"Int", "String"}, []string{"Null"}},
+		{"a dereferenced pointer", head + "func f(*Value v) {\n\tmatch v@ {\n\t\t.Null => use(0);\n\t\t.Bool |b| => use(1);\n\t\t.¦\n\t}\n}\n", []string{"Int", "Float", "String"}, []string{"Null", "Bool"}},
+		{"a dereferenced pointer, first arm", head + "func f(*Value v) {\n\tmatch v@ {\n\t\t.¦\n\t}\n}\n", []string{"Null", "Bool", "String"}, nil},
+		{"the first arm", head + "func f(Value v) {\n\tmatch v {\n\t\t.¦\n\t}\n}\n", []string{"Null", "Bool", "String"}, nil},
+		{"a value position keeps all", head + "func f(Value v) Value {\n\tmatch v {\n\t\t.Null => use(0);\n\t}\n\treturn .¦\n}\n", []string{"Null", "Bool", "String"}, nil},
+	}
+	for _, tc := range cases {
+		got := c.open(map[string]string{"main.wsp": tc.src}).completion()
+		for _, w := range tc.want {
+			if !slices.Contains(got, w) {
+				t.Errorf("%s: lacks %s: %v", tc.name, w, got)
+			}
+		}
+		for _, n := range tc.not {
+			if slices.Contains(got, n) {
+				t.Errorf("%s: offers %s, which an arm already has: %v", tc.name, n, got)
+			}
+		}
+	}
+}

@@ -178,7 +178,6 @@ func TestDotCompletionAfterAGenericCall(t *testing.T) {
 	c := start(t)
 	pre := "enum Ordering {\n\tLess = -1;\n\tEqual;\n\tGreater;\n}\nfunc compare<Orderable T>(T a, b) Ordering => if a < b => .Less : if a > b => .Greater : .Equal;\n"
 	bodies := []string{
-		"func main() {\n\tmatch compare(5, 2) {\n\t\t.Greater => return;\n\t\t.¦\n\t}\n}\n",
 		"func main() {\n\tmatch compare(5, 2) {\n\t\t.¦\n\t}\n}\n",
 		"func main() {\n\tif compare(1, 2) == .¦\n}\n",
 		"func main() {\n\tif compare(1, 2) != .¦\n}\n",
@@ -188,6 +187,10 @@ func TestDotCompletionAfterAGenericCall(t *testing.T) {
 		if strings.Join(got, ",") != "Less,Equal,Greater" {
 			t.Errorf("%q gave %v", body, got)
 		}
+	}
+	rest := c.open(map[string]string{"main.wsp": pre + "func main() {\n\tmatch compare(5, 2) {\n\t\t.Greater => return;\n\t\t.¦\n\t}\n}\n"}).completion()
+	if strings.Join(rest, ",") != "Less,Equal" {
+		t.Errorf("an arm that is already there is not offered again, gave %v", rest)
 	}
 	std := "import \"std/cmp\";\nfunc main() {\n\tmatch cmp.compare(5, 2) {\n\t\t.¦\n\t}\n}\n"
 	if got := c.open(map[string]string{"main.wsp": std}).completion(); strings.Join(got, ",") != "Less,Equal,Greater" {

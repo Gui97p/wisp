@@ -898,7 +898,7 @@ func (a *Analyser) checkExprList(exprs []ast.Expression) []Type {
 			a.resultHint = nil
 			a.rangeHint = nil
 			if len(returns) == 0 {
-				if voidCallOK {
+				if voidCallOK || a.calleeNoReturn(call) {
 					continue
 				}
 				a.error(e, "function doesn't expect any return")

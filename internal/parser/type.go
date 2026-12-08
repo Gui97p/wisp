@@ -40,6 +40,15 @@ func (p *Parser) parseTypeDefinitionPrefix() *ast.TypeRef {
 		ref.Module = ref.Name
 		ref.Name = p.current.Literal
 		_, _, ref.EndLine, ref.EndCol = p.currentIdentPos()
+		if p.current.Type == lexer.TOKEN_IDENT && p.peek.Type == lexer.TOKEN_DOT {
+			p.advance()
+			if !p.expect(lexer.TOKEN_IDENT) {
+				return nil
+			}
+			ref.Module += "." + ref.Name
+			ref.Name = p.current.Literal
+			_, _, ref.EndLine, ref.EndCol = p.currentIdentPos()
+		}
 	}
 	if p.current.Type == lexer.TOKEN_IDENT && p.peek.Type == lexer.TOKEN_LT {
 		p.advance()
@@ -119,7 +128,7 @@ func (p *Parser) looksLikeTypeDeclaration() bool {
 		}
 		return p.peek.Type == lexer.TOKEN_IDENT
 	case p.current.Type == lexer.TOKEN_IDENT:
-		if p.peek.Type == lexer.TOKEN_DOT {
+		for dots := 0; dots < 2 && p.peek.Type == lexer.TOKEN_DOT; dots++ {
 			p.advance()
 			if !p.expect(lexer.TOKEN_IDENT) {
 				return false

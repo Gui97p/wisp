@@ -1,6 +1,7 @@
 package analyser
 
 import (
+	"github.com/Gui97p/wisp/internal/parser"
 	"strings"
 	"sync"
 
@@ -272,37 +273,29 @@ func (a *Analyser) checkOptionalComparison(expr *ast.BinaryExpr, left, right Typ
 	_, leftNull := left.(NullType)
 	_, rightNull := right.(NullType)
 
+	comparable := !(leftIsOpt && rightIsOpt && !leftOpt.Equals(rightOpt))
+	hoistLeft := leftIsOpt && !isAddressable(expr.Left)
+	hoistRight := rightIsOpt && !isAddressable(expr.Right)
+	if comparable && (hoistLeft || hoistRight) {
+		return a.hoistOptionals(expr, hoistLeft, hoistRight), true
+	}
+
 	switch {
 	case leftIsOpt && rightNull:
-		if !a.requireStored(expr, expr.Left) {
-			return InvalidType{}, true
-		}
 		a.presenceTest(expr, expr.Left)
 	case rightIsOpt && leftNull:
-		if !a.requireStored(expr, expr.Right) {
-			return InvalidType{}, true
-		}
 		a.presenceTest(expr, expr.Right)
 	case leftIsOpt && rightIsOpt:
 		if !leftOpt.Equals(rightOpt) {
 			return InvalidType{}, false
 		}
-		if !a.requireStable(expr, expr.Left) || !a.requireStable(expr, expr.Right) {
-			return InvalidType{}, true
-		}
 		a.pairTest(expr)
 	case leftIsOpt && !rightNull:
-		if !a.requireStable(expr, expr.Left) {
-			return InvalidType{}, true
-		}
 		if !a.coerce(&expr.Right, right, leftOpt.Optional) {
 			return InvalidType{}, false
 		}
 		a.valueTest(expr, expr.Left, expr.Right, false)
 	case rightIsOpt && !leftNull:
-		if !a.requireStable(expr, expr.Right) {
-			return InvalidType{}, true
-		}
 		if !a.coerce(&expr.Left, left, rightOpt.Optional) {
 			return InvalidType{}, false
 		}
@@ -319,24 +312,6 @@ func (a *Analyser) checkOptionalComparison(expr *ast.BinaryExpr, left, right Typ
 		return nil, false
 	}
 	return a.checkBinaryExpr(expr), true
-}
-
-func (a *Analyser) requireStable(expr *ast.BinaryExpr, operand ast.Expression) bool {
-	if isAddressable(operand) {
-		return true
-	}
-	a.error(expr, "comparing an optional with a value reads it twice: store the optional in a variable first").
-		WithHelp("or compare with null, or unwrap it with ??")
-	return false
-}
-
-func (a *Analyser) requireStored(expr *ast.BinaryExpr, operand ast.Expression) bool {
-	if isAddressable(operand) {
-		return true
-	}
-	a.error(expr, "a null test needs the optional in memory: store the result in a variable first").
-		WithHelp("or use `if f() |v| { ... }` or `f() ?? default`")
-	return false
 }
 
 func (a *Analyser) presenceTest(expr *ast.BinaryExpr, optional ast.Expression) {
@@ -903,4 +878,58 @@ func (a *Analyser) checkWidthBuiltin(expr *ast.CallExpr, name string) Type {
 func switchKeyword(node ast.Node) ast.Position {
 	line, col := node.Position()
 	return ast.Position{Line: line, Col: col, EndLine: line, EndCol: col + len("match") - 1}
+}
+
+func (a *Analyser) hoistOptionals(expr *ast.BinaryExpr, left, right bool) Type {
+	text := "{ "
+	lhs, rhs := "wispx", "wispy"
+	if left {
+		text += "let wispl = wispa; "
+		lhs = "wispl"
+	}
+	if right {
+		text += "let wispr = wispb; "
+		rhs = "wispr"
+	}
+	text += "yield " + lhs + " " + expr.Operator + " " + rhs + "; }"
+	parsed, problem := parser.ParseExpressionText(text)
+	if parsed == nil {
+		a.errorf(expr, "internal error lowering a comparison: %s", problem)
+		return InvalidType{}
+	}
+	ast.Inspect(parsed, func(n ast.Node) bool {
+		switch node := n.(type) {
+		case *ast.IdentLiteral:
+			switch node.Value {
+			case "wispl":
+				node.Value = "__wisp_left"
+			case "wispr":
+				node.Value = "__wisp_right"
+			}
+		case *ast.VarStmt:
+			for i := range node.Vars {
+				switch node.Vars[i].Name {
+				case "wispl":
+					node.Vars[i].Name = "__wisp_left"
+				case "wispr":
+					node.Vars[i].Name = "__wisp_right"
+				}
+			}
+		}
+		return true
+	})
+	clone := func(operand ast.Expression) ast.Expression {
+		return ast.Clone(operand, ast.CloneOptions{})
+	}
+	fill := map[string]ast.Expression{
+		"wispa": clone(expr.Left), "wispx": clone(expr.Left),
+		"wispb": clone(expr.Right), "wispy": clone(expr.Right),
+	}
+	lowered := a.fillPayloadTemplate(expr, parsed, nil, "", fill, nil)
+	got := a.checkLowered(lowered)
+	expr.Lowered = lowered
+	if isInvalidType(got) {
+		return InvalidType{}
+	}
+	return got
 }

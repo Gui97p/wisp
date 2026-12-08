@@ -317,7 +317,9 @@ func classify(tokens []token) []role {
 		if atTop() {
 			if headerKeyword(k) {
 				stmt.header = true
-				stmt.arrow = false
+				if !(stmt.fn && stmt.arrow) {
+					stmt.arrow = false
+				}
 				if k == lexer.TOKEN_FUNC || k == lexer.TOKEN_NATIVE {
 					stmt.fn = true
 				}

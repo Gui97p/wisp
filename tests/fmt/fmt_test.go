@@ -57,6 +57,7 @@ func TestRules(t *testing.T) {
 		{"empty braces", "func f() { }\nstruct S {}\n", "func f() {}\nstruct S {}\n"},
 		{"an if that gives a value and optionals", "func f() {\n\tint a=if c=>1:2;\n\t?int b=null;\n\t?*P p=null;\n}\n", "func f() {\n\tint a = if c => 1 : 2;\n\t?int b = null;\n\t?*P p = null;\n}\n"},
 		{"types", "func f([]int a,[3]*int b,*[2]int c) []int {\n\t[2][2]int g;\n}\n", "func f([]int a, [3]*int b, *[2]int c) []int {\n\t[2][2]int g;\n}\n"},
+		{"a call that fails in the match of an arrow body", "func f(*S s) !int => match s.next()! {\n\t_ => 1;\n};\nfunc g(*S s) !int => if c => s.next()! : 0;\n", "func f(*S s) !int => match s.next()! {\n\t_ => 1;\n};\nfunc g(*S s) !int => if c => s.next()! : 0;\n"},
 		{"results", "func f()!int {}\nfunc g() !{}\nfunc h()(int,int) {}\n", "func f() !int {}\nfunc g() ! {}\nfunc h() (int, int) {}\n"},
 		{"defer with a bang", "func f() ! {\n\tdefer !g();\n\tdefer!|e| g();\n\tdefer ! |e| h(e);\n\tdefer g()!;\n\tdefer! k()!;\n}\n", "func f() ! {\n\tdefer! g();\n\tdefer! |e| g();\n\tdefer! |e| h(e);\n\tdefer g()!;\n\tdefer! k()!;\n}\n"},
 		{"an optional taken out", "func f() {\n\tx=a?+1;\n\ty=b?[0];\n\tz=g()!?;\n}\n", "func f() {\n\tx = a? + 1;\n\ty = b?[0];\n\tz = g()!?;\n}\n"},

@@ -61,6 +61,16 @@ func (a *Analyser) checkOptionalCast(expr *ast.ConvExpr) (Type, bool) {
 		return InvalidType{}, true
 	}
 
+	if payload, isPayload := payloadOwner(target); isPayload {
+		if sum, isSum := from.(*StructType); isSum && sum.Sum != nil {
+			if payload.PayloadOf != sum {
+				a.errorf(expr, "%s is the data of a variant of %s, not of %s", payload.Name, payload.PayloadOf.Name, sum.Name)
+				return InvalidType{}, true
+			}
+			return a.lowerPayloadValue(expr, sum, payload, expr.Args[0], opt), true
+		}
+	}
+
 	if from.Equals(target) {
 		slot := expr.Args[0]
 		a.coerce(&slot, from, opt)

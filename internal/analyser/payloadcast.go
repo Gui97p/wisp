@@ -6,6 +6,7 @@ import (
 )
 
 const payloadBuildTemplate = "{ let wispp = wispsubject; yield wisplit; }"
+const payloadValueTemplate = "{ let wispp = wispsubject; wispopt wispfound; if wispp.wisptag == wispk { wispfound = wispval; } yield wispfound; }"
 const payloadViewTemplate = "{ let wispp = wispsubject; yield if wispp.wisptag == wispk => wispaddr : null; }"
 
 func (a *Analyser) typeSlot(tp Type) int {
@@ -189,4 +190,56 @@ func (a *Analyser) checkPayloadView(expr *ast.ConvExpr, arg ast.Expression, from
 		return InvalidType{}, true
 	}
 	return a.lowerPayloadView(expr, sum, payload, arg, result), true
+}
+
+func (a *Analyser) lowerPayloadValue(expr *ast.ConvExpr, sum *StructType, payload *StructType, arg ast.Expression, opt Type) Type {
+	variant, found := sum.Sum.Find(payload.PayloadVariant)
+	if !found || payload.PayloadOf != sum {
+		return InvalidType{}
+	}
+	parsed, problem := parser.ParseExpressionText(payloadValueTemplate)
+	if parsed == nil {
+		a.errorf(expr, "internal error lowering a conversion: %s", problem)
+		return InvalidType{}
+	}
+	ast.Inspect(parsed, func(n ast.Node) bool {
+		switch node := n.(type) {
+		case *ast.IdentLiteral:
+			if node.Value == "wispfound" {
+				node.Value = "__wisp_found"
+			}
+		case *ast.VarStmt:
+			for i := range node.Vars {
+				if node.Vars[i].Name == "wispfound" {
+					node.Vars[i].Name = "__wisp_found"
+				}
+			}
+		}
+		return true
+	})
+	var value ast.Expression
+	if variant.Payload != nil {
+		value = &ast.MemberExpr{Object: &ast.IdentLiteral{Value: "__wisp_view"}, Field: variant.Field}
+	} else {
+		value = &ast.StructLiteral{Resolved: a.typeSlot(payload)}
+	}
+	tag := &ast.IntLiteral{Value: variant.Tag}
+	lowered := a.fillPayloadTemplate(expr, parsed, arg, "__wisp_view", map[string]ast.Expression{"wispval": value, "wispk": tag}, map[string]string{"wisptag": sumTag})
+	slot := a.typeSlot(opt)
+	ast.Inspect(lowered, func(n ast.Node) bool {
+		if v, ok := n.(*ast.VarStmt); ok {
+			for i := range v.Vars {
+				if v.Vars[i].Type.Name == "wispopt" {
+					v.Vars[i].Type = ast.TypeRef{Resolved: slot}
+				}
+			}
+		}
+		return true
+	})
+	got := a.checkLowered(lowered)
+	expr.Lowered = lowered
+	if isInvalidType(got) {
+		return InvalidType{}
+	}
+	return opt
 }

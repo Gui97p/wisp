@@ -14799,6 +14799,56 @@ func main() {
 	show('1'); show(' '); show('!'); show('+'); show('\u{301}'); show('\n'); show('\u{D7FF}'); show('\u{E000}'); show('\u{10FFFF}'); show('\u{1C5}'); show('\u{2B0}'); show('\u{5D0}');
 }
 `, expected: []string{"U+0041 Lu", "U+00DF Ll", "U+0663 Nd", "U+3000 Zs", "U+0378 Cn", "U+03B1 Ll", "U+0391 Lu", "U+044F Ll", "U+4E2D Lo", "U+1F600 So", "U+0031 Nd", "U+0020 Zs", "U+0021 Po", "U+002B Sm", "U+0301 Mn", "U+000A Cc", "U+D7FF Cn", "U+E000 Co", "U+10FFFF Cn", "U+01C5 Lt", "U+02B0 Lm", "U+05D0 Lo"}},
+	{dir: "optional_compare_temporaries", src: `import "std/fmt";
+
+enum Token {
+    End;
+    Key{string raw;};
+}
+
+func opt(int n) ?int => if n > 0 => n : null;
+func tok(int n) Token => if n == 0 => .End : .Key{raw: "k"};
+
+func main() {
+    ?int x = 7;
+    bool a = opt(3) != null;
+    bool b = opt(0) == null;
+    bool c = null != opt(2);
+    bool d = opt(5) == 5;
+    bool e = opt(0) != 5;
+    bool f = opt(7) == x;
+    bool g = opt(1) == opt(1);
+    bool h = (?Token.End)(tok(0)) != null;
+    bool i = (?Token.Key)(tok(0)) == null;
+    fmt.println("{a} {b} {c} {d} {e} {f} {g} {h} {i}");
+}
+`, expected: []string{"true true true true true true true true true"}},
+	{dir: "payload_value_cast", src: `import "std/fmt";
+
+enum Token {
+    End;
+    Key{string raw;};
+    Int{int i;};
+}
+
+func next(int n) Token => match n {
+    0 => .Key{raw: "name"};
+    1 => .Int{i: 42};
+    _ => .End;
+};
+
+func main() {
+    Token t = next(0);
+    if (?Token.Key)(t) |k| => fmt.println("key {k.raw}");
+    if (?Token.Int)(t) |k| => fmt.println("wrong {k.i}");
+    string raw = (?Token.Key)(next(0))?.raw;
+    int i = (?Token.Int)(next(1))?.i;
+    ?Token.End first = (?Token.End)(next(2));
+    ?Token.End second = (?Token.End)(next(0));
+    string none = if (?Token.Key)(next(1)) |k| => k.raw : "none";
+    fmt.println("{raw} {i} {first != null} {second == null} {none}");
+}
+`, expected: []string{"key name", "name 42 true true none"}},
 	{dir: "encoding_base64", src: `import "std/encoding/base64";
 import "std/fmt";
 import "std/io";

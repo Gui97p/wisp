@@ -134,6 +134,11 @@ func TestDiagnostics(t *testing.T) {
 			"is the data of a variant of A, not of B",
 		},
 		{
+			"a payload of another enum as an optional value",
+			"enum A {\n\tX{int a;};\n}\nenum B {\n\tY{int b;};\n}\nfunc main() {\n\tB b = .Y{b: 1};\n\t?A.X p = (?A.X)(b);\n}\n",
+			"is the data of a variant of A, not of B",
+		},
+		{
 			"something that is not a payload becomes an enum",
 			"enum A {\n\tX{int a;};\n}\nfunc main() {\n\tA a = A(3);\n}\n",
 			"only the data of one of its variants can become a A",
@@ -216,5 +221,22 @@ func TestUnknownTypeNamesTheMissingImport(t *testing.T) {
 	out, _ := check(t, "func f(io.Writer w) {}\nfunc main() {\n\tf(null);\n}\n")
 	if !strings.Contains(out, "unknown type io.Writer") || !strings.Contains(out, "the module io is not imported") {
 		t.Fatalf("the error should say that the module is not imported:\n%s", out)
+	}
+}
+
+func TestPayloadNamedThroughItsModule(t *testing.T) {
+	dir := t.TempDir()
+	shapes := "#standalone\npublic enum Shape {\n\tDot;\n\tCircle{int r;};\n}\n"
+	main := "import \"shapes\";\nfunc main() {\n\tshapes.Shape s = .Circle{r: 3};\n\t?*shapes.Shape.Circle c = (?*shapes.Shape.Circle)(&s);\n\t?shapes.Shape.Circle v = (?shapes.Shape.Circle)(s);\n\tshapes.Shape.Dot d = .{};\n\tshapes.Shape back = shapes.Shape(d);\n}\n"
+	for name, src := range map[string]string{"shapes.wsp": shapes, "main.wsp": main} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cmd := exec.Command(binary, "check")
+	cmd.Dir = dir
+	out, err := cmd.CombinedOutput()
+	if err != nil && strings.Contains(string(out), "error") {
+		t.Fatalf("a payload is named as module.Enum.Variant:\n%s", out)
 	}
 }
