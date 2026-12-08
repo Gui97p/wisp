@@ -166,6 +166,7 @@ func (a *Analyser) checkFuncBodyOf(fd *ast.FuncDecl, ft *FuncType, recvType Type
 	}
 
 	a.info.Scopes[fd] = a.scope
+	a.info.ScopeFiles[fd] = a.currentFile
 
 	prevReturns, prevFallible := a.currentReturns, a.currentFallible
 	a.currentReturns, a.currentFallible = ft.Returns, ft.Fallible

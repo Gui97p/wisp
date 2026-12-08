@@ -15,6 +15,8 @@ func (a *Analyser) checkDeferStmt(s *ast.DeferStmt) {
 	a.rejectDeferredExits(s)
 
 	a.enterScope()
+	a.info.Scopes[s] = a.scope
+	a.info.ScopeFiles[s] = a.currentFile
 	if s.ErrorBind != "" {
 		line, col := s.Position()
 		if s.ErrorBindAt.Line != 0 {

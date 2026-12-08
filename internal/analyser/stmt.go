@@ -87,6 +87,8 @@ func (a *Analyser) checkStmt(stmt ast.Statement) {
 			a.recordValues(e, a.checkPropagate(e))
 		case *ast.CoalesceExpr:
 			a.recordValues(e, a.checkCoalesce(e))
+		case *ast.SwitchExpr:
+			a.checkSwitchExpr(e, nil)
 		default:
 			a.checkExpr(s.Expr)
 		}

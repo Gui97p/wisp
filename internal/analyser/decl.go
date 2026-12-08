@@ -363,6 +363,11 @@ func (a *Analyser) checkVarsAndValues(node ast.Node, vars []ast.Param, values []
 				a.checkConstFits(a.valueAt(values, len(vars), i), PrimitiveType{Name: "int"})
 			}
 			finalType = defaultType(valueType)
+			if isUntyped(valueType) {
+				if value := a.valueAt(values, len(vars), i); value != nil {
+					a.fixUntyped(value, finalType)
+				}
+			}
 		}
 
 		symLine, symCol := identPos(v, line, col)

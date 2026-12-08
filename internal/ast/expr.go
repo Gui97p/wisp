@@ -477,9 +477,10 @@ type SwitchArm struct {
 }
 
 type SwitchExpr struct {
-	Prelude []Statement
-	Arms    []SwitchArm
-	Default *SwitchArm
+	Prelude     []Statement
+	Arms        []SwitchArm
+	Default     *SwitchArm
+	Subjectless bool
 
 	NodePos
 }

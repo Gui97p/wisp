@@ -401,8 +401,12 @@ func (a *Analyser) warnMustUse(stmt *ast.ExpressionStmt) {
 	if tag == nil {
 		return
 	}
-	name := ft.label()
-	if path, ok := fieldPath(call.Name); ok {
+	name := ft.Decl.Name
+	target := call.Name
+	if generic, isGeneric := call.Generic.(*ast.GenericExpr); isGeneric {
+		target = generic.Base
+	}
+	if path, ok := fieldPath(target); ok {
 		name = joinPath(path)
 	}
 	d := a.warnf(call, "the result of %s is not used", name)

@@ -1143,8 +1143,17 @@ func (p *Parser) parseJumpHandler(expr *ast.CoalesceExpr) ast.Expression {
 		jump.SetEndPos(p.currentEnd())
 		stmt = jump
 	}
-	expr.Block = &ast.BlockStmt{Statements: []ast.Statement{stmt}}
+	expr.Block = handlerBlock(stmt)
 	return expr
+}
+
+func handlerBlock(stmt ast.Statement) *ast.BlockStmt {
+	block := &ast.BlockStmt{Statements: []ast.Statement{stmt}}
+	line, col := stmt.Position()
+	endLine, endCol := stmt.EndPosition()
+	block.SetPos(line, col)
+	block.SetEndPos(endLine, endCol)
+	return block
 }
 
 func (p *Parser) parseReturnHandler(expr *ast.CoalesceExpr) ast.Expression {
@@ -1155,7 +1164,7 @@ func (p *Parser) parseReturnHandler(expr *ast.CoalesceExpr) ast.Expression {
 		p.bareResults(ret, retLine, retCol)
 		ret.SetPos(retLine, retCol)
 		ret.SetEndPos(p.currentEnd())
-		expr.Block = &ast.BlockStmt{Statements: []ast.Statement{ret}}
+		expr.Block = handlerBlock(ret)
 		return expr
 	}
 	for {
@@ -1176,7 +1185,7 @@ func (p *Parser) parseReturnHandler(expr *ast.CoalesceExpr) ast.Expression {
 	}
 	ret.SetPos(retLine, retCol)
 	ret.SetEndPos(p.currentEnd())
-	expr.Block = &ast.BlockStmt{Statements: []ast.Statement{ret}}
+	expr.Block = handlerBlock(ret)
 	return expr
 }
 
@@ -1245,7 +1254,7 @@ func (p *Parser) parseSwitchExpression() ast.Expression {
 		return nil
 	}
 
-	expr := &ast.SwitchExpr{Prelude: block.Statements}
+	expr := &ast.SwitchExpr{Prelude: block.Statements, Subjectless: value == nil}
 
 	for p.peek.Type != lexer.TOKEN_RBRACE && p.peek.Type != lexer.TOKEN_EOF && !p.atDefaultArm() {
 		if p.oldArmWord() {
@@ -1326,6 +1335,18 @@ func (p *Parser) parseSwitchArm() (ast.SwitchArm, bool) {
 			}
 			p.advance()
 			p.advance()
+		}
+	}
+
+	if len(arm.Values) == 1 {
+		if inner, isMatch := arm.Values[0].(*ast.SwitchExpr); isMatch && exitsEverywhere(inner) {
+			stop := &ast.ExpressionStmt{Expr: inner}
+			line, col := inner.Position()
+			endLine, endCol := inner.EndPosition()
+			stop.SetPos(line, col)
+			stop.SetEndPos(endLine, endCol)
+			arm.Exit = stop
+			arm.Values = nil
 		}
 	}
 
@@ -1437,6 +1458,18 @@ func cloneArm(arm ast.SwitchArm, condition ast.Expression) ast.SwitchArm {
 		copied.Exit = ast.Clone(arm.Exit, ast.CloneOptions{})
 	}
 	return copied
+}
+
+func exitsEverywhere(expr *ast.SwitchExpr) bool {
+	if expr.Default == nil || expr.Default.Exit == nil {
+		return false
+	}
+	for i := range expr.Arms {
+		if expr.Arms[i].Exit == nil {
+			return false
+		}
+	}
+	return true
 }
 
 func leavesWithoutValue(block *ast.BlockExpr) bool {

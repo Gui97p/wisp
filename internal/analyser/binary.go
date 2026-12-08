@@ -127,6 +127,20 @@ func (a *Analyser) comparisonHelp(op string, t Type) string {
 func (a *Analyser) checkLogical(node ast.Node, op string, left, right Type) Type {
 	boolType := PrimitiveType{Name: "bool"}
 
+	if bin, ok := node.(*ast.BinaryExpr); ok && bin.Synthetic && op == "||" {
+		for _, side := range []struct {
+			expr ast.Expression
+			tp   Type
+		}{{bin.Left, left}, {bin.Right, right}} {
+			if _, invalid := side.tp.(InvalidType); invalid || side.tp.Equals(boolType) {
+				continue
+			}
+			a.errorf(side.expr, "an arm of a match without a subject holds a condition, got %s", side.tp.String()).
+				WithHelp("to match a value, give the match a subject (`match x { ... }`); otherwise write a comparison, such as `x == '-'`")
+		}
+		return boolType
+	}
+
 	if _, ok := left.(InvalidType); !ok && !left.Equals(boolType) {
 		a.errorf(node, "operator %s expects bool, got %s", op, left.String()).WithHelp("%s", boolHelp(left))
 	}

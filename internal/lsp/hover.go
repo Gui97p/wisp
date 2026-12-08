@@ -473,6 +473,10 @@ func hoverText(expr ast.Expression, program *ast.Program, info *analyser.Info, l
 		return ""
 	}
 
+	if lit, isLit := expr.(*ast.StructLiteral); isLit && !inLiteralHeader(lit, line, col) && !keyAt(lit, line, col) {
+		return ""
+	}
+
 	if v, ok := info.Variants[expr]; ok {
 		return renderDoc(analyser.VariantText(v.Sum, v.Variant), fmt.Sprintf("Variant of `%s`.", v.Sum.Name))
 	}
@@ -496,9 +500,7 @@ func hoverText(expr ast.Expression, program *ast.Program, info *analyser.Info, l
 			return enumMemberHover(value)
 		}
 	case *ast.StructLiteral:
-		if text := structLiteralHover(e, program, info, line, col); text != "" {
-			return text
-		}
+		return structLiteralHover(e, program, info, line, col)
 	case *ast.IdentLiteral:
 		if text := sharedBindingHover(e, info); text != "" {
 			return text
@@ -544,12 +546,49 @@ func structLiteralHover(e *ast.StructLiteral, program *ast.Program, info *analys
 		}
 	}
 
+	if !inLiteralHeader(e, line, col) {
+		return ""
+	}
+
 	if e.Module == "" {
 		if sym, found := scopeFor(info, line, col).Resolve(e.Name); found && sym.Kind == analyser.STRUCT {
 			return symbolHover(sym, program)
 		}
 	}
 	return structHover(st, "")
+}
+
+func keyAt(e *ast.StructLiteral, line, col int) bool {
+	for _, at := range e.KeyAt {
+		if positionContains(at, line, col) {
+			return true
+		}
+	}
+	return false
+}
+
+func inLiteralHeader(e *ast.StructLiteral, line, col int) bool {
+	startLine, startCol := e.Position()
+	if line != startLine {
+		return false
+	}
+	width := 1 + len(e.Variant)
+	if e.Dot {
+		width += len(e.Name)
+	}
+	if !e.Dot && !e.Implicit && e.Name != "" {
+		width = len(e.Name)
+		if e.Module != "" {
+			width += len(e.Module) + 1
+		}
+		if len(e.TypeArgs) > 0 {
+			return true
+		}
+		if e.Variant != "" {
+			width += 1 + len(e.Variant)
+		}
+	}
+	return col < startCol+width
 }
 
 func positionContains(at ast.Position, line, col int) bool {

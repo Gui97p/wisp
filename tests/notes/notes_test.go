@@ -197,3 +197,17 @@ func TestRangeDiagnostics(t *testing.T) {
 		})
 	}
 }
+
+func TestWarningNamesTheGenericCallee(t *testing.T) {
+	out, _ := check(t, "import \"std/conv\";\nfunc main() {\n\tconv.parseFloat<float>(\"1.5\");\n}\n")
+	if !strings.Contains(out, "the result of conv.parseFloat is not used") {
+		t.Fatalf("the warning names the function the user wrote:\n%s", out)
+	}
+}
+
+func TestSubjectlessArmNamesTheCondition(t *testing.T) {
+	out, _ := check(t, "func f(byte c) int {\n\treturn match {\n\t\tc == 1, '-' => 1;\n\t\t_ => 2;\n\t};\n}\nfunc main() {\n\tf(1);\n}\n")
+	if !strings.Contains(out, "holds a condition, got untyped char") || strings.Contains(out, "operator ||") {
+		t.Fatalf("the error talks about the arm, not a lowered operator:\n%s", out)
+	}
+}

@@ -11,11 +11,11 @@ import (
 var (
 	leadingDot     = regexp.MustCompile(`(^|[^\w)\]"'.!])\.\w*$`)
 	declaredBefore = regexp.MustCompile(`([A-Za-z_][\w.]*)\s+[A-Za-z_]\w*\s*=\s*$`)
-	comparedBefore = regexp.MustCompile(`([A-Za-z_][\w.]*(?:\((?:[^()]|\([^()]*\))*\))?)\s*(==|!=)\s*$`)
+	comparedBefore = regexp.MustCompile(`([A-Za-z_][\w.]*(?:\((?:[^()]|\([^()]*\))*\))?)[!?]?\s*(==|!=)\s*$`)
 	memberBefore   = regexp.MustCompile(`([A-Za-z_][\w.]*(?:\((?:[^()]|\([^()]*\))*\))?)\s+!?in\s*\([^()]*$`)
 	assignedBefore = regexp.MustCompile(`(^|[^=!<>])\b([A-Za-z_][\w.]*)\s*=\s*$`)
 	armBefore      = regexp.MustCompile(`=>\s*$`)
-	yieldBefore    = regexp.MustCompile(`\byield(?:\s+:\w+)?\s*$`)
+	yieldBefore    = regexp.MustCompile(`\byield(?:\s+[:#]\w+)?\s*$`)
 	switchWord     = regexp.MustCompile(`\b(?:match|each)\b`)
 	returnBefore   = regexp.MustCompile(`\breturn\b[^;]*$`)
 	coalesceBefore = regexp.MustCompile(`([A-Za-z_][\w.]*\s*\((?:[^()]|\([^()]*\))*\))\s*\?\?\s*(?:\|\w+\|\s*)?$`)
@@ -23,6 +23,7 @@ var (
 	functionArrow  = regexp.MustCompile(`\bfunc\b.*\)\s*!?\s*(?:\(?[\w.*\[\]?, ]+\)?)\s*=>\s*$`)
 	branchEnd      = regexp.MustCompile(`(?:=>|:)\s*$`)
 	ifWord         = regexp.MustCompile(`\bif\b`)
+	statementBlock = regexp.MustCompile(`^\s*(?:else|if|for|loop|until|each|defer)\b`)
 )
 
 func implicitDotItems(path string, pos protocol.Position, info *analyser.Info) ([]protocol.CompletionItem, bool) {
@@ -81,8 +82,14 @@ func expectedEnum(before, text string, scope *analyser.Scope) analyser.Type {
 	case yieldBefore.MatchString(before):
 		tp = yieldType(text, scope)
 	case armBefore.MatchString(before):
-		if _, prefix, _, ok := switchHeader(text); ok {
+		if _, prefix, _, at, ok := switchHeader(text); ok {
 			tp = contextType(prefix, text, scope)
+			if tp == nil && armBefore.MatchString(strings.TrimRight(prefix, " \t")) {
+				tp = expectedEnum(prefix, text[:at], scope)
+			}
+			if tp == nil {
+				tp = yieldType(text[:at], scope)
+			}
 		}
 		if tp == nil {
 			tp = ifBranchType(before, text, scope)
@@ -90,7 +97,7 @@ func expectedEnum(before, text string, scope *analyser.Scope) analyser.Type {
 	case branchEnd.MatchString(before) && ifWord.MatchString(before):
 		tp = ifBranchType(before, text, scope)
 	default:
-		if subject, _, since, ok := switchHeader(text); ok && !strings.Contains(since, "=>") {
+		if subject, _, since, _, ok := switchHeader(text); ok && !strings.Contains(since, "=>") {
 			if subject != "" {
 				tp = exprType(scope, subject)
 			} else {
@@ -124,6 +131,9 @@ func yieldType(text string, scope *analyser.Scope) analyser.Type {
 		if functionHeader.MatchString(statement) {
 			return nil
 		}
+		if statementBlock.MatchString(statement) {
+			continue
+		}
 		if tp := contextType(statement, text, scope); tp != nil {
 			return tp
 		}
@@ -150,6 +160,12 @@ func ifBranchType(before, text string, scope *analyser.Scope) analyser.Type {
 }
 
 func contextType(before, text string, scope *analyser.Scope) analyser.Type {
+	if loc := switchWord.FindStringIndex(before); loc != nil {
+		head := strings.TrimRight(before[:loc[0]], " \t")
+		if strings.HasSuffix(head, "=") && !strings.HasSuffix(head, "==") && !strings.HasSuffix(head, "!=") && !strings.HasSuffix(head, "<=") && !strings.HasSuffix(head, ">=") {
+			return contextType(head+" ", text, scope)
+		}
+	}
 	if functionArrow.MatchString(before) {
 		return returnType(text, before, scope)
 	}
@@ -387,10 +403,11 @@ func splitTopLevel(text string) []string {
 	return append(parts, strings.TrimSpace(text[start:]))
 }
 
-func switchHeader(text string) (subject, prefix, since string, ok bool) {
+func switchHeader(text string) (subject, prefix, since string, at int, ok bool) {
 	type block struct {
 		subject  string
 		prefix   string
+		at       int
 		isSwitch bool
 	}
 	masked := maskLiterals(text)
@@ -409,7 +426,7 @@ func switchHeader(text string) (subject, prefix, since string, ok bool) {
 						subject = subject[eq+1:]
 					}
 				}
-				b.subject, b.prefix, b.isSwitch = strings.TrimSpace(subject), text[headerStart:headerStart+loc[0]], true
+				b.subject, b.prefix, b.at, b.isSwitch = strings.TrimSpace(subject), text[headerStart:headerStart+loc[0]], headerStart+loc[0], true
 			}
 			stack = append(stack, b)
 			headerStart = i + 1
@@ -424,8 +441,8 @@ func switchHeader(text string) (subject, prefix, since string, ok bool) {
 	}
 
 	if len(stack) == 0 || !stack[len(stack)-1].isSwitch {
-		return "", "", "", false
+		return "", "", "", 0, false
 	}
 	top := stack[len(stack)-1]
-	return top.subject, top.prefix, masked[headerStart:], true
+	return top.subject, top.prefix, masked[headerStart:], top.at, true
 }

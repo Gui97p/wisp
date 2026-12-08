@@ -318,7 +318,9 @@ func (a *Analyser) checkBinaryExpr(expr *ast.BinaryExpr) Type {
 	case "+", "-", "*", "/", "%":
 		return a.checkArithmetic(expr, expr.Operator, left, right)
 	case "==", "!=", ">", ">=", "<", "<=":
-		return a.checkComparison(expr, expr.Operator, left, right)
+		result := a.checkComparison(expr, expr.Operator, left, right)
+		a.fixMixedUntyped(expr, left, right)
+		return result
 	case "&", "|", "^", "<<", ">>":
 		return a.checkBitwise(expr, expr.Operator, left, right)
 	case "&&", "||":
@@ -327,6 +329,17 @@ func (a *Analyser) checkBinaryExpr(expr *ast.BinaryExpr) Type {
 		a.errorf(expr, "unknown operator %s", expr.Operator)
 		return InvalidType{}
 	}
+}
+
+func (a *Analyser) fixMixedUntyped(expr *ast.BinaryExpr, left, right Type) {
+	_, leftFloat := left.(UntypedFloatType)
+	_, rightFloat := right.(UntypedFloatType)
+	if !isUntyped(left) || !isUntyped(right) || (!leftFloat && !rightFloat) {
+		return
+	}
+	target := PrimitiveType{Name: "float"}
+	a.fixUntyped(expr.Left, target)
+	a.fixUntyped(expr.Right, target)
 }
 
 func (a *Analyser) checkUnaryExpr(expr *ast.UnaryExpr) Type {

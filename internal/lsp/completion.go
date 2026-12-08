@@ -247,7 +247,7 @@ func scopeItems(path string, info *analyser.Info, line, col int, prefix, suffix 
 	scope := scopeAt(info, line, col)
 	depths := scope.Depths()
 	for _, sym := range scope.Visible() {
-		if strings.HasPrefix(sym.Name, "__wisp_") || loweredResultName(sym.Name) || declaredInOtherTestFile(sym, path) {
+		if strings.HasPrefix(sym.Name, "__wisp_") || loweredResultName(sym.Name) || declaredInOtherTestFile(sym, path) || notDeclaredYet(sym, path, line, col, prefix) {
 			continue
 		}
 		it := symbolItem(sym, suffix)
@@ -261,6 +261,22 @@ func scopeItems(path string, info *analyser.Info, line, col int, prefix, suffix 
 	items = append(items, shortcutItems(path, scopeAt(info, line, col), typedWord(prefix), suffix)...)
 	return items
 }
+
+func notDeclaredYet(sym *analyser.Symbol, path string, line, col int, prefix string) bool {
+	if sym.Kind != analyser.VAR || sym.Global || sym.File == "" || !sameFile(sym.File, path) {
+		return false
+	}
+	if sym.Line > line {
+		return true
+	}
+	if sym.Line < line || sym.Col < 1 || sym.Col > len(prefix) {
+		return false
+	}
+	rest := prefix[sym.Col-1:]
+	return declaresWithValue.MatchString(rest) && strings.HasPrefix(rest, sym.Name) && !strings.Contains(rest, ";")
+}
+
+var declaresWithValue = regexp.MustCompile(`^\w+\s*=[^=]`)
 
 type formatBrace struct {
 	expr   string
@@ -405,6 +421,14 @@ func formatBraceItems(path string, pos protocol.Position, candidates []*analyser
 }
 
 func infoCandidates(path string, pos protocol.Position) []*analyser.Info {
+	candidates := rawInfoCandidates(path, pos)
+	for _, info := range candidates {
+		bindModuleFile(info, path)
+	}
+	return candidates
+}
+
+func rawInfoCandidates(path string, pos protocol.Position) []*analyser.Info {
 	program, fresh, clean := analyseEntryChecked(path)
 	if clean && fresh != nil {
 		candidates := []*analyser.Info{currentInfo(path)}
@@ -1155,7 +1179,7 @@ func literalType(text string, brace int, scope *analyser.Scope) (*analyser.Struc
 	for before > 0 && (text[before-1] == ' ' || text[before-1] == '\t' || text[before-1] == '\n') {
 		before--
 	}
-	if before > 0 && !strings.ContainsRune("=(,:[{;>", rune(text[before-1])) && !strings.HasSuffix(text[:before], "return") {
+	if before > 0 && !strings.ContainsRune("=(,:[{;>", rune(text[before-1])) && !valueKeywordBefore.MatchString(text[:before]) {
 		return nil, false
 	}
 
@@ -1203,6 +1227,8 @@ func literalType(text string, brace int, scope *analyser.Scope) (*analyser.Struc
 	st, ok := sym.Type.(*analyser.StructType)
 	return st, ok
 }
+
+var valueKeywordBefore = regexp.MustCompile(`\b(?:return|yield(?:\s+#\w+)?)$`)
 
 func variantPayload(sum *analyser.StructType, name string) (*analyser.StructType, bool) {
 	variant, ok := sum.Sum.Find(name)

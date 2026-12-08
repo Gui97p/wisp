@@ -16254,6 +16254,40 @@ func main() {
 }
 `, expected: []string{"rev counts a range down without writing the ends backwards", "rev of a closed range starts at its end", "rev of a stepped range reverses what it visits", "step of a reversed range counts down from its last value", "rev and step take expressions", "step takes a variable", "rev of an empty range is empty", "both give a range value", "a stepped reversed range is a value", "rev of rev is the range again", "rev walks an array from the end with the index", "a single name over rev is the element", "rev of an empty slice is empty", "labels reach a reversed loop"}},
 
+	{dir: "match_all_exit", src: `func pick(int x) int {
+    return match x {
+        1 => 10;
+        2 => {
+            return 5;
+        };
+        _ => match {
+            x > 5 => { return 1; };
+            _ => return 2;
+        };
+    };
+}
+
+func main() {
+    check(pick(1) == 10, "an arm that gives a value");
+    check(pick(2) == 5, "a block arm that returns");
+    check(pick(9) == 1, "a nested match whose arms all return");
+    check(pick(3) == 2, "the default of the nested match");
+}
+`, expected: []string{"an arm that gives a value", "a block arm that returns", "a nested match whose arms all return", "the default of the nested match"}},
+
+	{dir: "float_untyped_mix", src: `func main() {
+    let a = -17 / 5.0;
+    check(a > -3.41 && a < -3.39, "let takes the float of an int literal divided by a float literal");
+    let b = 17 + 5.0;
+    check(b == 22.0, "an int literal added to a float literal");
+    let c, d = 1 / 2.0, 3;
+    check(c == 0.5 && d == 3, "one of several names");
+    check(-17 / 5.0 < 1.0 && 3 > 1.5 && 1 == 1.0 && !(2 > 2.5), "comparing untyped ints with untyped floats");
+    float32 e = -17 / 5.0;
+    check(e < -3.39 && e > -3.41, "the same expression with a declared float32");
+}
+`, expected: []string{"let takes the float of an int literal divided by a float literal", "an int literal added to a float literal", "one of several names", "comparing untyped ints with untyped floats", "the same expression with a declared float32"}},
+
 	{dir: "range_values", src: `func evens(int top) Range<int> {
     return step(0..=top, 2);
 }
