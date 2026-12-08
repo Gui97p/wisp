@@ -16,7 +16,7 @@ struct Scratch implements io.Writer {
 }
 
 public func (*Scratch c) write([]byte data) !int {
-	errors.ensure(len(data) <= len(c.room) - c.used, errors.Kind.NoSpace)!;
+	if len(data) > len(c.room) - c.used => fail error(errors.Kind.NoSpace, "scratch buffer is full");
 	mem.copy(c.room[c.used..], data, len(data));
 	c.used += len(data);
 	return len(data);
@@ -50,7 +50,7 @@ func (*Sink w) number(uint mag, bool neg, Spec s) !Piece piece {
 func (*Sink w) renderInt(int v, Spec s) !Piece {
 	if s.kind == 'c' {
 		Piece piece;
-		errors.ensure(v in 0..=255, errors.Kind.Range)!;
+		if v !in 0..=255 => fail error(errors.Kind.Range, "character code out of range");
 		w.scratch.reset();
 		io.writeByte(&w.scratch, truncate(byte, v))!;
 		piece.body = w.scratch.text();
@@ -64,7 +64,7 @@ func (*Sink w) renderInt(int v, Spec s) !Piece {
 func (*Sink w) renderUint(uint v, Spec s) !Piece {
 	if s.kind == 'c' {
 		Piece piece;
-		errors.ensure(v < 256, errors.Kind.Range)!;
+		if v >= 256 => fail error(errors.Kind.Range, "character code out of range");
 		w.scratch.reset();
 		io.writeByte(&w.scratch, truncate(byte, v))!;
 		piece.body = w.scratch.text();

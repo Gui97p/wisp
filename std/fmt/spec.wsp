@@ -37,7 +37,7 @@ enum Value {
 func parse(string braces) !Spec {
 	Spec spec = Spec{fill: ' ', precision: -1};
 	if len(braces) == 0 => return spec;
-	if braces[0] != ':' => fail error(SpecError.NoColon);
+	if braces[0] != ':' => fail error(SpecError.NoColon, "a format spec starts with a colon");
 	string text = braces[1..];
 	if len(text) == 0 => return spec;
 	[3]byte aligns = .{'<', '>', '^'};
@@ -68,24 +68,24 @@ func parse(string braces) !Spec {
 	if c.advanceIf('0') => spec.zero = true;
 
 	if c.number() |width| {
-		if !width.fits => fail error(SpecError.BadNumber);
+		if !width.fits => fail error(SpecError.BadNumber, "width is too large");
 		spec.width = width.value;
 	}
 
 	if c.advanceIf('.') {
-		Number precision = c.number() ?? fail error(SpecError.BadNumber);
-		if !precision.fits => fail error(SpecError.BadNumber);
+		Number precision = c.number() ?? fail error(SpecError.BadNumber, "precision has no digits");
+		if !precision.fits => fail error(SpecError.BadNumber, "precision is too large");
 		spec.precision = precision.value;
 	}
 
 	if !c.done() {
 		byte k = c.peek();
-		if k !in kinds => fail error(SpecError.UnknownType);
+		if k !in kinds => fail error(SpecError.UnknownType, "unknown format type");
 		spec.kind = k;
 		c.advance();
 	}
 
-	if !c.done() => fail error(SpecError.Trailing);
+	if !c.done() => fail error(SpecError.Trailing, "text after the format type");
 	return spec;
 }
 
@@ -94,22 +94,22 @@ func validate(Spec s, Value v) ! {
 		.Int, .Uint => if s.kind in "pvUq" ||
 			(s.zero && s.kind == 'c') ||
 			(s.alt && s.kind !in "xXbop") ||
-			s.precision >= 0 => fail error(SpecError.NotForType);
+			s.precision >= 0 => fail error(SpecError.NotForType, "spec does not fit the type");
 		.Char => if s.kind in "pv" ||
 			(s.zero && s.kind == 'c') ||
 			(s.alt && s.kind !in "xXbo") ||
-			s.precision >= 0 => fail error(SpecError.NotForType);
+			s.precision >= 0 => fail error(SpecError.NotForType, "spec does not fit the type");
 		.Bool => if s.kind != 0 ||
 			s.zero || s.alt ||
-			s.precision >= 0 => fail error(SpecError.NotForType);
+			s.precision >= 0 => fail error(SpecError.NotForType, "spec does not fit the type");
 		.String => if s.kind != 0 ||
-			s.zero || s.alt => fail error(SpecError.NotForType);
+			s.zero || s.alt => fail error(SpecError.NotForType, "spec does not fit the type");
 		.Pointer => if (s.kind != 0 && s.kind != 'p') ||
-			s.alt || s.precision >= 0 => fail error(SpecError.NotForType);
+			s.alt || s.precision >= 0 => fail error(SpecError.NotForType, "spec does not fit the type");
 		.Float => if !(s.kind == 0 || s.kind in "eEf") ||
-			s.alt || s.precision > 1000 => fail error(SpecError.NotForType);
+			s.alt || s.precision > 1000 => fail error(SpecError.NotForType, "spec does not fit the type");
 		.Error => if (s.kind != 0 && s.kind != 'v') ||
 			s.zero || s.alt || s.precision >= 0 ||
-			(s.kind == 'v' && s.width > 0) => fail error(SpecError.NotForType);
+			(s.kind == 'v' && s.width > 0) => fail error(SpecError.NotForType, "spec does not fit the type");
 	}
 }

@@ -58,9 +58,9 @@ public func (*Arena a) alloc(int n) !*void {
 /// it cannot give a new chunk. A request bigger than a chunk gets a chunk of its
 /// own.
 public func (*Arena a) allocDirty(int n) !*void {
-	errors.ensure(n >= 0, errors.Kind.Invalid)!;
+	if n < 0 => fail error(errors.Kind.Invalid, "negative allocation size");
 	n = (n + 15) & ~15;
-	errors.ensure(n >= 0, errors.Kind.Invalid)!;
+	if n < 0 => fail error(errors.Kind.Invalid, "allocation size overflows");
 	if a.head |head| {
 		if head.used + n <= head.size {
 			defer head.used += n;
@@ -139,7 +139,7 @@ public func (*Arena a) rewind(Mark m) {
 /// any other block is copied to a new one, and the old one stays in the arena
 /// unused. Bytes past `old` are zeroed. Fails with `Invalid` for a negative size.
 public func (*Arena a) realloc(?*void p, int old, int n) !*void {
-	errors.ensure(old >= 0 && n >= 0, errors.Kind.Invalid)!;
+	if old < 0 || n < 0 => fail error(errors.Kind.Invalid, "negative size");
 	*void block = p ?? return a.alloc(n)!;
 	int was = (old + 15) & ~15;
 	int want = (n + 15) & ~15;

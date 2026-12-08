@@ -23,7 +23,7 @@ public func createDir(string path) ! {
 		return;
 	};
 
-	if s.kind != .Dir => fail error(IOError.NotDir);
+	if s.kind != .Dir => fail error(IOError.NotDir, "not a directory");
 }
 
 /// An open directory, read one entry at a time with `next`. Get one from

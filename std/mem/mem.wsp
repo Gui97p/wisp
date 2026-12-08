@@ -31,12 +31,12 @@ Heap heapState;
 /// The heap of the process, as an allocator.
 public Allocator heap = &heapState;
 
-func (*Raw) alloc(int n) !*void => allocate(n, true) ?? fail error(errors.Kind.OutOfMemory);
-func (*Raw) allocDirty(int n) !*void => allocate(n, false) ?? fail error(errors.Kind.OutOfMemory);
+func (*Raw) alloc(int n) !*void => allocate(n, true) ?? fail error(errors.Kind.OutOfMemory, "out of memory");
+func (*Raw) allocDirty(int n) !*void => allocate(n, false) ?? fail error(errors.Kind.OutOfMemory, "out of memory");
 
 func (*Raw r) realloc(?*void p, int old, int n) !*void {
 	*void block = p ?? return r.alloc(n)!;
-	*void grown = realloc(block, n) ?? fail error(errors.Kind.OutOfMemory);
+	*void grown = realloc(block, n) ?? fail error(errors.Kind.OutOfMemory, "out of memory");
 	if n > old => fill((*byte)(grown) + old, 0, n - old);
 	return grown;
 }

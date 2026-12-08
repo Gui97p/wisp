@@ -82,6 +82,18 @@ func (a *Analyser) registerFuncSignatures() {
 	}
 }
 
+func (a *Analyser) hasSkippedBodies() bool {
+	if SkipBody == nil {
+		return false
+	}
+	for _, file := range a.declFiles {
+		if SkipBody(file) {
+			return true
+		}
+	}
+	return false
+}
+
 func (a *Analyser) checkFuncBodies() {
 	a.markGenericUses()
 	for _, d := range a.program.Declarations {

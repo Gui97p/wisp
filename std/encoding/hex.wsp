@@ -27,7 +27,7 @@ public inline func decodedLen(string s) int => len(s) / 2;
 
 /// Writes the hex text of `src` at the start of `dst`, in lowercase, and returns how many bytes it took, which is `encodedLen(len(src))`. Fails with `NoSpace` when `dst` is too short.
 public func encode([]byte dst, string src) !int w = encodedLen(len(src)) {
-	if len(dst) < w => fail error(errors.Kind.NoSpace);
+	if len(dst) < w => fail error(errors.Kind.NoSpace, "output buffer too small");
 	for i, b in src {
 		dst[2 * i] = digits[b >> 4];
 		dst[2 * i + 1] = digits[b & 0xF];
@@ -36,7 +36,7 @@ public func encode([]byte dst, string src) !int w = encodedLen(len(src)) {
 
 /// The same as `encode`, with the letters in uppercase.
 public func encodeUpper([]byte dst, string src) !int w = encodedLen(len(src)) {
-	if len(dst) < w => fail error(errors.Kind.NoSpace);
+	if len(dst) < w => fail error(errors.Kind.NoSpace, "output buffer too small");
 	for i, b in src {
 		dst[2 * i] = digitsUpper[b >> 4];
 		dst[2 * i + 1] = digitsUpper[b & 0xF];
@@ -45,12 +45,12 @@ public func encodeUpper([]byte dst, string src) !int w = encodedLen(len(src)) {
 
 /// Reads the hex text `s` and writes its bytes at the start of `dst`, returning how many. Both lowercase and uppercase letters are read. Fails with `Invalid` when the length is odd or a character is not a hex digit, and with `NoSpace` when `dst` is too short.
 public func decode([]byte dst, string s) !int w = decodedLen(s) {
-	if len(s) % 2 == 1 => fail error(errors.Kind.Invalid);
-	if len(dst) < w => fail error(errors.Kind.NoSpace);
+	if len(s) % 2 == 1 => fail error(errors.Kind.Invalid, "hex text has an odd length");
+	if len(dst) < w => fail error(errors.Kind.NoSpace, "output buffer too small");
 
 	for i in 0..w {
-		let high = digit(s[2 * i]) ?? fail error(errors.Kind.Invalid);
-		let low = digit(s[2 * i + 1]) ?? fail error(errors.Kind.Invalid);
+		let high = digit(s[2 * i]) ?? fail error(errors.Kind.Invalid, "invalid hex digit");
+		let low = digit(s[2 * i + 1]) ?? fail error(errors.Kind.Invalid, "invalid hex digit");
 
 		dst[i] = byte(high << 4 | low);
 	}

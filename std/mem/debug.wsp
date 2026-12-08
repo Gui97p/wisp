@@ -106,7 +106,7 @@ func (*Debug d) rebuild() ! {
 	int want = 64;
 	loop want < (d.entries + 1) * 4 => want *= 2;
 	[]uint old = d.table;
-	*void block = allocate(want * 8, true) ?? fail error(errors.Kind.OutOfMemory);
+	*void block = allocate(want * 8, true) ?? fail error(errors.Kind.OutOfMemory, "out of memory");
 	d.table = (*uint)(block)[0..want];
 	d.entries = 0;
 	d.tombs = 0;
@@ -142,7 +142,7 @@ func (*Debug d) reject(*void p, string ifFreed, string ifInside, string ifForeig
 }
 
 func (*Debug d) obtain(int n, bool zero) !*void {
-	errors.ensure(n >= 0 && n <= MAX_BLOCK, errors.Kind.OutOfMemory)!;
+	if n < 0 || n > MAX_BLOCK => fail error(errors.Kind.OutOfMemory, "allocation is too large");
 	int total = HEAD + n + CANARY;
 	*void raw = d.source().allocDirty(total)!;
 	if zero => fill(raw, 0, total);
@@ -154,7 +154,7 @@ func (*Debug d) obtain(int n, bool zero) !*void {
 	h.next = d.head;
 	d.track(h) ?? {
 		d.source().free(raw);
-		fail error(errors.Kind.OutOfMemory);
+		fail error(errors.Kind.OutOfMemory, "out of memory");
 	};
 	if d.head |first| => first.prev = h;
 	d.head = h;

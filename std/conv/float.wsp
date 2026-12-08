@@ -7,8 +7,8 @@ import "std/strings";
 /// Converts `x` to `int`, truncating toward zero. Fails with `Invalid` for NaN and
 /// with `Overflow` when the truncated value does not fit, including infinities.
 public func floatToInt<math.Float T>(T x) !int {
-	errors.ensure(!math.isNaN(x), errors.Kind.Invalid)!;
-	errors.ensure(float(x) < 9223372036854775808.0 && float(x) >= -9223372036854775808.0, errors.Kind.Overflow)!;
+	if math.isNaN(x) => fail error(errors.Kind.Invalid, "cannot convert NaN to an integer");
+	if float(x) >= 9223372036854775808.0 || float(x) < -9223372036854775808.0 => fail error(errors.Kind.Overflow, "float out of range for int");
 	return int(x);
 }
 
@@ -16,8 +16,8 @@ public func floatToInt<math.Float T>(T x) !int {
 /// Fails with `Invalid` for NaN and with `Overflow` when the value is negative
 /// below that range or too large, including infinities.
 public func floatToUint<math.Float T>(T x) !uint {
-	errors.ensure(!math.isNaN(x), errors.Kind.Invalid)!;
-	errors.ensure(float(x) > -1.0 && float(x) < 18446744073709551616.0, errors.Kind.Overflow)!;
+	if math.isNaN(x) => fail error(errors.Kind.Invalid, "cannot convert NaN to an integer");
+	if float(x) <= -1.0 || float(x) >= 18446744073709551616.0 => fail error(errors.Kind.Overflow, "float out of range for uint");
 	return uint(x);
 }
 
@@ -32,7 +32,7 @@ func special([]byte buf, float x) ?string {
 
 func layoutFixed([]byte buf, bool neg, *Decimal dec, int decimals) !string {
 	int size = (if neg => 1 : 0) + math.max(1, dec.dp) + (if decimals > 0 => 1 + decimals : 0);
-	errors.ensure(len(buf) >= size, errors.Kind.NoSpace)!;
+	if len(buf) < size => fail error(errors.Kind.NoSpace, "buffer too small for the number");
 	int i;
 	if neg {
 		buf[0] = '-';
@@ -67,7 +67,7 @@ func layoutExp([]byte buf, bool neg, *Decimal dec, int decimals, bool upper) !st
 	int mag = if exp < 0 => -exp : exp;
 
 	int size = (if neg => 1 : 0) + 1 + (if decimals > 0 => 1 + decimals : 0) + 2 + (if mag >= 100 => 3 : 2);
-	errors.ensure(len(buf) >= size, errors.Kind.NoSpace)!;
+	if len(buf) < size => fail error(errors.Kind.NoSpace, "buffer too small for the number");
 	int i;
 	if neg {
 		buf[0] = '-';
@@ -230,7 +230,7 @@ func sameWord(string s, string word) bool {
 }
 
 func parseWith(string s, int mantBits, expBits, bias) !float {
-	errors.ensure(len(s) > 0, errors.Kind.Invalid)!;
+	if len(s) <= 0 => fail error(errors.Kind.Invalid, "empty number");
 	int i = 0;
 	bool neg = false;
 	if s[0] == '-' || s[0] == '+' {
@@ -250,7 +250,7 @@ func parseWith(string s, int mantBits, expBits, bias) !float {
 	loop i < len(s) {
 		byte c = s[i];
 		if c == '.' {
-			errors.ensure(!sawDot, errors.Kind.Invalid)!;
+			if sawDot => fail error(errors.Kind.Invalid, "second decimal point in number");
 			sawDot = true;
 			dp = nd;
 			i++;
@@ -270,18 +270,18 @@ func parseWith(string s, int mantBits, expBits, bias) !float {
 			trunc = true;
 		}
 	}
-	errors.ensure(sawDigits, errors.Kind.Invalid)!;
+	if !sawDigits => fail error(errors.Kind.Invalid, "number has no digits");
 	if !sawDot => dp = nd;
 
 	if i < len(s) && (s[i] == 'e' || s[i] == 'E') {
 		i++;
-		errors.ensure(i < len(s), errors.Kind.Invalid)!;
+		if i >= len(s) => fail error(errors.Kind.Invalid, "exponent has no digits");
 		int sign = 1;
 		if s[i] == '-' || s[i] == '+' {
 			sign = if s[i] == '-' => -1 : 1;
 			i++;
 		}
-		errors.ensure(i < len(s) && s[i] >= '0' && s[i] <= '9', errors.Kind.Invalid)!;
+		if i >= len(s) || s[i] < '0' || s[i] > '9' => fail error(errors.Kind.Invalid, "exponent has no digits");
 		int e = 0;
 		loop i < len(s) && s[i] >= '0' && s[i] <= '9' {
 			if e < 10000 => e = e * 10 + int(s[i] - '0');
@@ -289,7 +289,7 @@ func parseWith(string s, int mantBits, expBits, bias) !float {
 		}
 		dp += sign * e;
 	}
-	errors.ensure(i == len(s), errors.Kind.Invalid)!;
+	if i != len(s) => fail error(errors.Kind.Invalid, "unexpected character in number");
 
 	float zero = if neg => math.copysign(0.0, -1.0) : 0.0;
 	if nd == 0 => return zero;

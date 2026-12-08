@@ -26,8 +26,8 @@ func (*Counting c) take(int n) {
 }
 
 func (*Counting c) check(int n) ! {
-	errors.ensure(n >= 0, errors.Kind.Invalid)!;
-	errors.ensure(n <= 1 << 47, errors.Kind.OutOfMemory)!;
+	if n < 0 => fail error(errors.Kind.Invalid, "negative allocation size");
+	if n > 1 << 47 => fail error(errors.Kind.OutOfMemory, "allocation is too large");
 }
 
 /// Allocates `n` zeroed bytes through the parent and counts them. Fails with

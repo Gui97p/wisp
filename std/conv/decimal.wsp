@@ -301,7 +301,7 @@ func (*Decimal dec) rounded() uint n {
 func (*Decimal dec) toFloat(int mantBits, expBits, bias) !float {
 	if dec.n == 0 => return 0;
 	int top = (1 << expBits) - 1;
-	errors.ensure(dec.dp <= 310, errors.Kind.Overflow)!;
+	if dec.dp > 310 => fail error(errors.Kind.Overflow, "number too large for a float");
 	if dec.dp < -330 => return 0;
 
 	[9]int table = .{1, 3, 6, 9, 13, 16, 19, 23, 26};
@@ -322,14 +322,14 @@ func (*Decimal dec) toFloat(int mantBits, expBits, bias) !float {
 		dec.shift(-n);
 		exp += n;
 	}
-	errors.ensure(exp - bias < top, errors.Kind.Overflow)!;
+	if exp - bias >= top => fail error(errors.Kind.Overflow, "number too large for a float");
 
 	dec.shift(1 + mantBits);
 	uint mant = dec.rounded();
 	if mant == uint(2 << mantBits) {
 		mant >>= 1;
 		exp++;
-		errors.ensure(exp - bias < top, errors.Kind.Overflow)!;
+		if exp - bias >= top => fail error(errors.Kind.Overflow, "number too large for a float");
 	}
 	if (mant & uint(1 << mantBits)) == 0 => exp = bias;
 	int biased = exp - bias;

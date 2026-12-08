@@ -32,7 +32,7 @@ public inline func encodedLen(Alphabet alpha, int n) int => if alpha.padding => 
 /// bytes it took, which is `encodedLen(alpha, len(src))`. Fails with `NoSpace`
 /// when `dst` is too short.
 public func encode(Alphabet alpha, []byte dst, string src) !int w = encodedLen(alpha, len(src)) {
-	if len(dst) < w => fail error(errors.Kind.NoSpace);
+	if len(dst) < w => fail error(errors.Kind.NoSpace, "output buffer too small");
 	int o, i; loop i + 3 <= len(src) {
 		int v = int(src[i]) << 16 | int(src[i + 1]) << 8 | int(src[i + 2]);
 		dst[o] = alpha.chars[v >> 18 & 63];
@@ -82,15 +82,15 @@ public func decodedLen(string s) int {
 public func decode(Alphabet alpha, []byte dst, string s) !int w = decodedLen(s) {
 	int n = len(s);
 	if alpha.padding {
-		if n % 4 != 0 => fail error(errors.Kind.Invalid);
+		if n % 4 != 0 => fail error(errors.Kind.Invalid, "base64 length is not a multiple of 4");
 		loop n > 0 && s[n - 1] == '=' && len(s) - n < 2 => n--;
 	}
-	if n % 4 == 1 => fail error(errors.Kind.Invalid);
-	if len(dst) < w => fail error(errors.Kind.NoSpace);
+	if n % 4 == 1 => fail error(errors.Kind.Invalid, "truncated base64 data");
+	if len(dst) < w => fail error(errors.Kind.NoSpace, "output buffer too small");
 
 	int o, i; loop i < n {
 		int v, k; loop k < 4 && i + k < n {
-			let d = value(alpha, s[i + k]) ?? fail error(errors.Kind.Invalid);
+			let d = value(alpha, s[i + k]) ?? fail error(errors.Kind.Invalid, "invalid base64 character");
 			v = v << 6 | d;
 			k++;
 		}

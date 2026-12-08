@@ -133,23 +133,10 @@ func (t *X64Target) popRep(regs []x64context.Register) {
 	}
 }
 
-func alignUp(n, a int) int {
-	if a <= 1 {
-		return n
-	}
-	return (n + a - 1) / a * a
-}
-
-type fieldLayout = analyser.FieldLayout
-
 type structLayout = analyser.StructLayout
 
 func layoutOf(st *analyser.StructType) *structLayout {
 	return analyser.LayoutOf(st)
-}
-
-func alignOf(at analyser.Type) int {
-	return analyser.AlignOf(at)
 }
 
 func sizeOf(at analyser.Type) int {

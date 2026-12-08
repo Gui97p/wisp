@@ -396,6 +396,9 @@ func (a *Analyser) checkVarsAndValues(node ast.Node, vars []ast.Param, values []
 }
 
 func (a *Analyser) warnUnusedFuncs() {
+	if a.hasSkippedBodies() {
+		return
+	}
 	for _, d := range a.program.Declarations {
 		decl, ok := d.(*ast.FuncDecl)
 		if !ok || decl.Receiver != nil || decl.Exported || decl.Extern || decl.CExport != "" || decl.Name == "main" || decl.TagNamed("test") != nil || silencesUnused(decl.Name) {
@@ -418,6 +421,9 @@ func (a *Analyser) warnUnusedFuncs() {
 }
 
 func (a *Analyser) warnUnusedGlobals() {
+	if a.hasSkippedBodies() {
+		return
+	}
 	for _, d := range a.program.Declarations {
 		var vars []ast.Param
 		var exported bool

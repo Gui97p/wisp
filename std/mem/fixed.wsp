@@ -32,12 +32,12 @@ inline func round(int n, int a) int => (n + a - 1) & ~(a - 1);
 /// Fails with `Invalid` for a negative `n` and with `NoSpace` when they do not
 /// fit; then nothing is used.
 public func (*Fixed f) allocDirty(int n) !*void {
-	errors.ensure(n >= 0, errors.Kind.Invalid)!;
+	if n < 0 => fail error(errors.Kind.Invalid, "negative allocation size");
 	int a = alignOf(n);
 	int base = int((*byte)(f.buffer));
 	int off = round(base + f.bUsed, a) - base;
 	n = round(n, a);
-	errors.ensure(off + n <= len(f.buffer), errors.Kind.NoSpace)!;
+	if off + n > len(f.buffer) => fail error(errors.Kind.NoSpace, "fixed buffer is full");
 	defer f.bUsed = off + n;
 	return (*byte)(f.buffer) + off;
 }
@@ -61,7 +61,7 @@ public func (*Fixed) free(?*void _p) {}
 /// past `old` are zeroed. Fails with `Invalid` for a negative size and with
 /// `NoSpace` when the buffer is full.
 public func (*Fixed f) realloc(?*void p, int old, int n) !*void {
-	errors.ensure(old >= 0 && n >= 0, errors.Kind.Invalid)!;
+	if old < 0 || n < 0 => fail error(errors.Kind.Invalid, "negative size");
 	*void block = p ?? return f.alloc(n)!;
 	int was = round(old, alignOf(old));
 	int want = round(n, alignOf(n));

@@ -50,7 +50,7 @@ public inline func open(string path, Flags flags) !File {
 /// emptying it if it does. The caller closes the returned file.
 public inline func create(string path) !File => open(path, WRITE | CREATE | TRUNCATE)!;
 
-inline func (*File f) check() ! => errors.ensure(f.fd >= 0, errors.Kind.Invalid)!;
+inline func (*File f) check() ! => if f.fd < 0 => fail error(errors.Kind.Invalid, "file is closed");
 
 /// Reads at most `len(buf)` bytes into `buf` and returns how many were read, or
 /// null at the end of the file. Retries if interrupted. Fails with `Invalid` if

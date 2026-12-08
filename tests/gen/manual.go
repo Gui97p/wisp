@@ -10325,7 +10325,7 @@ func main() ! {
     *int p = mem.heap.alloc(-1)!;
     mem.heap.free(p);
 }
-`, expected: []string{"oom before the failure"}, abort: "error[std/errors.Kind]: Kind.OutOfMemory"},
+`, expected: []string{"oom before the failure"}, abort: "error[std/errors.Kind]: allocation is too large"},
 
 	{dir: "ptr_index", src: `import "std/mem";
 struct P {
@@ -16267,13 +16267,30 @@ func main() {
     };
 }
 
+func local(int x) int {
+    return match x {
+        1 => 7;
+        _ => match {
+            x > 5 => {
+                int doubled = x * 2;
+                return doubled;
+            };
+            _ => {
+                int plain = x + 100;
+                return plain;
+            };
+        };
+    };
+}
+
 func main() {
     check(pick(1) == 10, "an arm that gives a value");
     check(pick(2) == 5, "a block arm that returns");
     check(pick(9) == 1, "a nested match whose arms all return");
     check(pick(3) == 2, "the default of the nested match");
+    check(local(1) == 7 && local(9) == 18 && local(3) == 103, "exit arms may declare locals");
 }
-`, expected: []string{"an arm that gives a value", "a block arm that returns", "a nested match whose arms all return", "the default of the nested match"}},
+`, expected: []string{"an arm that gives a value", "a block arm that returns", "a nested match whose arms all return", "the default of the nested match", "exit arms may declare locals"}},
 
 	{dir: "float_untyped_mix", src: `func main() {
     let a = -17 / 5.0;

@@ -16,14 +16,14 @@ func formatUnsigned([]byte buf, uint n, int base, bool upper) !string {
 
 	loop n != 0 {
 		uint rem = n % uint(base);
-		errors.ensure(i < len(buf), errors.Kind.NoSpace)!;
+		if i >= len(buf) => fail error(errors.Kind.NoSpace, "buffer too small for the number");
 		buf[i] = digits[rem];
 		i += 1;
 		n /= uint(base);
 	}
 
 	if i == 0 {
-		errors.ensure(len(buf) > 0, errors.Kind.NoSpace)!;
+		if len(buf) <= 0 => fail error(errors.Kind.NoSpace, "buffer too small for the number");
 		buf[i] = '0';
 		i += 1;
 	}
@@ -48,9 +48,9 @@ func formatUnsigned([]byte buf, uint n, int base, bool upper) !string {
 /// lowercase, or uppercase when `upper` is true. Fails with `Invalid` when `base`
 /// is out of range and `NoSpace` when `buf` is too small.
 func intText([]byte buf, int n, base, bool upper) !string {
-	errors.ensure(base in 2..=36, errors.Kind.Invalid)!;
+	if base !in 2..=36 => fail error(errors.Kind.Invalid, "base must be from 2 to 36");
 	if n >= 0 => return formatUnsigned(buf, uint(n), base, upper)!;
-	errors.ensure(len(buf) > 1, errors.Kind.NoSpace)!;
+	if len(buf) <= 1 => fail error(errors.Kind.NoSpace, "buffer too small for the number");
 
 	uint mag = uint(-(n + 1)) + 1;
 	string digits = formatUnsigned(buf[1..], mag, base, upper)!;
@@ -63,7 +63,7 @@ func intText([]byte buf, int n, base, bool upper) !string {
 /// true. Fails with `Invalid` when `base` is out of range and `NoSpace` when `buf`
 /// is too small.
 inline func uintText([]byte buf, uint n, int base, bool upper) !string {
-	errors.ensure(base in 2..=36, errors.Kind.Invalid)!;
+	if base !in 2..=36 => fail error(errors.Kind.Invalid, "base must be from 2 to 36");
 	return formatUnsigned(buf, n, base, upper)!;
 }
 
@@ -117,22 +117,22 @@ func digitValue(byte c) ?int _ {
 }
 
 func parseUnsigned(string s, int base) !uint n {
-	errors.ensure(base in 2..=36 && len(s) > 0, errors.Kind.Invalid)!;
+	if base !in 2..=36 || len(s) <= 0 => fail error(errors.Kind.Invalid, "empty number or base outside 2 to 36");
 	uint b = uint(base);
 
 	for i in 0..len(s) {
-		int d = digitValue(s[i]) ?? fail error(errors.Kind.Invalid);
-		errors.ensure(d < base, errors.Kind.Invalid)!;
+		int d = digitValue(s[i]) ?? fail error(errors.Kind.Invalid, "invalid digit");
+		if d >= base => fail error(errors.Kind.Invalid, "digit out of range for the base");
 
 		uint digit = uint(d);
-		errors.ensure(n <= (math.MAX_UINT - digit) / b, errors.Kind.Overflow)!;
+		if n > (math.MAX_UINT - digit) / b => fail error(errors.Kind.Overflow, "number out of range");
 
 		n = n * b + digit;
 	}
 }
 
 func parseSigned(string s, int base) !int {
-	errors.ensure(len(s) > 0, errors.Kind.Invalid)!;
+	if len(s) <= 0 => fail error(errors.Kind.Invalid, "empty number");
 
 	bool neg = s[0] == '-';
 	if neg || s[0] == '+' => s = s[1..];
@@ -140,13 +140,13 @@ func parseSigned(string s, int base) !int {
 
 	if neg {
 		uint limit = uint(-(math.MIN_INT + 1)) + 1;
-		errors.ensure(mag <= limit, errors.Kind.Overflow)!;
+		if mag > limit => fail error(errors.Kind.Overflow, "number out of range");
 
 		if mag == limit => return math.MIN_INT;
 		return -int(mag);
 	}
 
-	errors.ensure(mag <= uint(math.MAX_INT), errors.Kind.Overflow)!;
+	if mag > uint(math.MAX_INT) => fail error(errors.Kind.Overflow, "number out of range");
 	return int(mag);
 }
 
@@ -165,13 +165,13 @@ public func parseInt<math.Integer T>(string s, int base) !T {
 		signed => {
 			int v = parseSigned(s, base)!;
 			T r = truncate(T, v);
-			errors.ensure(int(r) == v, errors.Kind.Overflow)!;
+			if int(r) != v => fail error(errors.Kind.Overflow, "number out of range for the type");
 			return r;
 		}
 		_ => {
 			uint v = parseUnsigned(s, base)!;
 			T r = truncate(T, v);
-			errors.ensure(uint(r) == v, errors.Kind.Overflow)!;
+			if uint(r) != v => fail error(errors.Kind.Overflow, "number out of range for the type");
 			return r;
 		}
 	}

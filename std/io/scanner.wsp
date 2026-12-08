@@ -79,6 +79,6 @@ func (*Scanner s) grow() !bool {
 
 func (*Scanner s) fill() !?int {
 	let r = &s.reader;
-	if r.start == 0 && r.end == len(r.buf) && !(s.grow()!) => fail error(errors.Kind.NoSpace);
+	if r.start == 0 && r.end == len(r.buf) && !(s.grow()!) => fail error(errors.Kind.NoSpace, "scanner buffer is full");
 	return r.fill()!;
 }

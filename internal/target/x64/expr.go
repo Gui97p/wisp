@@ -1186,6 +1186,7 @@ func (t *X64Target) compileSwitchValues(expr *ast.SwitchExpr) ([]Operand, error)
 		}
 
 		if arm.Exit != nil {
+			t.collectVariables(arm.Exit)
 			if err := t.compileStatement(arm.Exit); err != nil {
 				return nil, err
 			}

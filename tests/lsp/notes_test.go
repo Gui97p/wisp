@@ -1,6 +1,8 @@
 package lsp
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -241,6 +243,40 @@ func TestVariantLiteralHoverStopsAtBrace(t *testing.T) {
 		got := c.open(map[string]string{"main.wsp": head + "func main() {\n\t" + tc.line + "\n}\n"}).hover()
 		if (got != "") != tc.on {
 			t.Errorf("%s: hover %q", name, got)
+		}
+	}
+}
+
+func TestReturnWithNamedResult(t *testing.T) {
+	c := start(t)
+	head := "enum Token {\n\tEnd;\n\tNull;\n}\n"
+	cases := map[string]string{
+		"single": head + "func f(int x) !Token t {\n\tif x == 0 => return .¦\n\tt = .End;\n}\n",
+		"pair":   head + "func f(int x) (int n, Token t) {\n\treturn 1, .¦\n}\n",
+	}
+	for name, src := range cases {
+		got := c.open(map[string]string{"main.wsp": src}).completion()
+		if !slices.Contains(got, "Null") {
+			t.Errorf("%s: %v", name, got[:min(len(got), 8)])
+		}
+	}
+}
+
+func TestStdFilesDoNotReportDeadCode(t *testing.T) {
+	c := start(t)
+	path, err := filepath.Abs("../../std/math/ieee.wsp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Skip("no std checkout")
+	}
+	p := &project{c: c, dir: filepath.Dir(path), path: path, text: string(data)}
+	c.notify("textDocument/didOpen", map[string]any{"textDocument": map[string]any{"uri": "file://" + path, "languageId": "wisp", "version": 1, "text": string(data)}})
+	for _, d := range p.diagnostics() {
+		if strings.Contains(d.Message, "never used") {
+			t.Errorf("%d: %s", d.Range.Start.Line+1, d.Message)
 		}
 	}
 }

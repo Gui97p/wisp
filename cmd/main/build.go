@@ -610,6 +610,7 @@ func buildX64(root string, cfg *module.Config, tgt target.Target, forRun bool, j
 	var objPaths, libPaths []string
 
 	var stdc *stdCache
+	sources := newSourceHasher(proj.compiled)
 
 	for _, c := range proj.compiled {
 		if strings.HasPrefix(c.mod.Path, "std/") {
@@ -623,7 +624,7 @@ func buildX64(root string, cfg *module.Config, tgt target.Target, forRun bool, j
 				}
 			}
 			c := c
-			obj, err := stdc.object(c.mod.Path, func(objPath string) error {
+			obj, err := stdc.object(c.mod.Path, sources.of(c.mod.Path), func(objPath string) error {
 				renderErrorBlocks(c)
 				std, err := x64.New(c.merged, c.info, false, tgt.Name, tgt.Format, tgt.ABI, tgt.PIC, c.mod.Path)
 				if err != nil {

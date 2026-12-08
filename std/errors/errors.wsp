@@ -9,11 +9,11 @@ public inline func ensure<Enum E>(bool condition, const E k) ! => if !condition 
 public inline func ensuref<Enum E>(bool condition, const E k, string format, ...args) ! => if !condition => fail annotate(error(k), format, args...);
 
 /// Fails with `Range` unless `x` is from `low` up to but not including `high`.
-public inline func ensureRange<Orderable T>(T x, T low, T high) ! => if x < low || x >= high => fail error(Kind.Range);
+public inline func ensureRange<Orderable T>(T x, T low, T high) ! => if x < low || x >= high => fail error(Kind.Range, "value out of range");
 
 /// Fails with `Range` unless `i` is a position of something with `length` items,
 /// from 0 up to but not including `length`.
-public inline func ensureIndex(int i, int length) ! => if i < 0 || i >= length => fail error(Kind.Range);
+public inline func ensureIndex(int i, int length) ! => if i < 0 || i >= length => fail error(Kind.Range, "index out of range");
 
 /// Returns the value of `value`, or fails with kind `k` when it is null.
 public inline func required<T, Enum E>(?T value, const E k) !T => value ?? fail error(k);

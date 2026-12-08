@@ -446,6 +446,9 @@ func (a *Analyser) warnUnusedImports() {
 			continue
 		}
 		a.currentFile = a.declFiles[d]
+		if SkipBody != nil && SkipBody(a.currentFile) {
+			continue
+		}
 		sym, ok := a.moduleScope.privates[filepath.Clean(a.currentFile)][imp.Alias]
 		if !ok || sym.Used || sym.Kind != MODULE || silencesUnused(imp.Alias) || a.droppedUses[a.currentFile][imp.Alias] {
 			continue

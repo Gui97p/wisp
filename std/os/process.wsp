@@ -75,7 +75,7 @@ bool installed, running;
 /// captures nothing. Fails with `NoSpace` when 32 are registered. A hook that
 /// calls `os.exit` or panics ends the program without running the rest.
 public func atExit(() => () hook) ! {
-	errors.ensure(pending < MaxHooks, errors.Kind.NoSpace)!;
+	if pending >= MaxHooks => fail error(errors.Kind.NoSpace, "too many exit hooks");
 	if !installed {
 		sys.setExitHook(runExitHooks);
 		installed = true;

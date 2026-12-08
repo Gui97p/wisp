@@ -230,7 +230,7 @@ public func format(io.Writer out, string pattern, ...args) !int {
 
 		if c.peek() == '}' {
 			w.put('}')!;
-			if problem == null => problem = error(FormatError.Unmatched);
+			if problem == null => problem = error(FormatError.Unmatched, "unmatched } in the format");
 			c.advance();
 			continue;
 		}
@@ -241,7 +241,7 @@ public func format(io.Writer out, string pattern, ...args) !int {
 
 		if !c.advanceUntil('}') {
 			w.text(c.since(open))!;
-			if problem == null => problem = error(FormatError.Unmatched);
+			if problem == null => problem = error(FormatError.Unmatched, "unmatched { in the format");
 			break;
 		}
 
@@ -252,7 +252,7 @@ public func format(io.Writer out, string pattern, ...args) !int {
 		Spec s = parse(text) ?? {
 			w.text(all)!;
 			argIndex++;
-			if problem == null => problem = error(FormatError.BadSpec);
+			if problem == null => problem = error(FormatError.BadSpec, "invalid format spec");
 			continue;
 		};
 
@@ -262,7 +262,7 @@ public func format(io.Writer out, string pattern, ...args) !int {
 		}
 
 		bool ok;
-		Error bad = error(FormatError.WrongType);
+		Error bad = error(FormatError.WrongType, "argument does not match the format type");
 		match type args[argIndex] {
 			Display |v| => ok = w.putDisplay(v, s)!;
 			signed |v| => ok = w.putInt(v, s)!;
@@ -275,7 +275,7 @@ public func format(io.Writer out, string pattern, ...args) !int {
 			float32 |v| => ok = w.putFloat(v, s, true)!;
 			Error |v| => ok = w.putError(v, s)!;
 			null => ok = w.putString("null", s)!;
-			_ => bad = error(FormatError.UnsupportedType);
+			_ => bad = error(FormatError.UnsupportedType, "argument type cannot be formatted");
 		}
 		argIndex++;
 		if !ok {
@@ -284,7 +284,7 @@ public func format(io.Writer out, string pattern, ...args) !int {
 		}
 	}
 
-	if argIndex < len(args) && problem == null => problem = error(FormatError.ExtraArgument);
+	if argIndex < len(args) && problem == null => problem = error(FormatError.ExtraArgument, "more arguments than placeholders");
 
 	if problem != null => fail problem;
 	return w.total;

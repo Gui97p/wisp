@@ -311,9 +311,19 @@ func returnType(text, before string, scope *analyser.Scope) analyser.Type {
 		if index >= len(types) {
 			return nil
 		}
-		return typeFromText(scope, types[index])
+		return typeFromText(scope, dropResultName(types[index]))
 	}
 	return nil
+}
+
+var resultName = regexp.MustCompile(`^(.*\S)\s+[A-Za-z_]\w*$`)
+
+func dropResultName(part string) string {
+	part = strings.TrimSpace(part)
+	if m := resultName.FindStringSubmatch(part); m != nil && !strings.HasSuffix(m[1], ",") {
+		return m[1]
+	}
+	return part
 }
 
 func returnIndex(before string) int {

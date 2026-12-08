@@ -19,7 +19,7 @@ struct Slot implements io.Writer {
 }
 
 public func (*Slot s) write([]byte data) !int {
-	if len(data) > len(s.room) - s.used => fail error(Kind.NoSpace);
+	if len(data) > len(s.room) - s.used => fail error(Kind.NoSpace, "error message does not fit");
 	mem.copy(s.room[s.used..], data, len(data));
 	s.used += len(data);
 	return len(data);

@@ -95,7 +95,7 @@ public func decodeLast(string s, int i) (char c = REPLACEMENT, int size) {
 /// is not a character, made by `char(n)` with a bad `n`, stops the program.
 public func encode([]byte dst, char c) !int w = width(c) {
 	if !validChar(int(c)) => panic("invalid char");
-	if len(dst) < w => fail error(errors.Kind.NoSpace);
+	if len(dst) < w => fail error(errors.Kind.NoSpace, "output buffer too small");
 	if w == 1 {
 		dst[0] = byte(c);
 		return;
