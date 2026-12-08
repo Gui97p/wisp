@@ -1,29 +1,12 @@
 import "std/conv";
 import "std/errors";
 import "std/io";
-import "std/mem";
 
 struct Piece {
 	string sign;
 	string radix;
 	string body;
 }
-
-/// Collects the text of one number before it is padded and written.
-struct Scratch implements io.Writer {
-	[1400]byte room;
-	int used;
-}
-
-public func (*Scratch c) write([]byte data) !int {
-	if len(data) > len(c.room) - c.used => fail error(errors.Kind.NoSpace, "scratch buffer is full");
-	mem.copy(c.room[c.used..], data, len(data));
-	c.used += len(data);
-	return len(data);
-}
-
-inline func (*Scratch c) reset() => c.used = 0;
-inline func (*Scratch c) text() string => string(c.room[..c.used]);
 
 func (*Sink w) number(uint mag, bool neg, Spec s) !Piece piece {
 	int base = match s.kind {

@@ -32,7 +32,7 @@ public enum FormatError {
 struct Sink implements io.Writer {
 	io.Writer out;
 	int total;
-	Scratch scratch;
+	io.FixedWriter scratch;
 }
 
 public func (*Sink w) write([]byte data) !int {
@@ -210,7 +210,8 @@ func (*Sink w) putError(Error e, Spec s) !bool {
 /// even after a problem, then it fails with the first `FormatError` found.
 #format
 public func format(io.Writer out, string pattern, ...args) !int {
-	Sink w = Sink{out: out};
+	[1400]byte store;
+	Sink w = Sink{out: out, scratch: io.fixedWriter(store)};
 	int argIndex;
 	Error problem;
 	Cursor c = Cursor{text: pattern};

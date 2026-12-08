@@ -173,7 +173,7 @@ func shortestOf<math.Float T>([]byte buf, T x) !string {
 /// to `w` and returns the number of bytes written. Fails with the error of `w`.
 public func writeFloat<math.Float T>(io.Writer w, T x) !int {
 	[MaxFloat]byte buf;
-	string text = shortestOf(buf[..], x)!;
+	string text = shortestOf(buf, x)!;
 	io.writeString(w, text)!;
 	return len(text);
 }
@@ -218,7 +218,7 @@ public func formatExp<math.Float T>(mem.Allocator a, T x, int n, bool upper) !st
 /// `mem.free(a, text)`. Fails with the error of `a`.
 public func ftoa<math.Float T>(mem.Allocator a, T x) !string {
 	[MaxFloat]byte buf;
-	return strings.clone(a, shortestOf(buf[..], x)!)!;
+	return strings.clone(a, shortestOf(buf, x)!)!;
 }
 
 inline func lowerByte(byte c) byte => if c >= 'A' && c <= 'Z' => c + 32 : c;

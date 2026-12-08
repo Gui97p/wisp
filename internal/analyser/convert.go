@@ -295,6 +295,11 @@ func (a *Analyser) coerce(slot *ast.Expression, from, to Type) bool {
 
 	if at, isArray := from.(ArrayType); isArray {
 		if st, isSpan := to.(SpanType); isSpan && at.Element.Equals(st.Element) && sliceable(*slot) {
+			if name, isConst := a.constantRoot(*slot); isConst {
+				a.errorf(*slot, "cannot slice the constant %s", name).
+					WithHelp("a constant is read-only data: copy it into a variable first, or index it")
+				return true
+			}
 			a.insertSlice(slot, st)
 			return true
 		}

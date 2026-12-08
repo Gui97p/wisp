@@ -134,7 +134,7 @@ func building() ! {
 	string first = strings.replace(mem.heap, "a-b-a", "a", "X", 1)!;  // "X-b-a"
 	defer mem.free(mem.heap, repeated, all, first);
 
-	strings.Builder b = strings.builder(mem.heap);
+	strings.Builder b;
 	defer b.release();
 	b.write([]byte("hello "))!;
 	b.writeChar('é')!;

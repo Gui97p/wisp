@@ -73,7 +73,7 @@ func slices() {
 
 func fromEnd() {
 	[5]int nums = .{999, 513, 11, 5, 2};
-	[]int view = nums[..];
+	[]int view = nums;
 	int last = view[^1];  // 2
 	int second = nums[^2];  // 5
 	int skip = len(view[..^1]);  // 4

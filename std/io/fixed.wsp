@@ -1,0 +1,21 @@
+import "std/errors";
+import "std/mem";
+
+public struct FixedWriter implements Writer {
+	[]byte buf;
+	int n;
+}
+
+public inline func fixedWriter([]byte buf) FixedWriter => .{buf};
+
+public func (*FixedWriter w) write([]byte data) !int {
+	if len(data) > len(w.buf) - w.n => fail error(errors.Kind.NoSpace, "writer buffer is full");
+	mem.copy(w.buf[w.n..], data, len(data));
+	w.n += len(data);
+	return len(data);
+}
+
+public inline func (*FixedWriter w) bytes() []byte => w.buf[..w.n];
+public inline func (*FixedWriter w) text() string => string(w.buf[..w.n]);
+public inline func (*FixedWriter w) len() int => w.n;
+public inline func (*FixedWriter w) reset() => w.n = 0;

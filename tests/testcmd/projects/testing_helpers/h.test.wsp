@@ -19,14 +19,14 @@ func differs() ! {
 func slices() ! {
   [3]int a = .{1, 2, 3};
   [3]int b = .{1, 2, 3};
-  testing.expectEqualSlices(a[..], b[..])!;
+  testing.expectEqualSlices(a, b)!;
 }
 
 #test("slices differ at an item")
 func slicesDiffer() ! {
   [3]int a = .{1, 2, 3};
   [3]int b = .{1, 9, 3};
-  testing.expectEqualSlices(a[..], b[..])!;
+  testing.expectEqualSlices(a, b)!;
 }
 
 #test("expectNull and expectNotNull")

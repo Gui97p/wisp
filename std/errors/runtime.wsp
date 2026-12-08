@@ -11,20 +11,6 @@ struct Record {
 	string block;
 }
 
-/// A writer into the room of one error message. A write that does not fit is
-/// refused whole with `NoSpace`, so the message ends at a whole piece.
-struct Slot implements io.Writer {
-	[]byte room;
-	int used;
-}
-
-public func (*Slot s) write([]byte data) !int {
-	if len(data) > len(s.room) - s.used => fail error(Kind.NoSpace, "error message does not fit");
-	mem.copy(s.room[s.used..], data, len(data));
-	s.used += len(data);
-	return len(data);
-}
-
 const Slots = 8;
 const SlotText = 256;
 const SlotBlock = 1024;
@@ -64,9 +50,9 @@ public inline func kindf<Enum E>(const E kind, string format, ...args) Error => 
 /// written keeps the message it had.
 #format
 public func annotate(Error base, string format, ...args) Error {
-	Slot slot = .{room: begin()};
+	io.FixedWriter slot = io.fixedWriter(begin());
 	fmt.format(&slot, format, args...) ?? 0;
-	return commit(base, if slot.used > 0 => slot.used : -1);
+	return commit(base, if slot.len() > 0 => slot.len() : -1);
 }
 
 /// Copies an error into memory of `a`, so that it stays as it is for as long as

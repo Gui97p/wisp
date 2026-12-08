@@ -186,6 +186,8 @@ func (a *Analyser) checkStructLiteral(expr *ast.StructLiteral) Type {
 		d := a.errorf(expr, "unknown type %s", qualified(expr.Module, expr.Name))
 		if expr.Module == "" {
 			a.unavailableHint(d, expr.Name)
+		} else {
+			a.notImported(d, a.scope, expr.Module)
 		}
 		return InvalidType{}
 	}

@@ -1,14 +1,21 @@
 #standalone
 
 /// Base64: bytes written as text of 64 characters, 3 bytes into 4 characters.
-/// `encode` and `decode` work on a buffer of the caller and tell how many bytes
-/// they wrote, `toString` and `fromString` allocate the result. An `Alphabet`
+/// `encode` and `decode` write to an `io.Writer` and tell how many bytes they
+/// wrote: give them a `strings.Builder` to get the result as a string, or an
+/// `io.FixedWriter` over a buffer to write without allocating. `encodeBuilder` and
+/// `decodeBuilder` give a new `strings.Builder`, `toString` and `fromString` a
+/// result from the allocator you pass. An `Encoder` or a `Decoder` is a `Writer`
+/// in front of another one, to convert what is written to it as it goes, for
+/// example with `io.copy`. An `Alphabet`
 /// says which 64 characters to use and whether the text is filled with `=` up to
 /// a multiple of 4: `standard` is the one of RFC 4648 and `url` the one that is
 /// safe in addresses and file names, with no `=`.
 
 import "std/errors";
+import "std/io";
 import "std/mem";
+import "std/strings";
 
 /// The 64 characters, in the order of their values, and whether `encode` ends the
 /// text with `=` signs and `decode` asks for them. The last two characters are
@@ -28,32 +35,86 @@ public const url = Alphabet{chars: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqr
 /// Returns how many characters `n` bytes take with `alpha`.
 public inline func encodedLen(Alphabet alpha, int n) int => if alpha.padding => (n + 2) / 3 * 4 : (n * 8 + 5) / 6;
 
-/// Writes the base64 text of `src` at the start of `dst` and returns how many
-/// bytes it took, which is `encodedLen(alpha, len(src))`. Fails with `NoSpace`
-/// when `dst` is too short.
-public func encode(Alphabet alpha, []byte dst, string src) !int w = encodedLen(alpha, len(src)) {
-	if len(dst) < w => fail error(errors.Kind.NoSpace, "output buffer too small");
-	int o, i; loop i + 3 <= len(src) {
-		int v = int(src[i]) << 16 | int(src[i + 1]) << 8 | int(src[i + 2]);
-		dst[o] = alpha.chars[v >> 18 & 63];
-		dst[o + 1] = alpha.chars[v >> 12 & 63];
-		dst[o + 2] = alpha.chars[v >> 6 & 63];
-		dst[o + 3] = alpha.chars[v & 63];
+/// A `Writer` that writes the base64 text of what is written to it to another
+/// `Writer`. Three bytes make four characters, so up to two bytes wait for the
+/// next write: call `finish` at the end to write them. Build one with `encoder`.
+public struct Encoder implements io.Writer {
+	io.Writer out;
+	Alphabet alpha;
+	[64]byte buf;
+	[3]byte rest;
+	int held;
+}
+
+/// Returns an `Encoder` over `out` that uses `alpha`.
+public inline func encoder(Alphabet alpha, io.Writer out) Encoder => .{out, alpha};
+
+public func (*Encoder e) write([]byte data) !int {
+	string chars = e.alpha.chars;
+	[]byte out = e.buf;
+	int i, o;
+	loop e.held > 0 && i < len(data) {
+		e.rest[e.held] = data[i];
+		e.held++;
+		i++;
+		if e.held == 3 {
+			put(out, o, chars, int(e.rest[0]) << 16 | int(e.rest[1]) << 8 | int(e.rest[2]));
+			e.held = 0;
+			o += 4;
+		}
+	}
+
+	loop i + 3 <= len(data) {
+		if o == len(out) {
+			e.out.write(out)!;
+			o = 0;
+		}
+		put(out, o, chars, int(data[i]) << 16 | int(data[i + 1]) << 8 | int(data[i + 2]));
 		i += 3;
 		o += 4;
 	}
 
-	int left = len(src) - i;
-	if left == 0 => return;
-	int v = int(src[i]) << 16;
-	if left == 2 => v |= int(src[i + 1]) << 8;
-	dst[o] = alpha.chars[v >> 18 & 63];
-	dst[o + 1] = alpha.chars[v >> 12 & 63];
-	if left == 2 => dst[o + 2] = alpha.chars[v >> 6 & 63];
-	if alpha.padding {
-		dst[o + 2 + left - 1] = '=';
-		if left == 1 => dst[o + 3] = '=';
+	loop i < len(data) {
+		e.rest[e.held] = data[i];
+		e.held++;
+		i++;
 	}
+	if o > 0 => e.out.write(out[..o])!;
+	return len(data);
+}
+
+inline func put([]byte out, int at, string chars, int v) {
+	out[at] = chars[v >> 18 & 63];
+	out[at + 1] = chars[v >> 12 & 63];
+	out[at + 2] = chars[v >> 6 & 63];
+	out[at + 3] = chars[v & 63];
+}
+
+/// Writes the text of the bytes that are waiting, with the `=` signs when the alphabet has them. Fails with the error of the destination.
+public func (*Encoder e) finish() ! {
+	if e.held == 0 => return;
+
+	int v = int(e.rest[0]) << 16;
+	if e.held == 2 => v |= int(e.rest[1]) << 8;
+
+	[4]byte tail;
+	int n = e.held + 1;
+	for k in 0..n => tail[k] = e.alpha.chars[v >> (18 - 6 * k) & 63];
+	if e.alpha.padding {
+		for k in n..4 => tail[k] = '=';
+		n = 4;
+	}
+	e.held = 0;
+	e.out.write(tail[..n])!;
+}
+
+/// Writes the base64 text of `src` to `w` and returns how many bytes it wrote,
+/// which is `encodedLen(alpha, len(src))`. Fails with the error of `w`.
+public func encode(Alphabet alpha, io.Writer w, string src) !int {
+	Encoder e = encoder(alpha, w);
+	e.write([]byte(src))!;
+	e.finish()!;
+	return encodedLen(alpha, len(src));
 }
 
 /// Returns the value of the character `c` in `alpha`, from 0 to 63, or null when
@@ -73,41 +134,112 @@ public func decodedLen(string s) int {
 	return n * 6 / 8;
 }
 
-/// Reads the base64 text `s` and writes its bytes at the start of `dst`, returning
-/// how many. Fails with `Invalid` for a character that is not in `alpha`, for a
-/// length that no bytes make, and for the `=` signs: they are asked for, and must
-/// complete a multiple of 4, when `alpha.padding` is true, and refused when it is
-/// false. Fails with `NoSpace` when `dst` is too short. Spaces and line breaks are
-/// not skipped.
-public func decode(Alphabet alpha, []byte dst, string s) !int w = decodedLen(s) {
+/// A `Writer` that reads base64 text and writes the bytes it stands for to
+/// another `Writer`. Four characters make three bytes, and a group can come in
+/// two writes. Build one with `decoder`, and call `finish` at the end.
+public struct Decoder implements io.Writer {
+	io.Writer out;
+	Alphabet alpha;
+	[48]byte buf;
+	int acc;
+	int count;
+	int pads;
+	int total;
+}
+
+/// Returns a `Decoder` over `out` that uses `alpha`.
+public inline func decoder(Alphabet alpha, io.Writer out) Decoder => .{out, alpha};
+
+/// Reads the base64 text `data` and writes the bytes of every whole group of four characters to the destination, returning `len(data)`. Fails with `Invalid` for a character that is not in the alphabet and for text after the `=` signs, and with the error of the destination. When it fails, the bytes before may not have been written.
+public func (*Decoder d) write([]byte data) !int {
+	[]byte out = d.buf;
+	Alphabet alpha = d.alpha;
+	int acc = d.acc;
+	int count = d.count;
+	int o;
+	for c in data {
+		if c == '=' && alpha.padding {
+			d.pads++;
+			if d.pads > 2 => fail error(errors.Kind.Invalid, "too many base64 padding signs");
+			continue;
+		}
+		if d.pads > 0 => fail error(errors.Kind.Invalid, "base64 text after the padding");
+
+		let x = value(alpha, c) ?? fail error(errors.Kind.Invalid, "invalid base64 character");
+		acc = acc << 6 | x;
+		count++;
+		if count < 4 => continue;
+
+		out[o] = byte(acc >> 16);
+		out[o + 1] = byte(acc >> 8 & 0xFF);
+		out[o + 2] = byte(acc & 0xFF);
+		acc = 0;
+		count = 0;
+		d.total += 3;
+		o += 3;
+		if o == len(out) {
+			d.out.write(out)!;
+			o = 0;
+		}
+	}
+	d.acc = acc;
+	d.count = count;
+	if o > 0 => d.out.write(out[..o])!;
+	return len(data);
+}
+
+/// Writes the bytes of the last group, which has two or three characters, and checks the `=` signs: they must complete a multiple of 4 when the alphabet has them. Fails with `Invalid` for a length that no bytes make, and with the error of the destination.
+public func (*Decoder d) finish() ! {
+	if d.count == 1 => fail error(errors.Kind.Invalid, "truncated base64 data");
+	if d.alpha.padding && (d.count > 0 || d.pads > 0) && d.count + d.pads != 4 => fail error(errors.Kind.Invalid, "base64 length is not a multiple of 4");
+	if d.count == 0 => return;
+
+	int v = d.acc << (6 * (4 - d.count));
+	[2]byte tail;
+	tail[0] = byte(v >> 16);
+	int n = d.count - 1;
+	if n == 2 => tail[1] = byte(v >> 8 & 0xFF);
+	d.total += n;
+	d.count = 0;
+	d.out.write(tail[..n])!;
+}
+
+/// Reads the base64 text `s` and writes its bytes to `w`, returning how many.
+/// Fails with `Invalid` for a character that is not in `alpha`, for a length that
+/// no bytes make, and for the `=` signs: they are asked for, and must complete a
+/// multiple of 4, when `alpha.padding` is true, and refused when it is false.
+/// Fails with the error of `w`. Spaces and line breaks are not skipped. The length
+/// is checked before anything is written; when a character is not valid, the
+/// bytes before it may not have been written.
+public func decode(Alphabet alpha, io.Writer w, string s) !int {
 	int n = len(s);
 	if alpha.padding {
 		if n % 4 != 0 => fail error(errors.Kind.Invalid, "base64 length is not a multiple of 4");
 		loop n > 0 && s[n - 1] == '=' && len(s) - n < 2 => n--;
 	}
 	if n % 4 == 1 => fail error(errors.Kind.Invalid, "truncated base64 data");
-	if len(dst) < w => fail error(errors.Kind.NoSpace, "output buffer too small");
 
-	int o, i; loop i < n {
-		int v, k; loop k < 4 && i + k < n {
-			let d = value(alpha, s[i + k]) ?? fail error(errors.Kind.Invalid, "invalid base64 character");
-			v = v << 6 | d;
-			k++;
-		}
-		i += k;
-		if k == 4 {
-			dst[o] = byte(v >> 16);
-			dst[o + 1] = byte(v >> 8 & 0xFF);
-			dst[o + 2] = byte(v & 0xFF);
-			o += 3;
-			continue;
-		}
-		v <<= 6 * (4 - k);
-		dst[o] = byte(v >> 16);
-		if k == 3 => dst[o + 1] = byte(v >> 8 & 0xFF);
-		o += k - 1;
-	}
-	w = o;
+	Decoder d = decoder(alpha, w);
+	d.write([]byte(s))!;
+	d.finish()!;
+	return d.total;
+}
+
+/// Returns the base64 text of `src` in a new `strings.Builder` that takes its
+/// memory from `a`. Release it when done. Fails with the error of the allocator.
+public func encodeBuilder(mem.Allocator a, Alphabet alpha, string src) !strings.Builder b = strings.builder(a) {
+	defer! b.release();
+	b.reserve(encodedLen(alpha, len(src)))!;
+	encode(alpha, &b, src)!;
+}
+
+/// Returns the bytes that the base64 text `s` stands for in a new
+/// `strings.Builder` that takes its memory from `a`. Release it when done. Fails
+/// with `Invalid` as `decode` does, or with the error of the allocator.
+public func decodeBuilder(mem.Allocator a, Alphabet alpha, string s) !strings.Builder b = strings.builder(a) {
+	defer! b.release();
+	b.reserve(decodedLen(s))!;
+	decode(alpha, &b, s)!;
 }
 
 /// Returns the base64 text of `src` as a new string, allocated from `a`. The
@@ -116,15 +248,17 @@ public func decode(Alphabet alpha, []byte dst, string s) !int w = decodedLen(s) 
 public func toString(mem.Allocator a, Alphabet alpha, string src) !string {
 	[]byte buf = mem.makeDirty<byte>(a, encodedLen(alpha, len(src)))!;
 	defer! a.free(buf);
-	return string(buf[..encode(alpha, buf, src)!]);
+	io.FixedWriter w = io.fixedWriter(buf);
+	encode(alpha, &w, src)!;
+	return w.text();
 }
 
 /// Returns the bytes that the base64 text `s` stands for, in a new slice allocated
 /// from `a`. The caller frees it with `mem.free`, or leaves it to an arena or a
 /// `Fixed`. Fails with `Invalid` as `decode` does, or with the error of the
 /// allocator.
-public func fromString(mem.Allocator a, Alphabet alpha, string s) ![]byte {
-	[]byte buf = mem.makeDirty<byte>(a, decodedLen(s))!;
+public func fromString(mem.Allocator a, Alphabet alpha, string s) ![]byte buf = mem.makeDirty<byte>(a, decodedLen(s)) ! {
 	defer! a.free(buf);
-	return buf[..decode(alpha, buf, s)!];
+	io.FixedWriter w = io.fixedWriter(buf);
+	decode(alpha, &w, s)!;
 }

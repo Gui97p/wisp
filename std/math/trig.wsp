@@ -130,7 +130,7 @@ func sinCore(float x) float {
 	if ix <= 0x3fe921fb => return kernelSin(x, 0.0, 0);
 	if ix >= 0x7ff00000 => return x - x;
 	[2]float y;
-	int n = remPio2(x, y[..]);
+	int n = remPio2(x, y);
 	int quadrant = n & 3;
 	if quadrant == 0 => return kernelSin(y[0], y[1], 1);
 	if quadrant == 1 => return kernelCos(y[0], y[1]);
@@ -146,7 +146,7 @@ func cosCore(float x) float {
 	if ix <= 0x3fe921fb => return kernelCos(x, 0.0);
 	if ix >= 0x7ff00000 => return x - x;
 	[2]float y;
-	int n = remPio2(x, y[..]);
+	int n = remPio2(x, y);
 	int quadrant = n & 3;
 	if quadrant == 0 => return kernelCos(y[0], y[1]);
 	if quadrant == 1 => return -kernelSin(y[0], y[1], 1);
@@ -164,6 +164,6 @@ func tanCore(float x) float {
 	if ix <= 0x3fe921fb => return kernelTan(x, 0.0, 1);
 	if ix >= 0x7ff00000 => return x - x;
 	[2]float y;
-	int n = remPio2(x, y[..]);
+	int n = remPio2(x, y);
 	return kernelTan(y[0], y[1], 1 - ((n & 1) << 1));
 }

@@ -145,10 +145,10 @@ func newPair(int v) Pair p => filled(&p, v);
 
 func named() {
 	[3]int numbers = .{4, 9, 4};
-	bool small = allBelow(numbers[..], 10);  // true
-	bool tiny = allBelow(numbers[..], 5);  // false
-	int last = lastIndex(numbers[..], 4);  // 2
-	int none = lastIndex(numbers[..], 7);  // -1
+	bool small = allBelow(numbers, 10);  // true
+	bool tiny = allBelow(numbers, 5);  // false
+	int last = lastIndex(numbers, 4);  // 2
+	int none = lastIndex(numbers, 7);  // -1
 	let q, r = divmod(17, 5);  // 3, 2
 	let one, rest = firstOnly(9);  // 1, 9
 	let skipped, tenfold = firstOnly(2);  // 0, 20

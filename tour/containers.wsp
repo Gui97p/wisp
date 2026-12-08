@@ -13,7 +13,6 @@
 
 import "std/cmp";
 import "std/hash";
-import "std/mem";
 import "std/seq";
 import "std/slices";
 
@@ -26,7 +25,7 @@ import "std/slices";
 // is `Iterable`, so `for x in v` walks it.
 
 func lists() ! {
-	seq.Vec<int> v = seq.vec<int>(mem.heap);
+	seq.Vec<int> v;
 	defer v.release();
 
 	v.append(3)!;
@@ -55,7 +54,7 @@ func lists() ! {
 // first added; `keys()` and `values()` walk only one half.
 
 func tables() ! {
-	seq.Map<string, int> m = seq.map<string, int>(mem.heap);
+	seq.Map<string, int> m;
 	defer m.release();
 
 	m.set("one", 1)!;
@@ -85,7 +84,7 @@ func tables() ! {
 // ---------------------------------------------------------------------------
 
 func groups() ! {
-	seq.Set<int> s = seq.set<int>(mem.heap);
+	seq.Set<int> s;
 	defer s.release();
 
 	s.add(5)!;
@@ -163,7 +162,7 @@ func keys() ! {
 	bool same = hash.of(a) == hash.of(b);  // true
 	bool other = hash.of(a) == hash.of(c);  // false, `combine` cares about the order
 
-	seq.Map<Point, string> m = seq.map<Point, string>(mem.heap);
+	seq.Map<Point, string> m;
 	defer m.release();
 	m.set(a, "first")!;
 	m.set(c, "second")!;

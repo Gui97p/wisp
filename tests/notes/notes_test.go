@@ -211,3 +211,10 @@ func TestSubjectlessArmNamesTheCondition(t *testing.T) {
 		t.Fatalf("the error talks about the arm, not a lowered operator:\n%s", out)
 	}
 }
+
+func TestUnknownTypeNamesTheMissingImport(t *testing.T) {
+	out, _ := check(t, "func f(io.Writer w) {}\nfunc main() {\n\tf(null);\n}\n")
+	if !strings.Contains(out, "unknown type io.Writer") || !strings.Contains(out, "the module io is not imported") {
+		t.Fatalf("the error should say that the module is not imported:\n%s", out)
+	}
+}

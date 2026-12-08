@@ -1046,7 +1046,7 @@ func shown(*strings.Builder b, time.Duration d) string {
 
 func main() {
     [256]byte store;
-    mem.Fixed room = mem.fixed(store[..]);
+    mem.Fixed room = mem.fixed(store);
     strings.Builder b = strings.builder(&room);
 
     check(shown(&b, 0) == "0s", "zero is 0s");
@@ -1246,7 +1246,7 @@ func main() {
     check(heads > 4700 && heads < 5300, "flip is fair");
 
     [13]byte bytes;
-    r.fill(bytes[..]);
+    r.fill(bytes);
     int nonzero;
     for x in bytes {
         nonzero += if x != 0 => 1 : 0;
@@ -1257,7 +1257,7 @@ func main() {
     for i in 0..20 {
         items[i] = i;
     }
-    r.shuffle(items[..]);
+    r.shuffle(items);
     [20]bool seen;
     bool moved = false;
     for i in 0..20 {
@@ -1291,7 +1291,7 @@ func main() {
     for i in 0..10 {
         deck[i] = i;
     }
-    rand.shuffle(deck[..]);
+    rand.shuffle(deck);
     int sum;
     for x in deck {
         sum += x;
@@ -1343,7 +1343,7 @@ import "std/strings";
 
 func main() {
     [2048]byte store;
-    mem.Fixed room = mem.fixed(store[..]);
+    mem.Fixed room = mem.fixed(store);
 
     []string parts = strings.split(&room, "a,b,,c", ",")!!;
     check(len(parts) == 4 && parts[0] == "a" && parts[1] == "b" && parts[2] == "" && parts[3] == "c", "split keeps empty pieces");
@@ -1365,7 +1365,7 @@ func main() {
     check(len(words) == 3 && words[1] == "two", "a separator of several bytes");
 
     [8]byte small;
-    mem.Fixed tiny = mem.fixed(small[..]);
+    mem.Fixed tiny = mem.fixed(small);
     let _, failed = strings.split(&tiny, "a,b,c,d", ",");
     check(failed != null, "an allocator that fails is reported");
 }
@@ -1396,7 +1396,7 @@ func (*Chunks c) read([]byte buf) !?int {
 
 func main() {
     [4096]byte store;
-    mem.Fixed room = mem.fixed(store[..]);
+    mem.Fixed room = mem.fixed(store);
 
     int wrote = fmt.format(&io.discard, "{} and {}", 42, "text")!!;
     check(wrote == 11 && io.discard.dropped == 11, "discard drops what a format writes and counts it");
@@ -1475,7 +1475,7 @@ func main() {
 
     Chunks exact = Chunks{left: 10, fill: 'd'};
     [10]byte whole;
-    check(io.readFull(&exact, whole[..])!! == 10, "readFull fills the buffer");
+    check(io.readFull(&exact, whole)!! == 10, "readFull fills the buffer");
 }
 `, expected: []string{"readAll reads a source that gives short pieces", "readAll grows past its first block", "readAll of an empty source is empty", "readAllString gives the text", "readFull fills the buffer"}},
 
@@ -1517,7 +1517,7 @@ func (*Count c) next() ?int {
 
 func main() {
     [512]byte store;
-    mem.Fixed room = mem.fixed(store[..]);
+    mem.Fixed room = mem.fixed(store);
     Count c = Count{left: 4};
     check(pool.drain(&room, &c)!! == 6, "a generic of another module with a qualified bound is instantiated");
     []int items = pool.fill(&room, 3)!!;
@@ -1869,7 +1869,7 @@ func main() {
     [6]int a = .{10, 20, 30, 40, 50, 60};
     check(len(a[1..4]) == 3 && a[1..4][0] == 20, "the end is left out");
     check(len(a[1..=4]) == 4 && a[1..=4][3] == 50, "..= puts the end in");
-    check(len(a[..2]) == 2 && len(a[4..]) == 2 && len(a[..]) == 6, "open ends");
+    check(len(a[..2]) == 2 && len(a[4..]) == 2 && len(a) == 6, "open ends");
     int n = 3;
     check(len(a[..=n]) == 4 && a[n..][0] == 40, "variable bounds");
     check(len(a[n..n]) == 0 && len(a[..0]) == 0, "an empty slice");
@@ -2795,7 +2795,7 @@ import "std/fmt";
 #format
 func sprintf([]byte buf, string format, ...args) !int {
     [2048]byte area;
-    mem.Fixed room = mem.fixed(area[..]);
+    mem.Fixed room = mem.fixed(area);
     strings.Builder b = strings.builder(&room);
     fmt.format(&b, format, args...)!;
     string text = b.text();
@@ -4578,7 +4578,7 @@ import "std/mem";
 #format
 func sprintf([]byte buf, string format, ...args) !int {
     [2048]byte area;
-    mem.Fixed room = mem.fixed(area[..]);
+    mem.Fixed room = mem.fixed(area);
     strings.Builder b = strings.builder(&room);
     fmt.format(&b, format, args...)!;
     string text = b.text();
@@ -4603,9 +4603,9 @@ func main() ! {
 
     int x = 5;
     *int p = &x;
-    let n, err = sprintf(scratch[..], "{}", p);
+    let n, err = sprintf(scratch, "{}", p);
     check(err == null && n > 2 && string(scratch[0..2]) == "0x", "a pointer starts with 0x");
-    let m, err2 = sprintf(other[..], "{:p}", p);
+    let m, err2 = sprintf(other, "{:p}", p);
     check(err2 == null && m == n && string(scratch[0..n]) == string(other[0..m]), "p is the default for a pointer");
 }
 `, expected: []string{"a byte array converts to a string view of itself", "string is a view of the buffer", "a pointer starts with 0x", "p is the default for a pointer"}},
@@ -12256,7 +12256,7 @@ enum Color {
 [1024]byte scratch;
 
 func fm(string format, ...args) string {
-    mem.Fixed room = mem.fixed(scratch[..]);
+    mem.Fixed room = mem.fixed(scratch);
     strings.Builder b = strings.builder(&room);
     let _, err = fmt.format(&b, format, args...);
     if err != null {
@@ -12283,14 +12283,14 @@ func (*Point p) display(io.Writer w) ! {
 }
 
 func fl(string format, ...args) string {
-    mem.Fixed room = mem.fixed(scratch[..]);
+    mem.Fixed room = mem.fixed(scratch);
     strings.Builder b = strings.builder(&room);
     let _, _ = fmt.format(&b, format, args...);
     return b.text();
 }
 
 func fe(string format, ...args) Error {
-    mem.Fixed room = mem.fixed(scratch[..]);
+    mem.Fixed room = mem.fixed(scratch);
     strings.Builder b = strings.builder(&room);
     let _, err = fmt.format(&b, format, args...);
     return err;
@@ -12417,7 +12417,7 @@ enum Color {
 [1024]byte scratch;
 
 func fm(string format, ...args) string {
-    mem.Fixed room = mem.fixed(scratch[..]);
+    mem.Fixed room = mem.fixed(scratch);
     strings.Builder b = strings.builder(&room);
     let _, err = fmt.format(&b, format, args...);
     if err != null {
@@ -12444,14 +12444,14 @@ func (*Point p) display(io.Writer w) ! {
 }
 
 func fl(string format, ...args) string {
-    mem.Fixed room = mem.fixed(scratch[..]);
+    mem.Fixed room = mem.fixed(scratch);
     strings.Builder b = strings.builder(&room);
     let _, _ = fmt.format(&b, format, args...);
     return b.text();
 }
 
 func fe(string format, ...args) Error {
-    mem.Fixed room = mem.fixed(scratch[..]);
+    mem.Fixed room = mem.fixed(scratch);
     strings.Builder b = strings.builder(&room);
     let _, err = fmt.format(&b, format, args...);
     return err;
@@ -14203,12 +14203,12 @@ func main() {
     check(shape().area() == 16 && shapeOr(0).area() == 16 && shapeOr(1).area() == 16, "a result with no zero value needs its starting value");
     check(sorted(1, 2, 3) && !sorted(1, 3, 2) && sorted(), "a result that starts true, left as it is when nothing returns");
     [3]int items = .{4, 5, 6};
-    check(find(items[..], 5) == 1 && find(items[..], 9) == -1, "a result that starts at -1");
+    check(find(items, 5) == 1 && find(items, 9) == -1, "a result that starts at -1");
     [3]int more = .{3, 9, 2};
-    let total, best = stats(more[..]);
+    let total, best = stats(more);
     check(total == 14 && best == 9, "several results with their own starting values");
     [0]int empty;
-    let none, low = stats(empty[..]);
+    let none, low = stats(empty);
     check(none == 0 && low == -1, "nothing changes the starting values");
     check(scaled(5) == 11, "the starting value can use a parameter");
     Pair made = pair(4);
@@ -14691,7 +14691,7 @@ func main() {
     for n in 0..=0x10FFFF {
         if !utf8.validChar(n) => continue;
         char c = char(n);
-        let written = utf8.encode(buf[..], c) ?? 0;
+        let written = utf8.encode(buf, c) ?? 0;
         let back, size = utf8.decode(string(buf[..written]), 0);
         if back != c || size != written || written != utf8.width(c) => roundTrip = false;
     }
@@ -14801,62 +14801,227 @@ func main() {
 `, expected: []string{"U+0041 Lu", "U+00DF Ll", "U+0663 Nd", "U+3000 Zs", "U+0378 Cn", "U+03B1 Ll", "U+0391 Lu", "U+044F Ll", "U+4E2D Lo", "U+1F600 So", "U+0031 Nd", "U+0020 Zs", "U+0021 Po", "U+002B Sm", "U+0301 Mn", "U+000A Cc", "U+D7FF Cn", "U+E000 Co", "U+10FFFF Cn", "U+01C5 Lt", "U+02B0 Lm", "U+05D0 Lo"}},
 	{dir: "encoding_base64", src: `import "std/encoding/base64";
 import "std/fmt";
+import "std/io";
 import "std/mem";
-func main() !{
-	[7]string words = .{"", "f", "fo", "foo", "foob", "fooba", "foobar"};
-	for w in words {
-		let s = base64.toString(mem.heap, base64.standard, w)!;
-		let u = base64.toString(mem.heap, base64.url, w)!;
-		let back = base64.fromString(mem.heap, base64.standard, s)!;
-		let backu = base64.fromString(mem.heap, base64.url, u)!;
-		fmt.println("[{s}] [{u}] {string(back) == w} {string(backu) == w}");
-		mem.free(mem.heap, s); mem.free(mem.heap, u); mem.free(mem.heap, back); mem.free(mem.heap, backu);
-	}
-	let x = base64.toString(mem.heap, base64.standard, "\xfb\xff\xfe")!;
-	let y = base64.toString(mem.heap, base64.url, "\xfb\xff\xfe")!;
-	fmt.println("{x} {y}");
-	mem.free(mem.heap, x); mem.free(mem.heap, y);
-	[8]byte d;
-	let _, e1 = base64.decode(base64.standard, d[..], "TWE");
-	let _, e2 = base64.decode(base64.standard, d[..], "TW!=");
-	let _, e3 = base64.decode(base64.url, d[..], "TWE=");
-	let _, e4 = base64.decode(base64.url, d[..], "T");
-	[1]byte one;
-	let _, e5 = base64.decode(base64.standard, one[..], "TWFu");
-	let _, e6 = base64.encode(base64.standard, one[..], "a");
-	fmt.println("{e1 != null} {e2 != null} {e3 != null} {e4 != null} {e5 != null} {e6 != null}");
+import "std/strings";
+
+func encoded(base64.Alphabet alpha, string text) !string {
+    strings.Builder b;
+    base64.encode(alpha, &b, text)!;
+    return b.take();
 }
-`, expected: []string{"[] [] true true", "[Zg==] [Zg] true true", "[Zm8=] [Zm8] true true", "[Zm9v] [Zm9v] true true", "[Zm9vYg==] [Zm9vYg] true true", "[Zm9vYmE=] [Zm9vYmE] true true", "[Zm9vYmFy] [Zm9vYmFy] true true", "+//+ -__-", "true true true true true true"}},
+
+func decoded(base64.Alphabet alpha, string text) !string {
+    strings.Builder b;
+    base64.decode(alpha, &b, text)!;
+    return b.take();
+}
+
+func main() !{
+    [7]string words = .{"", "f", "fo", "foo", "foob", "fooba", "foobar"};
+    for w in words {
+        let s = encoded(base64.standard, w)!;
+        let u = encoded(base64.url, w)!;
+        let back = decoded(base64.standard, s)!;
+        let backu = decoded(base64.url, u)!;
+        fmt.println("[{s}] [{u}] {back == w} {backu == w}");
+        mem.free(mem.heap, s); mem.free(mem.heap, u); mem.free(mem.heap, back); mem.free(mem.heap, backu);
+    }
+    let x = encoded(base64.standard, "\xfb\xff\xfe")!;
+    let y = encoded(base64.url, "\xfb\xff\xfe")!;
+    fmt.println("{x} {y}");
+    mem.free(mem.heap, x); mem.free(mem.heap, y);
+    io.FixedWriter w = io.fixedWriter([8]byte{});
+    let _, e1 = base64.decode(base64.standard, &w, "TWE");
+    let _, e2 = base64.decode(base64.standard, &w, "TW!=");
+    let _, e3 = base64.decode(base64.url, &w, "TWE=");
+    let _, e4 = base64.decode(base64.url, &w, "T");
+    io.FixedWriter small = io.fixedWriter([1]byte{});
+    let _, e5 = base64.decode(base64.standard, &small, "TWFu");
+    small.reset();
+    let _, e6 = base64.encode(base64.standard, &small, "a");
+    fmt.println("{e1 != null} {e2 != null} {e3 != null} {e4 != null} {e5 != null} {e6 != null}");
+    string t = base64.toString(mem.heap, base64.standard, "Wisp!")!;
+    []byte raw = base64.fromString(mem.heap, base64.standard, t)!;
+    fmt.println("short {t} {string(raw)}");
+    mem.free(mem.heap, t);
+    mem.free(mem.heap, raw);
+}
+`, expected: []string{"[] [] true true", "[Zg==] [Zg] true true", "[Zm8=] [Zm8] true true", "[Zm9v] [Zm9v] true true", "[Zm9vYg==] [Zm9vYg] true true", "[Zm9vYmE=] [Zm9vYmE] true true", "[Zm9vYmFy] [Zm9vYmFy] true true", "+//+ -__-", "true true true true true true", "short V2lzcCE= Wisp!"}},
+	{dir: "io_fixed_writer", src: `import "std/io";
+
+func refused(io.Writer w, string text) bool {
+    io.writeString(w, text) ?? return true;
+    return false;
+}
+
+func main() !{
+    [8]byte store;
+    io.FixedWriter w = io.fixedWriter(store);
+    check(w.len() == 0 && w.text() == "", "starts empty");
+    io.writeString(&w, "abc")!;
+    io.writeByte(&w, 'd')!;
+    check(w.text() == "abcd" && w.len() == 4, "keeps what was written");
+    check(len(w.bytes()) == 4 && w.bytes()[0] == 'a', "bytes is the written part");
+    check(refused(&w, "12345") && w.text() == "abcd", "a write that does not fit is refused whole");
+    io.writeString(&w, "1234")!;
+    check(w.text() == "abcd1234" && w.len() == 8, "the last byte fits");
+    check(refused(&w, "x") && w.len() == 8, "a full writer refuses");
+    w.reset();
+    io.writeChar(&w, 'é')!;
+    check(w.len() == 2 && w.text() == "é", "a char is written as utf-8");
+    check(store[0] == 0xC3, "the bytes go to the buffer of the caller");
+}
+`, expected: []string{"starts empty", "keeps what was written", "bytes is the written part", "a write that does not fit is refused whole", "the last byte fits", "a full writer refuses", "a char is written as utf-8", "the bytes go to the buffer of the caller"}},
+
+	{dir: "encoding_chunks", src: `import "std/encoding/base64";
+import "std/encoding/hex";
+import "std/mem";
+import "std/strings";
+
+func long() string {
+    strings.Builder b;
+    for i in 0..1000 => b.writeChar(char('a' + i % 26)) ?? return "";
+    return b.take();
+}
+
+func main() !{
+    string text = long();
+    check(len(text) == 1000, "the source is long");
+
+    strings.Builder h;
+    let hn = hex.encode(&h, text)!;
+    check(hn == 2000 && h.len() == 2000, "hex of a long text counts its bytes");
+    strings.Builder hb;
+    let hd = hex.decode(&hb, h.text())!;
+    check(hd == 1000 && hb.text() == text, "hex of a long text comes back");
+
+    strings.Builder up;
+    hex.encodeUpper(&up, text)!;
+    strings.Builder ub;
+    hex.decode(&ub, up.text())!;
+    check(ub.text() == text, "uppercase hex of a long text comes back");
+
+    bool every = true;
+    for n in 0..70 {
+        string part = text[..n];
+        strings.Builder e;
+        let en = base64.encode(base64.standard, &e, part)!;
+        strings.Builder d;
+        let dn = base64.decode(base64.standard, &d, e.text())!;
+        if !(en == e.len() && en == base64.encodedLen(base64.standard, n) && dn == n && d.text() == part) => every = false;
+        e.release();
+        d.release();
+    }
+    check(every, "base64 round trip at every size up to 69");
+
+    strings.Builder e;
+    base64.encode(base64.url, &e, text)!;
+    strings.Builder d;
+    let dn = base64.decode(base64.url, &d, e.text())!;
+    check(e.len() == base64.encodedLen(base64.url, 1000) && dn == 1000 && d.text() == text, "url base64 of a long text comes back");
+
+    bool streamed = true;
+    for piece in 1..8 {
+        strings.Builder out;
+        base64.Encoder enc = base64.encoder(base64.standard, &out);
+        strings.Builder hexOut;
+        hex.Encoder henc = hex.encoder(&hexOut);
+        for start in step(0..len(text), piece) {
+            string part = text[start..];
+            if len(part) > piece => part = part[..piece];
+            enc.write([]byte(part))!;
+            henc.write([]byte(part))!;
+        }
+        enc.finish()!;
+
+        strings.Builder whole;
+        base64.encode(base64.standard, &whole, text)!;
+
+        strings.Builder back;
+        base64.Decoder dec = base64.decoder(base64.standard, &back);
+        strings.Builder hexBack;
+        hex.Decoder hdec = hex.decoder(&hexBack);
+        for start in step(0..len(whole.text()), piece) {
+            string part = whole.text()[start..];
+            if len(part) > piece => part = part[..piece];
+            dec.write([]byte(part))!;
+        }
+        for start in step(0..len(hexOut.text()), piece) {
+            string part = hexOut.text()[start..];
+            if len(part) > piece => part = part[..piece];
+            hdec.write([]byte(part))!;
+        }
+        dec.finish()!;
+        hdec.finish()!;
+        if !(out.text() == whole.text() && back.text() == text && hexBack.text() == text && hexOut.len() == 2000) => streamed = false;
+        out.release();
+        hexOut.release();
+        whole.release();
+        back.release();
+        hexBack.release();
+    }
+    check(streamed, "writing in pieces of any size gives the same result");
+
+    strings.Builder hb2 = hex.encodeBuilder(mem.heap, text)!;
+    strings.Builder hb3 = hex.decodeBuilder(mem.heap, hb2.text())!;
+    strings.Builder bb2 = base64.encodeBuilder(mem.heap, base64.url, text)!;
+    strings.Builder bb3 = base64.decodeBuilder(mem.heap, base64.url, bb2.text())!;
+    check(hb2.len() == 2000 && hb3.text() == text && bb3.text() == text, "the builders hold the result");
+
+    strings.Builder none;
+    let _, odd = base64.decode(base64.standard, &none, "TWFuTWE");
+    check(odd != null && none.len() == 0, "a wrong length writes nothing");
+}
+`, expected: []string{"the source is long", "hex of a long text counts its bytes", "hex of a long text comes back", "uppercase hex of a long text comes back", "base64 round trip at every size up to 69", "url base64 of a long text comes back", "writing in pieces of any size gives the same result", "the builders hold the result", "a wrong length writes nothing"}},
+
 	{dir: "encoding_hex", src: `import "std/encoding/hex";
 import "std/fmt";
+import "std/io";
 import "std/mem";
+import "std/strings";
 func main() !{
-	let s = hex.toString(mem.heap, "Hello")!;
-	fmt.println("{s}");
-	let back = hex.fromString(mem.heap, s)!;
-	fmt.println("{string(back)}");
-	[3]byte small;
-	let n = hex.decode(small[..], "48656c")!;
-	fmt.println("{n} {small[0]} {small[2]}");
-	let e = hex.toString(mem.heap, "")!;
-	fmt.println("empty {len(e)}");
-	let up = hex.fromString(mem.heap, "4A4b")!;
-	fmt.println("mixed {up[0]} {up[1]}");
-	let _, e1 = hex.decode(small[..], "abc");
-	fmt.println("odd {e1 != null}");
-	let _, e2 = hex.decode(small[..], "zz");
-	fmt.println("bad {e2 != null}");
-	let _, e3 = hex.decode(small[..], "48656c6c");
-	fmt.println("nospace {e3 != null}");
-	[2]byte tiny;
-	let _, e4 = hex.encode(tiny[..], "ab");
-	fmt.println("encspace {e4 != null}");
-	mem.free(mem.heap, s);
-	mem.free(mem.heap, e);
-	mem.free(mem.heap, back);
-	mem.free(mem.heap, up);
+    strings.Builder b;
+    hex.encode(&b, "Hello")!;
+    string s = b.take();
+    fmt.println("{s}");
+    strings.Builder back;
+    hex.decode(&back, s)!;
+    fmt.println("{back.text()}");
+    [3]byte store;
+    io.FixedWriter small = io.fixedWriter(store);
+    let n = hex.decode(&small, "48656c")!;
+    fmt.println("{n} {store[0]} {store[2]}");
+    strings.Builder e;
+    hex.encode(&e, "")!;
+    fmt.println("empty {e.len()}");
+    strings.Builder up;
+    hex.decode(&up, "4A4b")!;
+    fmt.println("mixed {up.text()[0]} {up.text()[1]}");
+    small.reset();
+    let _, e1 = hex.decode(&small, "abc");
+    fmt.println("odd {e1 != null}");
+    small.reset();
+    let _, e2 = hex.decode(&small, "zz");
+    fmt.println("bad {e2 != null}");
+    small.reset();
+    let _, e3 = hex.decode(&small, "48656c6c");
+    fmt.println("nospace {e3 != null}");
+    io.FixedWriter narrow = io.fixedWriter([2]byte{});
+    let _, e4 = hex.encode(&narrow, "ab");
+    fmt.println("encspace {e4 != null}");
+    string t = hex.toString(mem.heap, "Wisp")!;
+    []byte raw = hex.fromString(mem.heap, t)!;
+    fmt.println("short {t} {string(raw)}");
+    mem.free(mem.heap, t);
+    mem.free(mem.heap, raw);
+    mem.free(mem.heap, s);
+    b.release();
+    back.release();
+    e.release();
+    up.release();
 }
-`, expected: []string{"48656c6c6f", "Hello", "3 72 108", "empty 0", "mixed 74 75", "odd true", "bad true", "nospace true", "encspace true"}},
+`, expected: []string{"48656c6c6f", "Hello", "3 72 108", "empty 0", "mixed 74 75", "odd true", "bad true", "nospace true", "encspace true", "short 57697370 Wisp"}},
 	{dir: "cstring_basic", src: `import "std/fmt";
 import "std/mem";
 import "std/strings";
@@ -14913,7 +15078,7 @@ import "std/strings";
 [1024]byte scratch;
 
 func fm(string format, ...args) string {
-    mem.Fixed room = mem.fixed(scratch[..]);
+    mem.Fixed room = mem.fixed(scratch);
     strings.Builder b = strings.builder(&room);
     let _, err = fmt.format(&b, format, args...);
     if err != null {
@@ -18098,7 +18263,7 @@ import "std/fmt";
 #format
 func sprintf([]byte buf, string format, ...args) !int {
     [2048]byte area;
-    mem.Fixed room = mem.fixed(area[..]);
+    mem.Fixed room = mem.fixed(area);
     strings.Builder b = strings.builder(&room);
     fmt.format(&b, format, args...)!;
     string text = b.text();
@@ -18143,10 +18308,10 @@ func main() {
     check(shape("{\"}\"}{'}'}") == "{}{}", "a brace inside a string or a character of the expression");
     check(count("{sum}{sum}{sum}") == 3 && count("plain") == 0, "one argument for each placeholder");
 
-    check(text(buf[..], "sum={sum} p={p.x} first={xs[0]}") == "sum=3 p=4 first=1", "the values are written by the runtime format");
-    check(text(buf[..], "{sum} + {} = {}", 4, 7) == "3 + 4 = 7", "positional arguments keep their order between expressions");
-    check(text(buf[..], "{sum + p.x} {xs[i] * 10}") == "7 20", "any expression");
-    check(text(buf[..], "{{{sum}}}") == "{3}", "a brace around an expression");
+    check(text(buf, "sum={sum} p={p.x} first={xs[0]}") == "sum=3 p=4 first=1", "the values are written by the runtime format");
+    check(text(buf, "{sum} + {} = {}", 4, 7) == "3 + 4 = 7", "positional arguments keep their order between expressions");
+    check(text(buf, "{sum + p.x} {xs[i] * 10}") == "7 20", "any expression");
+    check(text(buf, "{{{sum}}}") == "{3}", "a brace around an expression");
 }
 `, expected: []string{"an expression takes its spec after the colon", "braces, specs, fields, indexes and positional arguments", "inline expressions and written arguments become one list", "a ternary in parentheses", "a ternary without parentheses, and the spec after it", "escaped braces alone change nothing", "a brace inside a string or a character of the expression", "one argument for each placeholder", "the values are written by the runtime format", "positional arguments keep their order between expressions", "any expression", "a brace around an expression"}},
 	{dir: "error_runtime_message", src: `import "std/errors";
@@ -18182,7 +18347,7 @@ func long() Error {
     for i in 0..300 {
         filler[i] = 'x';
     }
-    return errors.annotate(error(E.Bad), "{}", string(filler[..]));
+    return errors.annotate(error(E.Bad), "{}", string(filler));
 }
 
 func propagate(int n) !int {
@@ -18246,7 +18411,7 @@ struct Cell {
 }
 
 func rowOf(int i) []byte {
-    return rows[i][..];
+    return rows[i];
 }
 
 func main() {
@@ -18299,7 +18464,7 @@ Error nothing;
 #format
 func sprintf([]byte buf, string format, ...args) !int {
     [2048]byte area;
-    mem.Fixed room = mem.fixed(area[..]);
+    mem.Fixed room = mem.fixed(area);
     strings.Builder b = strings.builder(&room);
     fmt.format(&b, format, args...)!;
     string text = b.text();
@@ -18341,7 +18506,7 @@ func main() {
     check(seen == "missing" && plain == "plain failure", "a switch sorts both kinds of error");
 
     [64]byte buf;
-    let n, problem = sprintf(buf[..], "{}", b);
+    let n, problem = sprintf(buf, "{}", b);
     check(problem == null && string(buf[..n]) == "plain failure", "it prints as its message");
 }
 `, expected: []string{"an Error made from a message alone", "it belongs to no enum", "a global error works as a sentinel", "two errors are equal when they are the same record", "a message-only error matches no enum member", "an error global starts as null", "it records where it was raised", "a switch sorts both kinds of error", "it prints as its message"}},
@@ -18353,7 +18518,7 @@ import "std/fmt";
 #format
 func sprintf([]byte buf, string format, ...args) !int {
     [2048]byte area;
-    mem.Fixed room = mem.fixed(area[..]);
+    mem.Fixed room = mem.fixed(area);
     strings.Builder b = strings.builder(&room);
     fmt.format(&b, format, args...)!;
     string text = b.text();
@@ -18376,7 +18541,7 @@ func fileOf(Here at, int unused) string {
 #format
 func note(Here at, string format, ...args) string {
     [64]byte buf;
-    let n, _ = sprintf(buf[..], format, args...);
+    let n, _ = sprintf(buf, format, args...);
     return if at.line > 0 => string(buf[..n]) : "";
 }
 
@@ -18565,7 +18730,7 @@ func main() ! {
     Box box = Box{value: 3};
     check(box.value? == 3, ".? on a field");
     [3]int numbers = .{4, 5, 6};
-    box.items = numbers[..];
+    box.items = numbers;
     check(box.items?[1] == 5, ".? before an index");
 
     check(read(2)!!? == 20, "!! stops on an error and .? on a null, with no parentheses");
@@ -18634,7 +18799,7 @@ func main() {
     bump([]uint32(signed));
     check(signed[0] == 0 && signed[1] == 8 && signed[2] == 10, "a write through the view is seen by the original");
 
-    []int32 whole = signed[..];
+    []int32 whole = signed;
     []uint32 again = []uint32(whole);
     again[2] = 100;
     check(whole[2] == 100, "a slice seen as another slice");
@@ -18716,14 +18881,14 @@ func main() ! {
     check(find(7)![0] == 115, "a result that is not null passes, and is no longer optional");
 
     [4]c_int numbers = .{1, 2, 3, 4};
-    check(sum(numbers[..]) == 10, "a slice is passed to C as a pointer and a length");
+    check(sum(numbers) == 10, "a slice is passed to C as a pointer and a length");
     check(sum(numbers[1..3]) == 5, "a part of an array");
     []c_int none = numbers[2..2];
     check(sum(none) == 0, "an empty slice has length zero");
     [5]byte bytes;
     fill(bytes[1..4], 9);
     check(bytes[0] == 0 && bytes[1] == 9 && bytes[3] == 9 && bytes[4] == 0, "C writes through the pointer of a slice");
-    check(dot(numbers[..], numbers[0..2]) == 5, "two slices in one call");
+    check(dot(numbers, numbers[0..2]) == 5, "two slices in one call");
 
     check(status(0)! == 0, "zero is no error");
     let _, busy = status(5);
@@ -19487,7 +19652,7 @@ func differ(string got, string want) int {
 
 func main() {
     [4096]byte store;
-    mem.Fixed room = mem.fixed(store[..]);
+    mem.Fixed room = mem.fixed(store);
     strings.Builder b = strings.builder(&room);
     int shortBad;
     int fixedBad;
@@ -19567,7 +19732,7 @@ import "std/math";
 #format
 func sprintf([]byte buf, string format, ...args) !int {
     [2048]byte area;
-    mem.Fixed room = mem.fixed(area[..]);
+    mem.Fixed room = mem.fixed(area);
     strings.Builder b = strings.builder(&room);
     fmt.format(&b, format, args...)!;
     string text = b.text();
@@ -19591,413 +19756,413 @@ func main() {
     [1400]byte buf;
     int bad;
     int single;
-    bad += differ(render(buf[..], "[{}]", 1.0), "[1]");
-    bad += differ(render(buf[..], "[{}]", -1.0), "[-1]");
-    bad += differ(render(buf[..], "[{}]", 0.5), "[0.5]");
-    bad += differ(render(buf[..], "[{}]", 0.1), "[0.1]");
-    bad += differ(render(buf[..], "[{}]", -0.1), "[-0.1]");
-    bad += differ(render(buf[..], "[{}]", 123456.789), "[123456.789]");
-    bad += differ(render(buf[..], "[{}]", -2.5), "[-2.5]");
-    bad += differ(render(buf[..], "[{}]", 1e+21), "[1e+21]");
-    bad += differ(render(buf[..], "[{}]", 1e-07), "[1e-07]");
-    bad += differ(render(buf[..], "[{}]", 5e-324), "[5e-324]");
-    bad += differ(render(buf[..], "[{}]", 1.7976931348623157e+308), "[1.7976931348623157e+308]");
-    bad += differ(render(buf[..], "[{}]", 0.0), "[0]");
-    bad += differ(render(buf[..], "[{}]", -0.0), "[-0]");
-    bad += differ(render(buf[..], "[{}]", 100.0), "[100]");
-    bad += differ(render(buf[..], "[{}]", 0.000123), "[0.000123]");
-    bad += differ(render(buf[..], "[{}]", 3.14159), "[3.14159]");
-    bad += differ(render(buf[..], "[{}]", 9.995), "[9.995]");
-    bad += differ(render(buf[..], "[{}]", 0.375), "[0.375]");
-    bad += differ(render(buf[..], "[{}]", 1e+20), "[100000000000000000000]");
-    bad += differ(render(buf[..], "[{}]", 1e-05), "[0.00001]");
-    bad += differ(render(buf[..], "[{}]", 99.5), "[99.5]");
-    bad += differ(render(buf[..], "[{}]", math.nan()), "[NaN]");
-    bad += differ(render(buf[..], "[{}]", math.inf(1)), "[inf]");
-    bad += differ(render(buf[..], "[{}]", math.inf(-1)), "[-inf]");
-    bad += differ(render(buf[..], "[{:.3}]", 1.0), "[1.000]");
-    bad += differ(render(buf[..], "[{:.3}]", -1.0), "[-1.000]");
-    bad += differ(render(buf[..], "[{:.3}]", 0.5), "[0.500]");
-    bad += differ(render(buf[..], "[{:.3}]", 0.1), "[0.100]");
-    bad += differ(render(buf[..], "[{:.3}]", -0.1), "[-0.100]");
-    bad += differ(render(buf[..], "[{:.3}]", 123456.789), "[123456.789]");
-    bad += differ(render(buf[..], "[{:.3}]", -2.5), "[-2.500]");
-    bad += differ(render(buf[..], "[{:.3}]", 1e+21), "[1000000000000000000000.000]");
-    bad += differ(render(buf[..], "[{:.3}]", 1e-07), "[0.000]");
-    bad += differ(render(buf[..], "[{:.3}]", 5e-324), "[0.000]");
-    bad += differ(render(buf[..], "[{:.3}]", 1.7976931348623157e+308), "[179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368.000]");
-    bad += differ(render(buf[..], "[{:.3}]", 0.0), "[0.000]");
-    bad += differ(render(buf[..], "[{:.3}]", -0.0), "[-0.000]");
-    bad += differ(render(buf[..], "[{:.3}]", 100.0), "[100.000]");
-    bad += differ(render(buf[..], "[{:.3}]", 0.000123), "[0.000]");
-    bad += differ(render(buf[..], "[{:.3}]", 3.14159), "[3.142]");
-    bad += differ(render(buf[..], "[{:.3}]", 9.995), "[9.995]");
-    bad += differ(render(buf[..], "[{:.3}]", 0.375), "[0.375]");
-    bad += differ(render(buf[..], "[{:.3}]", 1e+20), "[100000000000000000000.000]");
-    bad += differ(render(buf[..], "[{:.3}]", 1e-05), "[0.000]");
-    bad += differ(render(buf[..], "[{:.3}]", 99.5), "[99.500]");
-    bad += differ(render(buf[..], "[{:.3}]", math.nan()), "[NaN]");
-    bad += differ(render(buf[..], "[{:.3}]", math.inf(1)), "[inf]");
-    bad += differ(render(buf[..], "[{:.3}]", math.inf(-1)), "[-inf]");
-    bad += differ(render(buf[..], "[{:f}]", 1.0), "[1.000000]");
-    bad += differ(render(buf[..], "[{:f}]", -1.0), "[-1.000000]");
-    bad += differ(render(buf[..], "[{:f}]", 0.5), "[0.500000]");
-    bad += differ(render(buf[..], "[{:f}]", 0.1), "[0.100000]");
-    bad += differ(render(buf[..], "[{:f}]", -0.1), "[-0.100000]");
-    bad += differ(render(buf[..], "[{:f}]", 123456.789), "[123456.789000]");
-    bad += differ(render(buf[..], "[{:f}]", -2.5), "[-2.500000]");
-    bad += differ(render(buf[..], "[{:f}]", 1e+21), "[1000000000000000000000.000000]");
-    bad += differ(render(buf[..], "[{:f}]", 1e-07), "[0.000000]");
-    bad += differ(render(buf[..], "[{:f}]", 5e-324), "[0.000000]");
-    bad += differ(render(buf[..], "[{:f}]", 1.7976931348623157e+308), "[179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368.000000]");
-    bad += differ(render(buf[..], "[{:f}]", 0.0), "[0.000000]");
-    bad += differ(render(buf[..], "[{:f}]", -0.0), "[-0.000000]");
-    bad += differ(render(buf[..], "[{:f}]", 100.0), "[100.000000]");
-    bad += differ(render(buf[..], "[{:f}]", 0.000123), "[0.000123]");
-    bad += differ(render(buf[..], "[{:f}]", 3.14159), "[3.141590]");
-    bad += differ(render(buf[..], "[{:f}]", 9.995), "[9.995000]");
-    bad += differ(render(buf[..], "[{:f}]", 0.375), "[0.375000]");
-    bad += differ(render(buf[..], "[{:f}]", 1e+20), "[100000000000000000000.000000]");
-    bad += differ(render(buf[..], "[{:f}]", 1e-05), "[0.000010]");
-    bad += differ(render(buf[..], "[{:f}]", 99.5), "[99.500000]");
-    bad += differ(render(buf[..], "[{:f}]", math.nan()), "[NaN]");
-    bad += differ(render(buf[..], "[{:f}]", math.inf(1)), "[inf]");
-    bad += differ(render(buf[..], "[{:f}]", math.inf(-1)), "[-inf]");
-    bad += differ(render(buf[..], "[{:.2f}]", 1.0), "[1.00]");
-    bad += differ(render(buf[..], "[{:.2f}]", -1.0), "[-1.00]");
-    bad += differ(render(buf[..], "[{:.2f}]", 0.5), "[0.50]");
-    bad += differ(render(buf[..], "[{:.2f}]", 0.1), "[0.10]");
-    bad += differ(render(buf[..], "[{:.2f}]", -0.1), "[-0.10]");
-    bad += differ(render(buf[..], "[{:.2f}]", 123456.789), "[123456.79]");
-    bad += differ(render(buf[..], "[{:.2f}]", -2.5), "[-2.50]");
-    bad += differ(render(buf[..], "[{:.2f}]", 1e+21), "[1000000000000000000000.00]");
-    bad += differ(render(buf[..], "[{:.2f}]", 1e-07), "[0.00]");
-    bad += differ(render(buf[..], "[{:.2f}]", 5e-324), "[0.00]");
-    bad += differ(render(buf[..], "[{:.2f}]", 1.7976931348623157e+308), "[179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368.00]");
-    bad += differ(render(buf[..], "[{:.2f}]", 0.0), "[0.00]");
-    bad += differ(render(buf[..], "[{:.2f}]", -0.0), "[-0.00]");
-    bad += differ(render(buf[..], "[{:.2f}]", 100.0), "[100.00]");
-    bad += differ(render(buf[..], "[{:.2f}]", 0.000123), "[0.00]");
-    bad += differ(render(buf[..], "[{:.2f}]", 3.14159), "[3.14]");
-    bad += differ(render(buf[..], "[{:.2f}]", 9.995), "[9.99]");
-    bad += differ(render(buf[..], "[{:.2f}]", 0.375), "[0.38]");
-    bad += differ(render(buf[..], "[{:.2f}]", 1e+20), "[100000000000000000000.00]");
-    bad += differ(render(buf[..], "[{:.2f}]", 1e-05), "[0.00]");
-    bad += differ(render(buf[..], "[{:.2f}]", 99.5), "[99.50]");
-    bad += differ(render(buf[..], "[{:.2f}]", math.nan()), "[NaN]");
-    bad += differ(render(buf[..], "[{:.2f}]", math.inf(1)), "[inf]");
-    bad += differ(render(buf[..], "[{:.2f}]", math.inf(-1)), "[-inf]");
-    bad += differ(render(buf[..], "[{:e}]", 1.0), "[1.000000e+00]");
-    bad += differ(render(buf[..], "[{:e}]", -1.0), "[-1.000000e+00]");
-    bad += differ(render(buf[..], "[{:e}]", 0.5), "[5.000000e-01]");
-    bad += differ(render(buf[..], "[{:e}]", 0.1), "[1.000000e-01]");
-    bad += differ(render(buf[..], "[{:e}]", -0.1), "[-1.000000e-01]");
-    bad += differ(render(buf[..], "[{:e}]", 123456.789), "[1.234568e+05]");
-    bad += differ(render(buf[..], "[{:e}]", -2.5), "[-2.500000e+00]");
-    bad += differ(render(buf[..], "[{:e}]", 1e+21), "[1.000000e+21]");
-    bad += differ(render(buf[..], "[{:e}]", 1e-07), "[1.000000e-07]");
-    bad += differ(render(buf[..], "[{:e}]", 5e-324), "[4.940656e-324]");
-    bad += differ(render(buf[..], "[{:e}]", 1.7976931348623157e+308), "[1.797693e+308]");
-    bad += differ(render(buf[..], "[{:e}]", 0.0), "[0.000000e+00]");
-    bad += differ(render(buf[..], "[{:e}]", -0.0), "[-0.000000e+00]");
-    bad += differ(render(buf[..], "[{:e}]", 100.0), "[1.000000e+02]");
-    bad += differ(render(buf[..], "[{:e}]", 0.000123), "[1.230000e-04]");
-    bad += differ(render(buf[..], "[{:e}]", 3.14159), "[3.141590e+00]");
-    bad += differ(render(buf[..], "[{:e}]", 9.995), "[9.995000e+00]");
-    bad += differ(render(buf[..], "[{:e}]", 0.375), "[3.750000e-01]");
-    bad += differ(render(buf[..], "[{:e}]", 1e+20), "[1.000000e+20]");
-    bad += differ(render(buf[..], "[{:e}]", 1e-05), "[1.000000e-05]");
-    bad += differ(render(buf[..], "[{:e}]", 99.5), "[9.950000e+01]");
-    bad += differ(render(buf[..], "[{:e}]", math.nan()), "[NaN]");
-    bad += differ(render(buf[..], "[{:e}]", math.inf(1)), "[inf]");
-    bad += differ(render(buf[..], "[{:e}]", math.inf(-1)), "[-inf]");
-    bad += differ(render(buf[..], "[{:.3e}]", 1.0), "[1.000e+00]");
-    bad += differ(render(buf[..], "[{:.3e}]", -1.0), "[-1.000e+00]");
-    bad += differ(render(buf[..], "[{:.3e}]", 0.5), "[5.000e-01]");
-    bad += differ(render(buf[..], "[{:.3e}]", 0.1), "[1.000e-01]");
-    bad += differ(render(buf[..], "[{:.3e}]", -0.1), "[-1.000e-01]");
-    bad += differ(render(buf[..], "[{:.3e}]", 123456.789), "[1.235e+05]");
-    bad += differ(render(buf[..], "[{:.3e}]", -2.5), "[-2.500e+00]");
-    bad += differ(render(buf[..], "[{:.3e}]", 1e+21), "[1.000e+21]");
-    bad += differ(render(buf[..], "[{:.3e}]", 1e-07), "[1.000e-07]");
-    bad += differ(render(buf[..], "[{:.3e}]", 5e-324), "[4.941e-324]");
-    bad += differ(render(buf[..], "[{:.3e}]", 1.7976931348623157e+308), "[1.798e+308]");
-    bad += differ(render(buf[..], "[{:.3e}]", 0.0), "[0.000e+00]");
-    bad += differ(render(buf[..], "[{:.3e}]", -0.0), "[-0.000e+00]");
-    bad += differ(render(buf[..], "[{:.3e}]", 100.0), "[1.000e+02]");
-    bad += differ(render(buf[..], "[{:.3e}]", 0.000123), "[1.230e-04]");
-    bad += differ(render(buf[..], "[{:.3e}]", 3.14159), "[3.142e+00]");
-    bad += differ(render(buf[..], "[{:.3e}]", 9.995), "[9.995e+00]");
-    bad += differ(render(buf[..], "[{:.3e}]", 0.375), "[3.750e-01]");
-    bad += differ(render(buf[..], "[{:.3e}]", 1e+20), "[1.000e+20]");
-    bad += differ(render(buf[..], "[{:.3e}]", 1e-05), "[1.000e-05]");
-    bad += differ(render(buf[..], "[{:.3e}]", 99.5), "[9.950e+01]");
-    bad += differ(render(buf[..], "[{:.3e}]", math.nan()), "[NaN]");
-    bad += differ(render(buf[..], "[{:.3e}]", math.inf(1)), "[inf]");
-    bad += differ(render(buf[..], "[{:.3e}]", math.inf(-1)), "[-inf]");
-    bad += differ(render(buf[..], "[{:.2E}]", 1.0), "[1.00E+00]");
-    bad += differ(render(buf[..], "[{:.2E}]", -1.0), "[-1.00E+00]");
-    bad += differ(render(buf[..], "[{:.2E}]", 0.5), "[5.00E-01]");
-    bad += differ(render(buf[..], "[{:.2E}]", 0.1), "[1.00E-01]");
-    bad += differ(render(buf[..], "[{:.2E}]", -0.1), "[-1.00E-01]");
-    bad += differ(render(buf[..], "[{:.2E}]", 123456.789), "[1.23E+05]");
-    bad += differ(render(buf[..], "[{:.2E}]", -2.5), "[-2.50E+00]");
-    bad += differ(render(buf[..], "[{:.2E}]", 1e+21), "[1.00E+21]");
-    bad += differ(render(buf[..], "[{:.2E}]", 1e-07), "[1.00E-07]");
-    bad += differ(render(buf[..], "[{:.2E}]", 5e-324), "[4.94E-324]");
-    bad += differ(render(buf[..], "[{:.2E}]", 1.7976931348623157e+308), "[1.80E+308]");
-    bad += differ(render(buf[..], "[{:.2E}]", 0.0), "[0.00E+00]");
-    bad += differ(render(buf[..], "[{:.2E}]", -0.0), "[-0.00E+00]");
-    bad += differ(render(buf[..], "[{:.2E}]", 100.0), "[1.00E+02]");
-    bad += differ(render(buf[..], "[{:.2E}]", 0.000123), "[1.23E-04]");
-    bad += differ(render(buf[..], "[{:.2E}]", 3.14159), "[3.14E+00]");
-    bad += differ(render(buf[..], "[{:.2E}]", 9.995), "[9.99E+00]");
-    bad += differ(render(buf[..], "[{:.2E}]", 0.375), "[3.75E-01]");
-    bad += differ(render(buf[..], "[{:.2E}]", 1e+20), "[1.00E+20]");
-    bad += differ(render(buf[..], "[{:.2E}]", 1e-05), "[1.00E-05]");
-    bad += differ(render(buf[..], "[{:.2E}]", 99.5), "[9.95E+01]");
-    bad += differ(render(buf[..], "[{:.2E}]", math.nan()), "[NaN]");
-    bad += differ(render(buf[..], "[{:.2E}]", math.inf(1)), "[inf]");
-    bad += differ(render(buf[..], "[{:.2E}]", math.inf(-1)), "[-inf]");
-    bad += differ(render(buf[..], "[{:10}]", 1.0), "[         1]");
-    bad += differ(render(buf[..], "[{:10}]", -1.0), "[        -1]");
-    bad += differ(render(buf[..], "[{:10}]", 0.5), "[       0.5]");
-    bad += differ(render(buf[..], "[{:10}]", 0.1), "[       0.1]");
-    bad += differ(render(buf[..], "[{:10}]", -0.1), "[      -0.1]");
-    bad += differ(render(buf[..], "[{:10}]", 123456.789), "[123456.789]");
-    bad += differ(render(buf[..], "[{:10}]", -2.5), "[      -2.5]");
-    bad += differ(render(buf[..], "[{:10}]", 1e+21), "[     1e+21]");
-    bad += differ(render(buf[..], "[{:10}]", 1e-07), "[     1e-07]");
-    bad += differ(render(buf[..], "[{:10}]", 5e-324), "[    5e-324]");
-    bad += differ(render(buf[..], "[{:10}]", 1.7976931348623157e+308), "[1.7976931348623157e+308]");
-    bad += differ(render(buf[..], "[{:10}]", 0.0), "[         0]");
-    bad += differ(render(buf[..], "[{:10}]", -0.0), "[        -0]");
-    bad += differ(render(buf[..], "[{:10}]", 100.0), "[       100]");
-    bad += differ(render(buf[..], "[{:10}]", 0.000123), "[  0.000123]");
-    bad += differ(render(buf[..], "[{:10}]", 3.14159), "[   3.14159]");
-    bad += differ(render(buf[..], "[{:10}]", 9.995), "[     9.995]");
-    bad += differ(render(buf[..], "[{:10}]", 0.375), "[     0.375]");
-    bad += differ(render(buf[..], "[{:10}]", 1e+20), "[100000000000000000000]");
-    bad += differ(render(buf[..], "[{:10}]", 1e-05), "[   0.00001]");
-    bad += differ(render(buf[..], "[{:10}]", 99.5), "[      99.5]");
-    bad += differ(render(buf[..], "[{:10}]", math.nan()), "[       NaN]");
-    bad += differ(render(buf[..], "[{:10}]", math.inf(1)), "[       inf]");
-    bad += differ(render(buf[..], "[{:10}]", math.inf(-1)), "[      -inf]");
-    bad += differ(render(buf[..], "[{:<10}]", 1.0), "[1         ]");
-    bad += differ(render(buf[..], "[{:<10}]", -1.0), "[-1        ]");
-    bad += differ(render(buf[..], "[{:<10}]", 0.5), "[0.5       ]");
-    bad += differ(render(buf[..], "[{:<10}]", 0.1), "[0.1       ]");
-    bad += differ(render(buf[..], "[{:<10}]", -0.1), "[-0.1      ]");
-    bad += differ(render(buf[..], "[{:<10}]", 123456.789), "[123456.789]");
-    bad += differ(render(buf[..], "[{:<10}]", -2.5), "[-2.5      ]");
-    bad += differ(render(buf[..], "[{:<10}]", 1e+21), "[1e+21     ]");
-    bad += differ(render(buf[..], "[{:<10}]", 1e-07), "[1e-07     ]");
-    bad += differ(render(buf[..], "[{:<10}]", 5e-324), "[5e-324    ]");
-    bad += differ(render(buf[..], "[{:<10}]", 1.7976931348623157e+308), "[1.7976931348623157e+308]");
-    bad += differ(render(buf[..], "[{:<10}]", 0.0), "[0         ]");
-    bad += differ(render(buf[..], "[{:<10}]", -0.0), "[-0        ]");
-    bad += differ(render(buf[..], "[{:<10}]", 100.0), "[100       ]");
-    bad += differ(render(buf[..], "[{:<10}]", 0.000123), "[0.000123  ]");
-    bad += differ(render(buf[..], "[{:<10}]", 3.14159), "[3.14159   ]");
-    bad += differ(render(buf[..], "[{:<10}]", 9.995), "[9.995     ]");
-    bad += differ(render(buf[..], "[{:<10}]", 0.375), "[0.375     ]");
-    bad += differ(render(buf[..], "[{:<10}]", 1e+20), "[100000000000000000000]");
-    bad += differ(render(buf[..], "[{:<10}]", 1e-05), "[0.00001   ]");
-    bad += differ(render(buf[..], "[{:<10}]", 99.5), "[99.5      ]");
-    bad += differ(render(buf[..], "[{:<10}]", math.nan()), "[NaN       ]");
-    bad += differ(render(buf[..], "[{:<10}]", math.inf(1)), "[inf       ]");
-    bad += differ(render(buf[..], "[{:<10}]", math.inf(-1)), "[-inf      ]");
-    bad += differ(render(buf[..], "[{:^12.2f}]", 1.0), "[    1.00    ]");
-    bad += differ(render(buf[..], "[{:^12.2f}]", -1.0), "[   -1.00    ]");
-    bad += differ(render(buf[..], "[{:^12.2f}]", 0.5), "[    0.50    ]");
-    bad += differ(render(buf[..], "[{:^12.2f}]", 0.1), "[    0.10    ]");
-    bad += differ(render(buf[..], "[{:^12.2f}]", -0.1), "[   -0.10    ]");
-    bad += differ(render(buf[..], "[{:^12.2f}]", 123456.789), "[ 123456.79  ]");
-    bad += differ(render(buf[..], "[{:^12.2f}]", -2.5), "[   -2.50    ]");
-    bad += differ(render(buf[..], "[{:^12.2f}]", 1e+21), "[1000000000000000000000.00]");
-    bad += differ(render(buf[..], "[{:^12.2f}]", 1e-07), "[    0.00    ]");
-    bad += differ(render(buf[..], "[{:^12.2f}]", 5e-324), "[    0.00    ]");
-    bad += differ(render(buf[..], "[{:^12.2f}]", 1.7976931348623157e+308), "[179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368.00]");
-    bad += differ(render(buf[..], "[{:^12.2f}]", 0.0), "[    0.00    ]");
-    bad += differ(render(buf[..], "[{:^12.2f}]", -0.0), "[   -0.00    ]");
-    bad += differ(render(buf[..], "[{:^12.2f}]", 100.0), "[   100.00   ]");
-    bad += differ(render(buf[..], "[{:^12.2f}]", 0.000123), "[    0.00    ]");
-    bad += differ(render(buf[..], "[{:^12.2f}]", 3.14159), "[    3.14    ]");
-    bad += differ(render(buf[..], "[{:^12.2f}]", 9.995), "[    9.99    ]");
-    bad += differ(render(buf[..], "[{:^12.2f}]", 0.375), "[    0.38    ]");
-    bad += differ(render(buf[..], "[{:^12.2f}]", 1e+20), "[100000000000000000000.00]");
-    bad += differ(render(buf[..], "[{:^12.2f}]", 1e-05), "[    0.00    ]");
-    bad += differ(render(buf[..], "[{:^12.2f}]", 99.5), "[   99.50    ]");
-    bad += differ(render(buf[..], "[{:^12.2f}]", math.nan()), "[    NaN     ]");
-    bad += differ(render(buf[..], "[{:^12.2f}]", math.inf(1)), "[    inf     ]");
-    bad += differ(render(buf[..], "[{:^12.2f}]", math.inf(-1)), "[    -inf    ]");
-    bad += differ(render(buf[..], "[{:*>12.3f}]", 1.0), "[*******1.000]");
-    bad += differ(render(buf[..], "[{:*>12.3f}]", -1.0), "[******-1.000]");
-    bad += differ(render(buf[..], "[{:*>12.3f}]", 0.5), "[*******0.500]");
-    bad += differ(render(buf[..], "[{:*>12.3f}]", 0.1), "[*******0.100]");
-    bad += differ(render(buf[..], "[{:*>12.3f}]", -0.1), "[******-0.100]");
-    bad += differ(render(buf[..], "[{:*>12.3f}]", 123456.789), "[**123456.789]");
-    bad += differ(render(buf[..], "[{:*>12.3f}]", -2.5), "[******-2.500]");
-    bad += differ(render(buf[..], "[{:*>12.3f}]", 1e+21), "[1000000000000000000000.000]");
-    bad += differ(render(buf[..], "[{:*>12.3f}]", 1e-07), "[*******0.000]");
-    bad += differ(render(buf[..], "[{:*>12.3f}]", 5e-324), "[*******0.000]");
-    bad += differ(render(buf[..], "[{:*>12.3f}]", 1.7976931348623157e+308), "[179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368.000]");
-    bad += differ(render(buf[..], "[{:*>12.3f}]", 0.0), "[*******0.000]");
-    bad += differ(render(buf[..], "[{:*>12.3f}]", -0.0), "[******-0.000]");
-    bad += differ(render(buf[..], "[{:*>12.3f}]", 100.0), "[*****100.000]");
-    bad += differ(render(buf[..], "[{:*>12.3f}]", 0.000123), "[*******0.000]");
-    bad += differ(render(buf[..], "[{:*>12.3f}]", 3.14159), "[*******3.142]");
-    bad += differ(render(buf[..], "[{:*>12.3f}]", 9.995), "[*******9.995]");
-    bad += differ(render(buf[..], "[{:*>12.3f}]", 0.375), "[*******0.375]");
-    bad += differ(render(buf[..], "[{:*>12.3f}]", 1e+20), "[100000000000000000000.000]");
-    bad += differ(render(buf[..], "[{:*>12.3f}]", 1e-05), "[*******0.000]");
-    bad += differ(render(buf[..], "[{:*>12.3f}]", 99.5), "[******99.500]");
-    bad += differ(render(buf[..], "[{:*>12.3f}]", math.nan()), "[*********NaN]");
-    bad += differ(render(buf[..], "[{:*>12.3f}]", math.inf(1)), "[*********inf]");
-    bad += differ(render(buf[..], "[{:*>12.3f}]", math.inf(-1)), "[********-inf]");
-    bad += differ(render(buf[..], "[{:010.3f}]", 1.0), "[000001.000]");
-    bad += differ(render(buf[..], "[{:010.3f}]", -1.0), "[-00001.000]");
-    bad += differ(render(buf[..], "[{:010.3f}]", 0.5), "[000000.500]");
-    bad += differ(render(buf[..], "[{:010.3f}]", 0.1), "[000000.100]");
-    bad += differ(render(buf[..], "[{:010.3f}]", -0.1), "[-00000.100]");
-    bad += differ(render(buf[..], "[{:010.3f}]", 123456.789), "[123456.789]");
-    bad += differ(render(buf[..], "[{:010.3f}]", -2.5), "[-00002.500]");
-    bad += differ(render(buf[..], "[{:010.3f}]", 1e+21), "[1000000000000000000000.000]");
-    bad += differ(render(buf[..], "[{:010.3f}]", 1e-07), "[000000.000]");
-    bad += differ(render(buf[..], "[{:010.3f}]", 5e-324), "[000000.000]");
-    bad += differ(render(buf[..], "[{:010.3f}]", 1.7976931348623157e+308), "[179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368.000]");
-    bad += differ(render(buf[..], "[{:010.3f}]", 0.0), "[000000.000]");
-    bad += differ(render(buf[..], "[{:010.3f}]", -0.0), "[-00000.000]");
-    bad += differ(render(buf[..], "[{:010.3f}]", 100.0), "[000100.000]");
-    bad += differ(render(buf[..], "[{:010.3f}]", 0.000123), "[000000.000]");
-    bad += differ(render(buf[..], "[{:010.3f}]", 3.14159), "[000003.142]");
-    bad += differ(render(buf[..], "[{:010.3f}]", 9.995), "[000009.995]");
-    bad += differ(render(buf[..], "[{:010.3f}]", 0.375), "[000000.375]");
-    bad += differ(render(buf[..], "[{:010.3f}]", 1e+20), "[100000000000000000000.000]");
-    bad += differ(render(buf[..], "[{:010.3f}]", 1e-05), "[000000.000]");
-    bad += differ(render(buf[..], "[{:010.3f}]", 99.5), "[000099.500]");
-    bad += differ(render(buf[..], "[{:010.3f}]", math.nan()), "[       NaN]");
-    bad += differ(render(buf[..], "[{:010.3f}]", math.inf(1)), "[       inf]");
-    bad += differ(render(buf[..], "[{:010.3f}]", math.inf(-1)), "[      -inf]");
-    bad += differ(render(buf[..], "[{:010}]", 1.0), "[0000000001]");
-    bad += differ(render(buf[..], "[{:010}]", -1.0), "[-000000001]");
-    bad += differ(render(buf[..], "[{:010}]", 0.5), "[00000000.5]");
-    bad += differ(render(buf[..], "[{:010}]", 0.1), "[00000000.1]");
-    bad += differ(render(buf[..], "[{:010}]", -0.1), "[-0000000.1]");
-    bad += differ(render(buf[..], "[{:010}]", 123456.789), "[123456.789]");
-    bad += differ(render(buf[..], "[{:010}]", -2.5), "[-0000002.5]");
-    bad += differ(render(buf[..], "[{:010}]", 1e+21), "[000001e+21]");
-    bad += differ(render(buf[..], "[{:010}]", 1e-07), "[000001e-07]");
-    bad += differ(render(buf[..], "[{:010}]", 5e-324), "[00005e-324]");
-    bad += differ(render(buf[..], "[{:010}]", 1.7976931348623157e+308), "[1.7976931348623157e+308]");
-    bad += differ(render(buf[..], "[{:010}]", 0.0), "[0000000000]");
-    bad += differ(render(buf[..], "[{:010}]", -0.0), "[-000000000]");
-    bad += differ(render(buf[..], "[{:010}]", 100.0), "[0000000100]");
-    bad += differ(render(buf[..], "[{:010}]", 0.000123), "[000.000123]");
-    bad += differ(render(buf[..], "[{:010}]", 3.14159), "[0003.14159]");
-    bad += differ(render(buf[..], "[{:010}]", 9.995), "[000009.995]");
-    bad += differ(render(buf[..], "[{:010}]", 0.375), "[000000.375]");
-    bad += differ(render(buf[..], "[{:010}]", 1e+20), "[100000000000000000000]");
-    bad += differ(render(buf[..], "[{:010}]", 1e-05), "[0000.00001]");
-    bad += differ(render(buf[..], "[{:010}]", 99.5), "[00000099.5]");
-    bad += differ(render(buf[..], "[{:010}]", math.nan()), "[       NaN]");
-    bad += differ(render(buf[..], "[{:010}]", math.inf(1)), "[       inf]");
-    bad += differ(render(buf[..], "[{:010}]", math.inf(-1)), "[      -inf]");
-    bad += differ(render(buf[..], "[{:014.2e}]", 1.0), "[0000001.00e+00]");
-    bad += differ(render(buf[..], "[{:014.2e}]", -1.0), "[-000001.00e+00]");
-    bad += differ(render(buf[..], "[{:014.2e}]", 0.5), "[0000005.00e-01]");
-    bad += differ(render(buf[..], "[{:014.2e}]", 0.1), "[0000001.00e-01]");
-    bad += differ(render(buf[..], "[{:014.2e}]", -0.1), "[-000001.00e-01]");
-    bad += differ(render(buf[..], "[{:014.2e}]", 123456.789), "[0000001.23e+05]");
-    bad += differ(render(buf[..], "[{:014.2e}]", -2.5), "[-000002.50e+00]");
-    bad += differ(render(buf[..], "[{:014.2e}]", 1e+21), "[0000001.00e+21]");
-    bad += differ(render(buf[..], "[{:014.2e}]", 1e-07), "[0000001.00e-07]");
-    bad += differ(render(buf[..], "[{:014.2e}]", 5e-324), "[000004.94e-324]");
-    bad += differ(render(buf[..], "[{:014.2e}]", 1.7976931348623157e+308), "[000001.80e+308]");
-    bad += differ(render(buf[..], "[{:014.2e}]", 0.0), "[0000000.00e+00]");
-    bad += differ(render(buf[..], "[{:014.2e}]", -0.0), "[-000000.00e+00]");
-    bad += differ(render(buf[..], "[{:014.2e}]", 100.0), "[0000001.00e+02]");
-    bad += differ(render(buf[..], "[{:014.2e}]", 0.000123), "[0000001.23e-04]");
-    bad += differ(render(buf[..], "[{:014.2e}]", 3.14159), "[0000003.14e+00]");
-    bad += differ(render(buf[..], "[{:014.2e}]", 9.995), "[0000009.99e+00]");
-    bad += differ(render(buf[..], "[{:014.2e}]", 0.375), "[0000003.75e-01]");
-    bad += differ(render(buf[..], "[{:014.2e}]", 1e+20), "[0000001.00e+20]");
-    bad += differ(render(buf[..], "[{:014.2e}]", 1e-05), "[0000001.00e-05]");
-    bad += differ(render(buf[..], "[{:014.2e}]", 99.5), "[0000009.95e+01]");
-    bad += differ(render(buf[..], "[{:014.2e}]", math.nan()), "[           NaN]");
-    bad += differ(render(buf[..], "[{:014.2e}]", math.inf(1)), "[           inf]");
-    bad += differ(render(buf[..], "[{:014.2e}]", math.inf(-1)), "[          -inf]");
-    bad += differ(render(buf[..], "[{:-<9.1f}]", 1.0), "[1.0------]");
-    bad += differ(render(buf[..], "[{:-<9.1f}]", -1.0), "[-1.0-----]");
-    bad += differ(render(buf[..], "[{:-<9.1f}]", 0.5), "[0.5------]");
-    bad += differ(render(buf[..], "[{:-<9.1f}]", 0.1), "[0.1------]");
-    bad += differ(render(buf[..], "[{:-<9.1f}]", -0.1), "[-0.1-----]");
-    bad += differ(render(buf[..], "[{:-<9.1f}]", 123456.789), "[123456.8-]");
-    bad += differ(render(buf[..], "[{:-<9.1f}]", -2.5), "[-2.5-----]");
-    bad += differ(render(buf[..], "[{:-<9.1f}]", 1e+21), "[1000000000000000000000.0]");
-    bad += differ(render(buf[..], "[{:-<9.1f}]", 1e-07), "[0.0------]");
-    bad += differ(render(buf[..], "[{:-<9.1f}]", 5e-324), "[0.0------]");
-    bad += differ(render(buf[..], "[{:-<9.1f}]", 1.7976931348623157e+308), "[179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368.0]");
-    bad += differ(render(buf[..], "[{:-<9.1f}]", 0.0), "[0.0------]");
-    bad += differ(render(buf[..], "[{:-<9.1f}]", -0.0), "[-0.0-----]");
-    bad += differ(render(buf[..], "[{:-<9.1f}]", 100.0), "[100.0----]");
-    bad += differ(render(buf[..], "[{:-<9.1f}]", 0.000123), "[0.0------]");
-    bad += differ(render(buf[..], "[{:-<9.1f}]", 3.14159), "[3.1------]");
-    bad += differ(render(buf[..], "[{:-<9.1f}]", 9.995), "[10.0-----]");
-    bad += differ(render(buf[..], "[{:-<9.1f}]", 0.375), "[0.4------]");
-    bad += differ(render(buf[..], "[{:-<9.1f}]", 1e+20), "[100000000000000000000.0]");
-    bad += differ(render(buf[..], "[{:-<9.1f}]", 1e-05), "[0.0------]");
-    bad += differ(render(buf[..], "[{:-<9.1f}]", 99.5), "[99.5-----]");
-    bad += differ(render(buf[..], "[{:-<9.1f}]", math.nan()), "[NaN------]");
-    bad += differ(render(buf[..], "[{:-<9.1f}]", math.inf(1)), "[inf------]");
-    bad += differ(render(buf[..], "[{:-<9.1f}]", math.inf(-1)), "[-inf-----]");
-    bad += differ(render(buf[..], "[{:^11e}]", 1.0), "[1.000000e+00]");
-    bad += differ(render(buf[..], "[{:^11e}]", -1.0), "[-1.000000e+00]");
-    bad += differ(render(buf[..], "[{:^11e}]", 0.5), "[5.000000e-01]");
-    bad += differ(render(buf[..], "[{:^11e}]", 0.1), "[1.000000e-01]");
-    bad += differ(render(buf[..], "[{:^11e}]", -0.1), "[-1.000000e-01]");
-    bad += differ(render(buf[..], "[{:^11e}]", 123456.789), "[1.234568e+05]");
-    bad += differ(render(buf[..], "[{:^11e}]", -2.5), "[-2.500000e+00]");
-    bad += differ(render(buf[..], "[{:^11e}]", 1e+21), "[1.000000e+21]");
-    bad += differ(render(buf[..], "[{:^11e}]", 1e-07), "[1.000000e-07]");
-    bad += differ(render(buf[..], "[{:^11e}]", 5e-324), "[4.940656e-324]");
-    bad += differ(render(buf[..], "[{:^11e}]", 1.7976931348623157e+308), "[1.797693e+308]");
-    bad += differ(render(buf[..], "[{:^11e}]", 0.0), "[0.000000e+00]");
-    bad += differ(render(buf[..], "[{:^11e}]", -0.0), "[-0.000000e+00]");
-    bad += differ(render(buf[..], "[{:^11e}]", 100.0), "[1.000000e+02]");
-    bad += differ(render(buf[..], "[{:^11e}]", 0.000123), "[1.230000e-04]");
-    bad += differ(render(buf[..], "[{:^11e}]", 3.14159), "[3.141590e+00]");
-    bad += differ(render(buf[..], "[{:^11e}]", 9.995), "[9.995000e+00]");
-    bad += differ(render(buf[..], "[{:^11e}]", 0.375), "[3.750000e-01]");
-    bad += differ(render(buf[..], "[{:^11e}]", 1e+20), "[1.000000e+20]");
-    bad += differ(render(buf[..], "[{:^11e}]", 1e-05), "[1.000000e-05]");
-    bad += differ(render(buf[..], "[{:^11e}]", 99.5), "[9.950000e+01]");
-    bad += differ(render(buf[..], "[{:^11e}]", math.nan()), "[    NaN    ]");
-    bad += differ(render(buf[..], "[{:^11e}]", math.inf(1)), "[    inf    ]");
-    bad += differ(render(buf[..], "[{:^11e}]", math.inf(-1)), "[   -inf    ]");
-    single += differ(render(buf[..], "{}", singles[0]), "1.1");
-    single += differ(render(buf[..], "{:.2f}", singles[0]), "1.10");
-    single += differ(render(buf[..], "{}", singles[1]), "0.1");
-    single += differ(render(buf[..], "{:.2f}", singles[1]), "0.10");
-    single += differ(render(buf[..], "{}", singles[2]), "2.5");
-    single += differ(render(buf[..], "{:.2f}", singles[2]), "2.50");
-    single += differ(render(buf[..], "{}", singles[3]), "16777216");
-    single += differ(render(buf[..], "{:.2f}", singles[3]), "16777216.00");
-    single += differ(render(buf[..], "{}", singles[4]), "3.4028235e+38");
-    single += differ(render(buf[..], "{:.2f}", singles[4]), "340282346638528859811704183484516925440.00");
-    single += differ(render(buf[..], "{}", singles[5]), "1e-45");
-    single += differ(render(buf[..], "{:.2f}", singles[5]), "0.00");
-    single += differ(render(buf[..], "{}", singles[6]), "0.3");
-    single += differ(render(buf[..], "{:.2f}", singles[6]), "0.30");
-    single += differ(render(buf[..], "{}", singles[7]), "100");
-    single += differ(render(buf[..], "{:.2f}", singles[7]), "100.00");
+    bad += differ(render(buf, "[{}]", 1.0), "[1]");
+    bad += differ(render(buf, "[{}]", -1.0), "[-1]");
+    bad += differ(render(buf, "[{}]", 0.5), "[0.5]");
+    bad += differ(render(buf, "[{}]", 0.1), "[0.1]");
+    bad += differ(render(buf, "[{}]", -0.1), "[-0.1]");
+    bad += differ(render(buf, "[{}]", 123456.789), "[123456.789]");
+    bad += differ(render(buf, "[{}]", -2.5), "[-2.5]");
+    bad += differ(render(buf, "[{}]", 1e+21), "[1e+21]");
+    bad += differ(render(buf, "[{}]", 1e-07), "[1e-07]");
+    bad += differ(render(buf, "[{}]", 5e-324), "[5e-324]");
+    bad += differ(render(buf, "[{}]", 1.7976931348623157e+308), "[1.7976931348623157e+308]");
+    bad += differ(render(buf, "[{}]", 0.0), "[0]");
+    bad += differ(render(buf, "[{}]", -0.0), "[-0]");
+    bad += differ(render(buf, "[{}]", 100.0), "[100]");
+    bad += differ(render(buf, "[{}]", 0.000123), "[0.000123]");
+    bad += differ(render(buf, "[{}]", 3.14159), "[3.14159]");
+    bad += differ(render(buf, "[{}]", 9.995), "[9.995]");
+    bad += differ(render(buf, "[{}]", 0.375), "[0.375]");
+    bad += differ(render(buf, "[{}]", 1e+20), "[100000000000000000000]");
+    bad += differ(render(buf, "[{}]", 1e-05), "[0.00001]");
+    bad += differ(render(buf, "[{}]", 99.5), "[99.5]");
+    bad += differ(render(buf, "[{}]", math.nan()), "[NaN]");
+    bad += differ(render(buf, "[{}]", math.inf(1)), "[inf]");
+    bad += differ(render(buf, "[{}]", math.inf(-1)), "[-inf]");
+    bad += differ(render(buf, "[{:.3}]", 1.0), "[1.000]");
+    bad += differ(render(buf, "[{:.3}]", -1.0), "[-1.000]");
+    bad += differ(render(buf, "[{:.3}]", 0.5), "[0.500]");
+    bad += differ(render(buf, "[{:.3}]", 0.1), "[0.100]");
+    bad += differ(render(buf, "[{:.3}]", -0.1), "[-0.100]");
+    bad += differ(render(buf, "[{:.3}]", 123456.789), "[123456.789]");
+    bad += differ(render(buf, "[{:.3}]", -2.5), "[-2.500]");
+    bad += differ(render(buf, "[{:.3}]", 1e+21), "[1000000000000000000000.000]");
+    bad += differ(render(buf, "[{:.3}]", 1e-07), "[0.000]");
+    bad += differ(render(buf, "[{:.3}]", 5e-324), "[0.000]");
+    bad += differ(render(buf, "[{:.3}]", 1.7976931348623157e+308), "[179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368.000]");
+    bad += differ(render(buf, "[{:.3}]", 0.0), "[0.000]");
+    bad += differ(render(buf, "[{:.3}]", -0.0), "[-0.000]");
+    bad += differ(render(buf, "[{:.3}]", 100.0), "[100.000]");
+    bad += differ(render(buf, "[{:.3}]", 0.000123), "[0.000]");
+    bad += differ(render(buf, "[{:.3}]", 3.14159), "[3.142]");
+    bad += differ(render(buf, "[{:.3}]", 9.995), "[9.995]");
+    bad += differ(render(buf, "[{:.3}]", 0.375), "[0.375]");
+    bad += differ(render(buf, "[{:.3}]", 1e+20), "[100000000000000000000.000]");
+    bad += differ(render(buf, "[{:.3}]", 1e-05), "[0.000]");
+    bad += differ(render(buf, "[{:.3}]", 99.5), "[99.500]");
+    bad += differ(render(buf, "[{:.3}]", math.nan()), "[NaN]");
+    bad += differ(render(buf, "[{:.3}]", math.inf(1)), "[inf]");
+    bad += differ(render(buf, "[{:.3}]", math.inf(-1)), "[-inf]");
+    bad += differ(render(buf, "[{:f}]", 1.0), "[1.000000]");
+    bad += differ(render(buf, "[{:f}]", -1.0), "[-1.000000]");
+    bad += differ(render(buf, "[{:f}]", 0.5), "[0.500000]");
+    bad += differ(render(buf, "[{:f}]", 0.1), "[0.100000]");
+    bad += differ(render(buf, "[{:f}]", -0.1), "[-0.100000]");
+    bad += differ(render(buf, "[{:f}]", 123456.789), "[123456.789000]");
+    bad += differ(render(buf, "[{:f}]", -2.5), "[-2.500000]");
+    bad += differ(render(buf, "[{:f}]", 1e+21), "[1000000000000000000000.000000]");
+    bad += differ(render(buf, "[{:f}]", 1e-07), "[0.000000]");
+    bad += differ(render(buf, "[{:f}]", 5e-324), "[0.000000]");
+    bad += differ(render(buf, "[{:f}]", 1.7976931348623157e+308), "[179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368.000000]");
+    bad += differ(render(buf, "[{:f}]", 0.0), "[0.000000]");
+    bad += differ(render(buf, "[{:f}]", -0.0), "[-0.000000]");
+    bad += differ(render(buf, "[{:f}]", 100.0), "[100.000000]");
+    bad += differ(render(buf, "[{:f}]", 0.000123), "[0.000123]");
+    bad += differ(render(buf, "[{:f}]", 3.14159), "[3.141590]");
+    bad += differ(render(buf, "[{:f}]", 9.995), "[9.995000]");
+    bad += differ(render(buf, "[{:f}]", 0.375), "[0.375000]");
+    bad += differ(render(buf, "[{:f}]", 1e+20), "[100000000000000000000.000000]");
+    bad += differ(render(buf, "[{:f}]", 1e-05), "[0.000010]");
+    bad += differ(render(buf, "[{:f}]", 99.5), "[99.500000]");
+    bad += differ(render(buf, "[{:f}]", math.nan()), "[NaN]");
+    bad += differ(render(buf, "[{:f}]", math.inf(1)), "[inf]");
+    bad += differ(render(buf, "[{:f}]", math.inf(-1)), "[-inf]");
+    bad += differ(render(buf, "[{:.2f}]", 1.0), "[1.00]");
+    bad += differ(render(buf, "[{:.2f}]", -1.0), "[-1.00]");
+    bad += differ(render(buf, "[{:.2f}]", 0.5), "[0.50]");
+    bad += differ(render(buf, "[{:.2f}]", 0.1), "[0.10]");
+    bad += differ(render(buf, "[{:.2f}]", -0.1), "[-0.10]");
+    bad += differ(render(buf, "[{:.2f}]", 123456.789), "[123456.79]");
+    bad += differ(render(buf, "[{:.2f}]", -2.5), "[-2.50]");
+    bad += differ(render(buf, "[{:.2f}]", 1e+21), "[1000000000000000000000.00]");
+    bad += differ(render(buf, "[{:.2f}]", 1e-07), "[0.00]");
+    bad += differ(render(buf, "[{:.2f}]", 5e-324), "[0.00]");
+    bad += differ(render(buf, "[{:.2f}]", 1.7976931348623157e+308), "[179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368.00]");
+    bad += differ(render(buf, "[{:.2f}]", 0.0), "[0.00]");
+    bad += differ(render(buf, "[{:.2f}]", -0.0), "[-0.00]");
+    bad += differ(render(buf, "[{:.2f}]", 100.0), "[100.00]");
+    bad += differ(render(buf, "[{:.2f}]", 0.000123), "[0.00]");
+    bad += differ(render(buf, "[{:.2f}]", 3.14159), "[3.14]");
+    bad += differ(render(buf, "[{:.2f}]", 9.995), "[9.99]");
+    bad += differ(render(buf, "[{:.2f}]", 0.375), "[0.38]");
+    bad += differ(render(buf, "[{:.2f}]", 1e+20), "[100000000000000000000.00]");
+    bad += differ(render(buf, "[{:.2f}]", 1e-05), "[0.00]");
+    bad += differ(render(buf, "[{:.2f}]", 99.5), "[99.50]");
+    bad += differ(render(buf, "[{:.2f}]", math.nan()), "[NaN]");
+    bad += differ(render(buf, "[{:.2f}]", math.inf(1)), "[inf]");
+    bad += differ(render(buf, "[{:.2f}]", math.inf(-1)), "[-inf]");
+    bad += differ(render(buf, "[{:e}]", 1.0), "[1.000000e+00]");
+    bad += differ(render(buf, "[{:e}]", -1.0), "[-1.000000e+00]");
+    bad += differ(render(buf, "[{:e}]", 0.5), "[5.000000e-01]");
+    bad += differ(render(buf, "[{:e}]", 0.1), "[1.000000e-01]");
+    bad += differ(render(buf, "[{:e}]", -0.1), "[-1.000000e-01]");
+    bad += differ(render(buf, "[{:e}]", 123456.789), "[1.234568e+05]");
+    bad += differ(render(buf, "[{:e}]", -2.5), "[-2.500000e+00]");
+    bad += differ(render(buf, "[{:e}]", 1e+21), "[1.000000e+21]");
+    bad += differ(render(buf, "[{:e}]", 1e-07), "[1.000000e-07]");
+    bad += differ(render(buf, "[{:e}]", 5e-324), "[4.940656e-324]");
+    bad += differ(render(buf, "[{:e}]", 1.7976931348623157e+308), "[1.797693e+308]");
+    bad += differ(render(buf, "[{:e}]", 0.0), "[0.000000e+00]");
+    bad += differ(render(buf, "[{:e}]", -0.0), "[-0.000000e+00]");
+    bad += differ(render(buf, "[{:e}]", 100.0), "[1.000000e+02]");
+    bad += differ(render(buf, "[{:e}]", 0.000123), "[1.230000e-04]");
+    bad += differ(render(buf, "[{:e}]", 3.14159), "[3.141590e+00]");
+    bad += differ(render(buf, "[{:e}]", 9.995), "[9.995000e+00]");
+    bad += differ(render(buf, "[{:e}]", 0.375), "[3.750000e-01]");
+    bad += differ(render(buf, "[{:e}]", 1e+20), "[1.000000e+20]");
+    bad += differ(render(buf, "[{:e}]", 1e-05), "[1.000000e-05]");
+    bad += differ(render(buf, "[{:e}]", 99.5), "[9.950000e+01]");
+    bad += differ(render(buf, "[{:e}]", math.nan()), "[NaN]");
+    bad += differ(render(buf, "[{:e}]", math.inf(1)), "[inf]");
+    bad += differ(render(buf, "[{:e}]", math.inf(-1)), "[-inf]");
+    bad += differ(render(buf, "[{:.3e}]", 1.0), "[1.000e+00]");
+    bad += differ(render(buf, "[{:.3e}]", -1.0), "[-1.000e+00]");
+    bad += differ(render(buf, "[{:.3e}]", 0.5), "[5.000e-01]");
+    bad += differ(render(buf, "[{:.3e}]", 0.1), "[1.000e-01]");
+    bad += differ(render(buf, "[{:.3e}]", -0.1), "[-1.000e-01]");
+    bad += differ(render(buf, "[{:.3e}]", 123456.789), "[1.235e+05]");
+    bad += differ(render(buf, "[{:.3e}]", -2.5), "[-2.500e+00]");
+    bad += differ(render(buf, "[{:.3e}]", 1e+21), "[1.000e+21]");
+    bad += differ(render(buf, "[{:.3e}]", 1e-07), "[1.000e-07]");
+    bad += differ(render(buf, "[{:.3e}]", 5e-324), "[4.941e-324]");
+    bad += differ(render(buf, "[{:.3e}]", 1.7976931348623157e+308), "[1.798e+308]");
+    bad += differ(render(buf, "[{:.3e}]", 0.0), "[0.000e+00]");
+    bad += differ(render(buf, "[{:.3e}]", -0.0), "[-0.000e+00]");
+    bad += differ(render(buf, "[{:.3e}]", 100.0), "[1.000e+02]");
+    bad += differ(render(buf, "[{:.3e}]", 0.000123), "[1.230e-04]");
+    bad += differ(render(buf, "[{:.3e}]", 3.14159), "[3.142e+00]");
+    bad += differ(render(buf, "[{:.3e}]", 9.995), "[9.995e+00]");
+    bad += differ(render(buf, "[{:.3e}]", 0.375), "[3.750e-01]");
+    bad += differ(render(buf, "[{:.3e}]", 1e+20), "[1.000e+20]");
+    bad += differ(render(buf, "[{:.3e}]", 1e-05), "[1.000e-05]");
+    bad += differ(render(buf, "[{:.3e}]", 99.5), "[9.950e+01]");
+    bad += differ(render(buf, "[{:.3e}]", math.nan()), "[NaN]");
+    bad += differ(render(buf, "[{:.3e}]", math.inf(1)), "[inf]");
+    bad += differ(render(buf, "[{:.3e}]", math.inf(-1)), "[-inf]");
+    bad += differ(render(buf, "[{:.2E}]", 1.0), "[1.00E+00]");
+    bad += differ(render(buf, "[{:.2E}]", -1.0), "[-1.00E+00]");
+    bad += differ(render(buf, "[{:.2E}]", 0.5), "[5.00E-01]");
+    bad += differ(render(buf, "[{:.2E}]", 0.1), "[1.00E-01]");
+    bad += differ(render(buf, "[{:.2E}]", -0.1), "[-1.00E-01]");
+    bad += differ(render(buf, "[{:.2E}]", 123456.789), "[1.23E+05]");
+    bad += differ(render(buf, "[{:.2E}]", -2.5), "[-2.50E+00]");
+    bad += differ(render(buf, "[{:.2E}]", 1e+21), "[1.00E+21]");
+    bad += differ(render(buf, "[{:.2E}]", 1e-07), "[1.00E-07]");
+    bad += differ(render(buf, "[{:.2E}]", 5e-324), "[4.94E-324]");
+    bad += differ(render(buf, "[{:.2E}]", 1.7976931348623157e+308), "[1.80E+308]");
+    bad += differ(render(buf, "[{:.2E}]", 0.0), "[0.00E+00]");
+    bad += differ(render(buf, "[{:.2E}]", -0.0), "[-0.00E+00]");
+    bad += differ(render(buf, "[{:.2E}]", 100.0), "[1.00E+02]");
+    bad += differ(render(buf, "[{:.2E}]", 0.000123), "[1.23E-04]");
+    bad += differ(render(buf, "[{:.2E}]", 3.14159), "[3.14E+00]");
+    bad += differ(render(buf, "[{:.2E}]", 9.995), "[9.99E+00]");
+    bad += differ(render(buf, "[{:.2E}]", 0.375), "[3.75E-01]");
+    bad += differ(render(buf, "[{:.2E}]", 1e+20), "[1.00E+20]");
+    bad += differ(render(buf, "[{:.2E}]", 1e-05), "[1.00E-05]");
+    bad += differ(render(buf, "[{:.2E}]", 99.5), "[9.95E+01]");
+    bad += differ(render(buf, "[{:.2E}]", math.nan()), "[NaN]");
+    bad += differ(render(buf, "[{:.2E}]", math.inf(1)), "[inf]");
+    bad += differ(render(buf, "[{:.2E}]", math.inf(-1)), "[-inf]");
+    bad += differ(render(buf, "[{:10}]", 1.0), "[         1]");
+    bad += differ(render(buf, "[{:10}]", -1.0), "[        -1]");
+    bad += differ(render(buf, "[{:10}]", 0.5), "[       0.5]");
+    bad += differ(render(buf, "[{:10}]", 0.1), "[       0.1]");
+    bad += differ(render(buf, "[{:10}]", -0.1), "[      -0.1]");
+    bad += differ(render(buf, "[{:10}]", 123456.789), "[123456.789]");
+    bad += differ(render(buf, "[{:10}]", -2.5), "[      -2.5]");
+    bad += differ(render(buf, "[{:10}]", 1e+21), "[     1e+21]");
+    bad += differ(render(buf, "[{:10}]", 1e-07), "[     1e-07]");
+    bad += differ(render(buf, "[{:10}]", 5e-324), "[    5e-324]");
+    bad += differ(render(buf, "[{:10}]", 1.7976931348623157e+308), "[1.7976931348623157e+308]");
+    bad += differ(render(buf, "[{:10}]", 0.0), "[         0]");
+    bad += differ(render(buf, "[{:10}]", -0.0), "[        -0]");
+    bad += differ(render(buf, "[{:10}]", 100.0), "[       100]");
+    bad += differ(render(buf, "[{:10}]", 0.000123), "[  0.000123]");
+    bad += differ(render(buf, "[{:10}]", 3.14159), "[   3.14159]");
+    bad += differ(render(buf, "[{:10}]", 9.995), "[     9.995]");
+    bad += differ(render(buf, "[{:10}]", 0.375), "[     0.375]");
+    bad += differ(render(buf, "[{:10}]", 1e+20), "[100000000000000000000]");
+    bad += differ(render(buf, "[{:10}]", 1e-05), "[   0.00001]");
+    bad += differ(render(buf, "[{:10}]", 99.5), "[      99.5]");
+    bad += differ(render(buf, "[{:10}]", math.nan()), "[       NaN]");
+    bad += differ(render(buf, "[{:10}]", math.inf(1)), "[       inf]");
+    bad += differ(render(buf, "[{:10}]", math.inf(-1)), "[      -inf]");
+    bad += differ(render(buf, "[{:<10}]", 1.0), "[1         ]");
+    bad += differ(render(buf, "[{:<10}]", -1.0), "[-1        ]");
+    bad += differ(render(buf, "[{:<10}]", 0.5), "[0.5       ]");
+    bad += differ(render(buf, "[{:<10}]", 0.1), "[0.1       ]");
+    bad += differ(render(buf, "[{:<10}]", -0.1), "[-0.1      ]");
+    bad += differ(render(buf, "[{:<10}]", 123456.789), "[123456.789]");
+    bad += differ(render(buf, "[{:<10}]", -2.5), "[-2.5      ]");
+    bad += differ(render(buf, "[{:<10}]", 1e+21), "[1e+21     ]");
+    bad += differ(render(buf, "[{:<10}]", 1e-07), "[1e-07     ]");
+    bad += differ(render(buf, "[{:<10}]", 5e-324), "[5e-324    ]");
+    bad += differ(render(buf, "[{:<10}]", 1.7976931348623157e+308), "[1.7976931348623157e+308]");
+    bad += differ(render(buf, "[{:<10}]", 0.0), "[0         ]");
+    bad += differ(render(buf, "[{:<10}]", -0.0), "[-0        ]");
+    bad += differ(render(buf, "[{:<10}]", 100.0), "[100       ]");
+    bad += differ(render(buf, "[{:<10}]", 0.000123), "[0.000123  ]");
+    bad += differ(render(buf, "[{:<10}]", 3.14159), "[3.14159   ]");
+    bad += differ(render(buf, "[{:<10}]", 9.995), "[9.995     ]");
+    bad += differ(render(buf, "[{:<10}]", 0.375), "[0.375     ]");
+    bad += differ(render(buf, "[{:<10}]", 1e+20), "[100000000000000000000]");
+    bad += differ(render(buf, "[{:<10}]", 1e-05), "[0.00001   ]");
+    bad += differ(render(buf, "[{:<10}]", 99.5), "[99.5      ]");
+    bad += differ(render(buf, "[{:<10}]", math.nan()), "[NaN       ]");
+    bad += differ(render(buf, "[{:<10}]", math.inf(1)), "[inf       ]");
+    bad += differ(render(buf, "[{:<10}]", math.inf(-1)), "[-inf      ]");
+    bad += differ(render(buf, "[{:^12.2f}]", 1.0), "[    1.00    ]");
+    bad += differ(render(buf, "[{:^12.2f}]", -1.0), "[   -1.00    ]");
+    bad += differ(render(buf, "[{:^12.2f}]", 0.5), "[    0.50    ]");
+    bad += differ(render(buf, "[{:^12.2f}]", 0.1), "[    0.10    ]");
+    bad += differ(render(buf, "[{:^12.2f}]", -0.1), "[   -0.10    ]");
+    bad += differ(render(buf, "[{:^12.2f}]", 123456.789), "[ 123456.79  ]");
+    bad += differ(render(buf, "[{:^12.2f}]", -2.5), "[   -2.50    ]");
+    bad += differ(render(buf, "[{:^12.2f}]", 1e+21), "[1000000000000000000000.00]");
+    bad += differ(render(buf, "[{:^12.2f}]", 1e-07), "[    0.00    ]");
+    bad += differ(render(buf, "[{:^12.2f}]", 5e-324), "[    0.00    ]");
+    bad += differ(render(buf, "[{:^12.2f}]", 1.7976931348623157e+308), "[179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368.00]");
+    bad += differ(render(buf, "[{:^12.2f}]", 0.0), "[    0.00    ]");
+    bad += differ(render(buf, "[{:^12.2f}]", -0.0), "[   -0.00    ]");
+    bad += differ(render(buf, "[{:^12.2f}]", 100.0), "[   100.00   ]");
+    bad += differ(render(buf, "[{:^12.2f}]", 0.000123), "[    0.00    ]");
+    bad += differ(render(buf, "[{:^12.2f}]", 3.14159), "[    3.14    ]");
+    bad += differ(render(buf, "[{:^12.2f}]", 9.995), "[    9.99    ]");
+    bad += differ(render(buf, "[{:^12.2f}]", 0.375), "[    0.38    ]");
+    bad += differ(render(buf, "[{:^12.2f}]", 1e+20), "[100000000000000000000.00]");
+    bad += differ(render(buf, "[{:^12.2f}]", 1e-05), "[    0.00    ]");
+    bad += differ(render(buf, "[{:^12.2f}]", 99.5), "[   99.50    ]");
+    bad += differ(render(buf, "[{:^12.2f}]", math.nan()), "[    NaN     ]");
+    bad += differ(render(buf, "[{:^12.2f}]", math.inf(1)), "[    inf     ]");
+    bad += differ(render(buf, "[{:^12.2f}]", math.inf(-1)), "[    -inf    ]");
+    bad += differ(render(buf, "[{:*>12.3f}]", 1.0), "[*******1.000]");
+    bad += differ(render(buf, "[{:*>12.3f}]", -1.0), "[******-1.000]");
+    bad += differ(render(buf, "[{:*>12.3f}]", 0.5), "[*******0.500]");
+    bad += differ(render(buf, "[{:*>12.3f}]", 0.1), "[*******0.100]");
+    bad += differ(render(buf, "[{:*>12.3f}]", -0.1), "[******-0.100]");
+    bad += differ(render(buf, "[{:*>12.3f}]", 123456.789), "[**123456.789]");
+    bad += differ(render(buf, "[{:*>12.3f}]", -2.5), "[******-2.500]");
+    bad += differ(render(buf, "[{:*>12.3f}]", 1e+21), "[1000000000000000000000.000]");
+    bad += differ(render(buf, "[{:*>12.3f}]", 1e-07), "[*******0.000]");
+    bad += differ(render(buf, "[{:*>12.3f}]", 5e-324), "[*******0.000]");
+    bad += differ(render(buf, "[{:*>12.3f}]", 1.7976931348623157e+308), "[179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368.000]");
+    bad += differ(render(buf, "[{:*>12.3f}]", 0.0), "[*******0.000]");
+    bad += differ(render(buf, "[{:*>12.3f}]", -0.0), "[******-0.000]");
+    bad += differ(render(buf, "[{:*>12.3f}]", 100.0), "[*****100.000]");
+    bad += differ(render(buf, "[{:*>12.3f}]", 0.000123), "[*******0.000]");
+    bad += differ(render(buf, "[{:*>12.3f}]", 3.14159), "[*******3.142]");
+    bad += differ(render(buf, "[{:*>12.3f}]", 9.995), "[*******9.995]");
+    bad += differ(render(buf, "[{:*>12.3f}]", 0.375), "[*******0.375]");
+    bad += differ(render(buf, "[{:*>12.3f}]", 1e+20), "[100000000000000000000.000]");
+    bad += differ(render(buf, "[{:*>12.3f}]", 1e-05), "[*******0.000]");
+    bad += differ(render(buf, "[{:*>12.3f}]", 99.5), "[******99.500]");
+    bad += differ(render(buf, "[{:*>12.3f}]", math.nan()), "[*********NaN]");
+    bad += differ(render(buf, "[{:*>12.3f}]", math.inf(1)), "[*********inf]");
+    bad += differ(render(buf, "[{:*>12.3f}]", math.inf(-1)), "[********-inf]");
+    bad += differ(render(buf, "[{:010.3f}]", 1.0), "[000001.000]");
+    bad += differ(render(buf, "[{:010.3f}]", -1.0), "[-00001.000]");
+    bad += differ(render(buf, "[{:010.3f}]", 0.5), "[000000.500]");
+    bad += differ(render(buf, "[{:010.3f}]", 0.1), "[000000.100]");
+    bad += differ(render(buf, "[{:010.3f}]", -0.1), "[-00000.100]");
+    bad += differ(render(buf, "[{:010.3f}]", 123456.789), "[123456.789]");
+    bad += differ(render(buf, "[{:010.3f}]", -2.5), "[-00002.500]");
+    bad += differ(render(buf, "[{:010.3f}]", 1e+21), "[1000000000000000000000.000]");
+    bad += differ(render(buf, "[{:010.3f}]", 1e-07), "[000000.000]");
+    bad += differ(render(buf, "[{:010.3f}]", 5e-324), "[000000.000]");
+    bad += differ(render(buf, "[{:010.3f}]", 1.7976931348623157e+308), "[179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368.000]");
+    bad += differ(render(buf, "[{:010.3f}]", 0.0), "[000000.000]");
+    bad += differ(render(buf, "[{:010.3f}]", -0.0), "[-00000.000]");
+    bad += differ(render(buf, "[{:010.3f}]", 100.0), "[000100.000]");
+    bad += differ(render(buf, "[{:010.3f}]", 0.000123), "[000000.000]");
+    bad += differ(render(buf, "[{:010.3f}]", 3.14159), "[000003.142]");
+    bad += differ(render(buf, "[{:010.3f}]", 9.995), "[000009.995]");
+    bad += differ(render(buf, "[{:010.3f}]", 0.375), "[000000.375]");
+    bad += differ(render(buf, "[{:010.3f}]", 1e+20), "[100000000000000000000.000]");
+    bad += differ(render(buf, "[{:010.3f}]", 1e-05), "[000000.000]");
+    bad += differ(render(buf, "[{:010.3f}]", 99.5), "[000099.500]");
+    bad += differ(render(buf, "[{:010.3f}]", math.nan()), "[       NaN]");
+    bad += differ(render(buf, "[{:010.3f}]", math.inf(1)), "[       inf]");
+    bad += differ(render(buf, "[{:010.3f}]", math.inf(-1)), "[      -inf]");
+    bad += differ(render(buf, "[{:010}]", 1.0), "[0000000001]");
+    bad += differ(render(buf, "[{:010}]", -1.0), "[-000000001]");
+    bad += differ(render(buf, "[{:010}]", 0.5), "[00000000.5]");
+    bad += differ(render(buf, "[{:010}]", 0.1), "[00000000.1]");
+    bad += differ(render(buf, "[{:010}]", -0.1), "[-0000000.1]");
+    bad += differ(render(buf, "[{:010}]", 123456.789), "[123456.789]");
+    bad += differ(render(buf, "[{:010}]", -2.5), "[-0000002.5]");
+    bad += differ(render(buf, "[{:010}]", 1e+21), "[000001e+21]");
+    bad += differ(render(buf, "[{:010}]", 1e-07), "[000001e-07]");
+    bad += differ(render(buf, "[{:010}]", 5e-324), "[00005e-324]");
+    bad += differ(render(buf, "[{:010}]", 1.7976931348623157e+308), "[1.7976931348623157e+308]");
+    bad += differ(render(buf, "[{:010}]", 0.0), "[0000000000]");
+    bad += differ(render(buf, "[{:010}]", -0.0), "[-000000000]");
+    bad += differ(render(buf, "[{:010}]", 100.0), "[0000000100]");
+    bad += differ(render(buf, "[{:010}]", 0.000123), "[000.000123]");
+    bad += differ(render(buf, "[{:010}]", 3.14159), "[0003.14159]");
+    bad += differ(render(buf, "[{:010}]", 9.995), "[000009.995]");
+    bad += differ(render(buf, "[{:010}]", 0.375), "[000000.375]");
+    bad += differ(render(buf, "[{:010}]", 1e+20), "[100000000000000000000]");
+    bad += differ(render(buf, "[{:010}]", 1e-05), "[0000.00001]");
+    bad += differ(render(buf, "[{:010}]", 99.5), "[00000099.5]");
+    bad += differ(render(buf, "[{:010}]", math.nan()), "[       NaN]");
+    bad += differ(render(buf, "[{:010}]", math.inf(1)), "[       inf]");
+    bad += differ(render(buf, "[{:010}]", math.inf(-1)), "[      -inf]");
+    bad += differ(render(buf, "[{:014.2e}]", 1.0), "[0000001.00e+00]");
+    bad += differ(render(buf, "[{:014.2e}]", -1.0), "[-000001.00e+00]");
+    bad += differ(render(buf, "[{:014.2e}]", 0.5), "[0000005.00e-01]");
+    bad += differ(render(buf, "[{:014.2e}]", 0.1), "[0000001.00e-01]");
+    bad += differ(render(buf, "[{:014.2e}]", -0.1), "[-000001.00e-01]");
+    bad += differ(render(buf, "[{:014.2e}]", 123456.789), "[0000001.23e+05]");
+    bad += differ(render(buf, "[{:014.2e}]", -2.5), "[-000002.50e+00]");
+    bad += differ(render(buf, "[{:014.2e}]", 1e+21), "[0000001.00e+21]");
+    bad += differ(render(buf, "[{:014.2e}]", 1e-07), "[0000001.00e-07]");
+    bad += differ(render(buf, "[{:014.2e}]", 5e-324), "[000004.94e-324]");
+    bad += differ(render(buf, "[{:014.2e}]", 1.7976931348623157e+308), "[000001.80e+308]");
+    bad += differ(render(buf, "[{:014.2e}]", 0.0), "[0000000.00e+00]");
+    bad += differ(render(buf, "[{:014.2e}]", -0.0), "[-000000.00e+00]");
+    bad += differ(render(buf, "[{:014.2e}]", 100.0), "[0000001.00e+02]");
+    bad += differ(render(buf, "[{:014.2e}]", 0.000123), "[0000001.23e-04]");
+    bad += differ(render(buf, "[{:014.2e}]", 3.14159), "[0000003.14e+00]");
+    bad += differ(render(buf, "[{:014.2e}]", 9.995), "[0000009.99e+00]");
+    bad += differ(render(buf, "[{:014.2e}]", 0.375), "[0000003.75e-01]");
+    bad += differ(render(buf, "[{:014.2e}]", 1e+20), "[0000001.00e+20]");
+    bad += differ(render(buf, "[{:014.2e}]", 1e-05), "[0000001.00e-05]");
+    bad += differ(render(buf, "[{:014.2e}]", 99.5), "[0000009.95e+01]");
+    bad += differ(render(buf, "[{:014.2e}]", math.nan()), "[           NaN]");
+    bad += differ(render(buf, "[{:014.2e}]", math.inf(1)), "[           inf]");
+    bad += differ(render(buf, "[{:014.2e}]", math.inf(-1)), "[          -inf]");
+    bad += differ(render(buf, "[{:-<9.1f}]", 1.0), "[1.0------]");
+    bad += differ(render(buf, "[{:-<9.1f}]", -1.0), "[-1.0-----]");
+    bad += differ(render(buf, "[{:-<9.1f}]", 0.5), "[0.5------]");
+    bad += differ(render(buf, "[{:-<9.1f}]", 0.1), "[0.1------]");
+    bad += differ(render(buf, "[{:-<9.1f}]", -0.1), "[-0.1-----]");
+    bad += differ(render(buf, "[{:-<9.1f}]", 123456.789), "[123456.8-]");
+    bad += differ(render(buf, "[{:-<9.1f}]", -2.5), "[-2.5-----]");
+    bad += differ(render(buf, "[{:-<9.1f}]", 1e+21), "[1000000000000000000000.0]");
+    bad += differ(render(buf, "[{:-<9.1f}]", 1e-07), "[0.0------]");
+    bad += differ(render(buf, "[{:-<9.1f}]", 5e-324), "[0.0------]");
+    bad += differ(render(buf, "[{:-<9.1f}]", 1.7976931348623157e+308), "[179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368.0]");
+    bad += differ(render(buf, "[{:-<9.1f}]", 0.0), "[0.0------]");
+    bad += differ(render(buf, "[{:-<9.1f}]", -0.0), "[-0.0-----]");
+    bad += differ(render(buf, "[{:-<9.1f}]", 100.0), "[100.0----]");
+    bad += differ(render(buf, "[{:-<9.1f}]", 0.000123), "[0.0------]");
+    bad += differ(render(buf, "[{:-<9.1f}]", 3.14159), "[3.1------]");
+    bad += differ(render(buf, "[{:-<9.1f}]", 9.995), "[10.0-----]");
+    bad += differ(render(buf, "[{:-<9.1f}]", 0.375), "[0.4------]");
+    bad += differ(render(buf, "[{:-<9.1f}]", 1e+20), "[100000000000000000000.0]");
+    bad += differ(render(buf, "[{:-<9.1f}]", 1e-05), "[0.0------]");
+    bad += differ(render(buf, "[{:-<9.1f}]", 99.5), "[99.5-----]");
+    bad += differ(render(buf, "[{:-<9.1f}]", math.nan()), "[NaN------]");
+    bad += differ(render(buf, "[{:-<9.1f}]", math.inf(1)), "[inf------]");
+    bad += differ(render(buf, "[{:-<9.1f}]", math.inf(-1)), "[-inf-----]");
+    bad += differ(render(buf, "[{:^11e}]", 1.0), "[1.000000e+00]");
+    bad += differ(render(buf, "[{:^11e}]", -1.0), "[-1.000000e+00]");
+    bad += differ(render(buf, "[{:^11e}]", 0.5), "[5.000000e-01]");
+    bad += differ(render(buf, "[{:^11e}]", 0.1), "[1.000000e-01]");
+    bad += differ(render(buf, "[{:^11e}]", -0.1), "[-1.000000e-01]");
+    bad += differ(render(buf, "[{:^11e}]", 123456.789), "[1.234568e+05]");
+    bad += differ(render(buf, "[{:^11e}]", -2.5), "[-2.500000e+00]");
+    bad += differ(render(buf, "[{:^11e}]", 1e+21), "[1.000000e+21]");
+    bad += differ(render(buf, "[{:^11e}]", 1e-07), "[1.000000e-07]");
+    bad += differ(render(buf, "[{:^11e}]", 5e-324), "[4.940656e-324]");
+    bad += differ(render(buf, "[{:^11e}]", 1.7976931348623157e+308), "[1.797693e+308]");
+    bad += differ(render(buf, "[{:^11e}]", 0.0), "[0.000000e+00]");
+    bad += differ(render(buf, "[{:^11e}]", -0.0), "[-0.000000e+00]");
+    bad += differ(render(buf, "[{:^11e}]", 100.0), "[1.000000e+02]");
+    bad += differ(render(buf, "[{:^11e}]", 0.000123), "[1.230000e-04]");
+    bad += differ(render(buf, "[{:^11e}]", 3.14159), "[3.141590e+00]");
+    bad += differ(render(buf, "[{:^11e}]", 9.995), "[9.995000e+00]");
+    bad += differ(render(buf, "[{:^11e}]", 0.375), "[3.750000e-01]");
+    bad += differ(render(buf, "[{:^11e}]", 1e+20), "[1.000000e+20]");
+    bad += differ(render(buf, "[{:^11e}]", 1e-05), "[1.000000e-05]");
+    bad += differ(render(buf, "[{:^11e}]", 99.5), "[9.950000e+01]");
+    bad += differ(render(buf, "[{:^11e}]", math.nan()), "[    NaN    ]");
+    bad += differ(render(buf, "[{:^11e}]", math.inf(1)), "[    inf    ]");
+    bad += differ(render(buf, "[{:^11e}]", math.inf(-1)), "[   -inf    ]");
+    single += differ(render(buf, "{}", singles[0]), "1.1");
+    single += differ(render(buf, "{:.2f}", singles[0]), "1.10");
+    single += differ(render(buf, "{}", singles[1]), "0.1");
+    single += differ(render(buf, "{:.2f}", singles[1]), "0.10");
+    single += differ(render(buf, "{}", singles[2]), "2.5");
+    single += differ(render(buf, "{:.2f}", singles[2]), "2.50");
+    single += differ(render(buf, "{}", singles[3]), "16777216");
+    single += differ(render(buf, "{:.2f}", singles[3]), "16777216.00");
+    single += differ(render(buf, "{}", singles[4]), "3.4028235e+38");
+    single += differ(render(buf, "{:.2f}", singles[4]), "340282346638528859811704183484516925440.00");
+    single += differ(render(buf, "{}", singles[5]), "1e-45");
+    single += differ(render(buf, "{:.2f}", singles[5]), "0.00");
+    single += differ(render(buf, "{}", singles[6]), "0.3");
+    single += differ(render(buf, "{:.2f}", singles[6]), "0.30");
+    single += differ(render(buf, "{}", singles[7]), "100");
+    single += differ(render(buf, "{:.2f}", singles[7]), "100.00");
 
     [8]byte small;
-    let _, problem = sprintf(small[..], "{}", 1234567.125);
+    let _, problem = sprintf(small, "{}", 1234567.125);
     [16]byte chars;
-    let _, a = sprintf(chars[..], "{:x}", 1.5);
-    let _, b = sprintf(chars[..], "{:#f}", 1.5);
-    let _, c = sprintf(chars[..], "{:.1001f}", 1.5);
+    let _, a = sprintf(chars, "{:x}", 1.5);
+    let _, b = sprintf(chars, "{:#f}", 1.5);
+    let _, c = sprintf(chars, "{:.1001f}", 1.5);
     int rejects = (if a != null => 1 : 0) + (if b != null => 1 : 0) + (if c != null => 1 : 0);
     check(bad == 0, "floats match the reference for every spec and value");
     check(single == 0, "a float32 prints the shortest text of its own width");
@@ -20145,7 +20310,7 @@ func main() {
     check(present(arr) && present(tail), "an array and a slice are passed as a void pointer");
 
     [8]byte text;
-    []byte view = text[..];
+    []byte view = text;
     text[2] = 'z';
     *byte at = view;
     check((at + 2)@ == 'z', "a slice of characters converts to a character pointer");
@@ -20347,7 +20512,7 @@ enum Fail {
 #format
 func sprintf([]byte buf, string format, ...args) !int {
     [2048]byte area;
-    mem.Fixed room = mem.fixed(area[..]);
+    mem.Fixed room = mem.fixed(area);
     strings.Builder b = strings.builder(&room);
     fmt.format(&b, format, args...)!;
     string text = b.text();
@@ -20462,7 +20627,7 @@ func main() {
     [2]int p = pair(3, 4);
     check(p[0] == 3 && p[1] == 4, "a function returns an array type");
 
-    []*int slice = refs[..];
+    []*int slice = refs;
     check(len(slice) == 2 && slice[0]@ == 1, "a slice of pointers");
     [2]*void raw = .{&a, &b};
     check(int(raw[0]) != 0 && int(raw[1]) != 0, "an array of void pointers");
@@ -20711,7 +20876,7 @@ import "std/strings";
 
 func main() {
     [512]byte store;
-    mem.Fixed room = mem.fixed(store[..]);
+    mem.Fixed room = mem.fixed(store);
     strings.Builder b = strings.builder(&room);
 
     int n = conv.writeInt(&b, -42, 10)!!;
@@ -20740,7 +20905,7 @@ func main() {
     mem.free(&room, u);
 
     [8]byte small;
-    mem.Fixed tiny = mem.fixed(small[..]);
+    mem.Fixed tiny = mem.fixed(small);
     check((conv.itoa(&tiny, 123456789012) ?? "none") == "none", "a failing allocator is reported");
 }
 `, expected: []string{"the write functions append the text in order", "they return the bytes they wrote", "a bad base is refused", "formatInt, formatUint, formatFixed and formatExp return new strings in any base", "a base out of range is refused", "itoa, utoa, ftoa and ftoa32 return new strings", "a failing allocator is reported"}},
@@ -20751,7 +20916,7 @@ func main() {
 
 func main() {
     [5]int nums = .{1, 2, 3, 4, 5};
-    []int view = nums[..];
+    []int view = nums;
     string word = "hello world";
     Box box = Box{items: view};
     int k = 2;

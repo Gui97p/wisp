@@ -280,6 +280,9 @@ func (a *Analyser) resolveTypeRef(node ast.Node, scope *Scope, ref ast.TypeRef) 
 			if ref.Module == "" && a.unavailableHint(d, ref.Name) {
 				return nil
 			}
+			if a.notImported(d, scope, ref.Module) {
+				return InvalidType{}
+			}
 			a.suggest(d, ref.Name, append(scope.names(func(sym *Symbol) bool {
 				return sym.Kind == STRUCT || sym.Kind == TYPE
 			}), "int", "int8", "int16", "int32", "int64", "uint", "uint8", "uint16", "uint32", "uint64", "float", "float32", "float64", "byte", "string", "bool"))
@@ -437,6 +440,17 @@ func (a *Analyser) warnUnused(scope *Scope) {
 		}
 		a.errors.Warn(sym.File, sym.Line, sym.Col, sym.Line, sym.Col+len(sym.Name)-1, "%s %s is never used", sym.Kind, sym.Name).WithLint("unused_variables")
 	}
+}
+
+func (a *Analyser) notImported(d *diag.Diagnostic, scope *Scope, alias string) bool {
+	if alias == "" || d == nil {
+		return false
+	}
+	if sym, found := scope.Resolve(alias); found && sym.Kind == MODULE {
+		return false
+	}
+	d.WithHelp("the module %s is not imported in this file: add its import", alias)
+	return true
 }
 
 func (a *Analyser) warnUnusedImports() {

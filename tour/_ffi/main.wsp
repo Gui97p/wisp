@@ -132,12 +132,12 @@ inline func cstr(string text) *c_char => (*c_char)(text);
 
 func statistics() {
 	[4]c_double samples = .{2.0, 4.0, 4.0, 6.0};
-	fmt.println("mean {}", mean(samples[..]));  // 4
+	fmt.println("mean {}", mean(samples));  // 4
 	fmt.println("clamp {} {}", clamp(15, 0, 10), clamp(-3, 0, 10));  // 10 0
 	fmt.println("digit {} {}", parse_digit(c_char('7')), parse_digit(c_char('x')));  // 7 -1
 
 	[3]c_int values = .{1, 2, 3};
-	fmt.println("score {}", totalScore(values[..]));  // 14, since C calls score(v) for each
+	fmt.println("score {}", totalScore(values));  // 14, since C calls score(v) for each
 
 	let letter, none = grade(85);
 	fmt.println("grade {} {}", none == null, letter?[0] == 'B');  // true true
@@ -168,11 +168,11 @@ func text() {
 	fmt.println("checksum {}", checksum(cstr("abc"), 3));  // 38600999
 
 	[5]byte shout = .{'h', 'e', 'l', 'l', 'o'};
-	upper(shout[..]);
-	fmt.println("upper {}", string(shout[..]));  // HELLO
+	upper(shout);
+	fmt.println("upper {}", string(shout));  // HELLO
 	let _, failed = reverse(&shout[0], 5);
 	fmt.println("reverse failed: {}", failed != null);  // false
-	fmt.println("reversed {}", string(shout[..]));  // OLLEH
+	fmt.println("reversed {}", string(shout));  // OLLEH
 }
 
 func main() {

@@ -51,7 +51,7 @@ func others() {
 	bool coin = rand.flip();  // false
 
 	[6]int cards = .{1, 2, 3, 4, 5, 6};
-	rand.shuffle(cards[..]);
+	rand.shuffle(cards);
 }
 
 // ---------------------------------------------------------------------------

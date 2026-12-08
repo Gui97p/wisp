@@ -3,15 +3,21 @@
 // Tour - Bytes as text: hex and base64.
 //
 // `std/encoding` turns bytes into text that is safe to print, store in a file
-// or send in a message, and back. There are two ways to ask for each: `toString`
-// and `fromString` allocate the result from an allocator, and `encode` and
-// `decode` write into a buffer you own and tell how many bytes they used, so
-// nothing is allocated. Decoding text that is not valid gives the `Invalid`
-// error. The comment at the end of a line shows the value that line gives.
+// or send in a message, and back. `encode` and `decode` write to an `io.Writer`
+// and tell how many bytes they wrote, so where the result goes is up to you: a
+// `strings.Builder` allocates it, an `io.FixedWriter` over a buffer you own does
+// not allocate at all. `encodeBuilder` and `decodeBuilder` are the short way to get a
+// new `strings.Builder`, and `toString` and `fromString` a result from an
+// allocator. An `Encoder` or a `Decoder` is a `Writer` that converts what is
+// written to it, so `io.copy` can feed one from a file. Decoding text that is
+// not valid gives the `Invalid` error.
+// The comment at the end of a line shows the value that line gives.
 
 import "std/encoding/base64";
 import "std/encoding/hex";
+import "std/io";
 import "std/mem";
+import "std/strings";
 
 // ---------------------------------------------------------------------------
 // 1. Hex
@@ -20,16 +26,30 @@ import "std/mem";
 // Two characters per byte, lowercase by default; `encodeUpper` writes capitals.
 
 func hexadecimal() ! {
-	string text = hex.toString(mem.heap, "Wisp")!;  // "57697370"
-	defer mem.free(mem.heap, text);
+	strings.Builder text;
+	defer text.release();
+	int n = hex.encode(&text, "Wisp")!;  // 8, and text holds "57697370"
 
-	[]byte back = hex.fromString(mem.heap, text)!;  // the bytes of "Wisp"
-	defer mem.free(mem.heap, back);
+	strings.Builder back;
+	defer back.release();
+	hex.decode(&back, text.text())!;  // back holds the bytes of "Wisp"
 
-	int room = hex.encodedLen(2);  // 4
-	[]byte buf = mem.make<byte>(mem.heap, room)!;
-	defer mem.free(mem.heap, buf);
-	int used = hex.encodeUpper(buf, "\xff\x0a")!;  // 4, and buf holds "FF0A"
+	io.FixedWriter fixed = io.fixedWriter([4]byte{});
+	int used = hex.encodeUpper(&fixed, "\xff\x0a")!;  // 4, and fixed.text() is "FF0A"
+
+	strings.Builder short = hex.encodeBuilder(mem.heap, "Wisp")!;  // short holds "57697370"
+	defer short.release();
+
+	strings.Builder pieces;
+	defer pieces.release();
+	hex.Encoder encoder = hex.encoder(&pieces);
+	encoder.write([]byte("Wi"))!;
+	encoder.write([]byte("sp"))!;  // pieces holds "57697370"
+
+	string quick = hex.toString(mem.heap, "Wisp")!;  // "57697370"
+	defer mem.free(mem.heap, quick);
+	[]byte bytes = hex.fromString(mem.heap, quick)!;  // the bytes of "Wisp"
+	defer mem.free(mem.heap, bytes);
 }
 
 // ---------------------------------------------------------------------------
@@ -42,18 +62,27 @@ func hexadecimal() ! {
 // padding. The size of the text depends on the alphabet, `encodedLen` says it.
 
 func base() ! {
-	string standard = base64.toString(mem.heap, base64.standard, "Wisp!")!;  // "V2lzcCE="
-	defer mem.free(mem.heap, standard);
-	string url = base64.toString(mem.heap, base64.url, "Wisp!")!;  // "V2lzcCE"
-	defer mem.free(mem.heap, url);
-	string short = base64.toString(mem.heap, base64.standard, "ab")!;  // "YWI="
-	defer mem.free(mem.heap, short);
+	strings.Builder standard;
+	defer standard.release();
+	base64.encode(base64.standard, &standard, "Wisp!")!;  // "V2lzcCE="
+
+	strings.Builder url;
+	defer url.release();
+	base64.encode(base64.url, &url, "Wisp!")!;  // "V2lzcCE"
+
+	strings.Builder short;
+	defer short.release();
+	base64.encode(base64.standard, &short, "ab")!;  // "YWI="
 
 	int standardLen = base64.encodedLen(base64.standard, 5);  // 8
 	int urlLen = base64.encodedLen(base64.url, 5);  // 7
 
-	[]byte back = base64.fromString(mem.heap, base64.standard, standard)!;  // the bytes of "Wisp!"
-	defer mem.free(mem.heap, back);
+	strings.Builder back;
+	defer back.release();
+	base64.decode(base64.standard, &back, standard.text())!;  // back holds the bytes of "Wisp!"
+
+	string quick = base64.toString(mem.heap, base64.url, "Wisp!")!;  // "V2lzcCE"
+	defer mem.free(mem.heap, quick);
 }
 
 public func demo() ! {
