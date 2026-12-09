@@ -17838,6 +17838,55 @@ func main() {
 }
 `, expected: []string{"a function of another module writes the field", "fields of two joined interfaces", "a generic function of this module, and a method with a body that reads the field", "the method with a body on the type itself", "a type with only the fields it needs", "a generic interface with a field of its type parameter"}},
 
+	{dir: "interfaces_field_reach", files: map[string]string{"geo/types.wsp": `public interface Counted {
+    int count;
+    int total;
+}
+
+public struct Tally implements Counted {
+    private int count;
+    internal int total;
+}
+
+public func make() Tally => .{count: 1, total: 2};
+`, "geo/use.wsp": `public func bump<Counted C>(*C c) {
+    c.count += 1;
+    c.total += 10;
+}
+`}, src: `import "geo";
+
+struct Local implements geo.Counted {
+    internal int count;
+    public int total;
+}
+
+func main() {
+    geo.Tally t = geo.make();
+    geo.bump(&t);
+    check(t.total == 12, "an internal field, used by the code of another module");
+    Local l;
+    geo.bump(&l);
+    geo.bump(&l);
+    check(l.count == 2 && l.total == 20, "internal and public fields of a type of the project");
+}
+`, expected: []string{"an internal field, used by the code of another module", "internal and public fields of a type of the project"}},
+
+	{dir: "any_cast", src: `func pick(...args) int {
+    if (?int)(args[0]) |n| => return n;
+    return -1;
+}
+
+func force(...args) int => (int)(args[0]);
+
+func text(...args) string => (string)(args[1]);
+
+func main() {
+    check(pick(5) == 5 && pick("x") == -1, "an optional cast of an any");
+    check(force(7) == 7, "a cast of an any that holds the type");
+    check(text(1, "hi") == "hi", "a cast of a string out of an any");
+}
+`, expected: []string{"an optional cast of an any", "a cast of an any that holds the type", "a cast of a string out of an any"}},
+
 	{dir: "interfaces_values", files: map[string]string{"shapes/shapes.wsp": `public interface Shape {
     func area() int;
     func label() string;

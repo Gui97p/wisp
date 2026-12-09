@@ -3245,3 +3245,56 @@ func TestInterfaceFieldsInLSP(t *testing.T) {
 		}
 	}
 }
+
+func TestInterfaceFieldsAndWhoCanReachThem(t *testing.T) {
+	c := start(t)
+	iface := "public interface Counted {\n\tint count;\n}\n"
+	messages := func(files map[string]string, primary ...string) string {
+		var texts []string
+		open := c.open(files)
+		if len(primary) > 0 {
+			open = c.openAs(primary[0], files)
+		}
+		for _, d := range open.diagnostics() {
+			if d.Severity == 1 {
+				texts = append(texts, d.Message)
+			}
+		}
+		return strings.Join(texts, "\n")
+	}
+	other := messages(map[string]string{
+		"main.wsp":        "import \"geo\";\nstruct Local implements geo.Counted {\n\tint count;\n}\nfunc main() {}\n",
+		"geo/counted.wsp": iface,
+	})
+	if !strings.Contains(other, "declares implements Counted, but it does not") {
+		t.Errorf("a field of the module of the type, asked by another module: %q", other)
+	}
+
+	for _, access := range []string{"internal", "public"} {
+		got := messages(map[string]string{
+			"main.wsp":        "import \"geo\";\nstruct Local implements geo.Counted {\n\t" + access + " int count;\n}\nfunc main() {}\n",
+			"geo/counted.wsp": iface,
+		})
+		if got != "" {
+			t.Errorf("a %s field should be reached by the interface of another module: %q", access, got)
+		}
+	}
+
+	otherFile := messages(map[string]string{
+		"main.wsp":  "func main() {}\n",
+		"app/a.wsp": "interface Counted {\n\tint count;\n}\n",
+		"app/b.wsp": "struct Hits implements Counted {\n\tprivate int count;\n}\n",
+	}, "app/b.wsp")
+	if !strings.Contains(otherFile, "declares implements Counted, but it does not") {
+		t.Errorf("unexpected message for a private field in another file: %q", otherFile)
+	}
+	files := map[string]string{
+		"main.wsp":  "func main() {}\n",
+		"app/a.wsp": "interface Counted {\n\tint count;\n}\nstruct Hits implements Counted {\n\tprivate int count;\n}\n",
+		"app/b.wsp": "func bump<Counted C>(*C c) {\n\tc.count += 1;\n}\n",
+	}
+	sameFile := messages(files, "app/a.wsp") + messages(files, "app/b.wsp")
+	if sameFile != "" {
+		t.Errorf("a private field, in the file of the interface, used by code of another file of the module: %q", sameFile)
+	}
+}

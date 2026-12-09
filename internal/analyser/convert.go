@@ -596,6 +596,10 @@ func (a *Analyser) checkConversion(expr *ast.CallExpr, target Type) Type {
 		}
 	}
 
+	if _, boxed := from.(BoxedType); boxed {
+		return a.assertBoxed(expr, target)
+	}
+
 	if !explicitConversion(from, target) {
 		d := a.errorf(expr, "cannot convert %s to %s", from.String(), target.String())
 		if isString(target) && (isCharType(from) || isUntypedChar(from)) {
@@ -937,4 +941,33 @@ func (a *Analyser) checkSpanConv(expr *ast.ConvExpr, span SpanType) Type {
 	a.info.Types[cast] = span
 	expr.Cast = cast
 	return span
+}
+
+func (a *Analyser) assertBoxed(expr *ast.CallExpr, target Type) Type {
+	var ref ast.TypeRef
+	switch name := expr.Name.(type) {
+	case *ast.IdentLiteral:
+		ref.Name = name.Value
+	case *ast.MemberExpr:
+		module, _ := name.Object.(*ast.IdentLiteral)
+		if module == nil {
+			a.errorf(expr, "cannot convert any to %s", target.String())
+			return InvalidType{}
+		}
+		ref.Module, ref.Name = module.Value, name.Field
+	}
+	ref.Layers = []ast.TypeLayer{{Optional: true}}
+	conv := &ast.ConvExpr{Type: ref, Args: expr.Args}
+	a.at(expr, conv)
+	assert := &ast.PropagateExpr{Value: conv, Assert: true, Null: true}
+	a.at(expr, assert)
+	got := a.checkLowered(assert)
+	if isInvalidType(got) {
+		return InvalidType{}
+	}
+	cast := &ast.CastExpr{Value: assert}
+	a.at(expr, cast)
+	a.info.Types[cast] = target
+	expr.Cast = cast
+	return target
 }
