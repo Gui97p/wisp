@@ -302,8 +302,8 @@ func TestYieldInLoopInsideArmOfArrowFunction(t *testing.T) {
 	c := start(t)
 	head := "enum Token {\n\tArrayBegin;\n\tArrayEnd;\n\tInt{int i;};\n}\nenum Value {\n\tNull;\n\tInt{int i;};\n\tArray{[]Value items;};\n}\nstruct S {\n\tint i;\n}\nfunc (*S s) next() !Token => .ArrayEnd;\nfunc (*S s) peek() !Token => .ArrayEnd;\n"
 	cases := map[string]string{
-		"arrow":       head + "func value(*S s, int depth, limit) !Value => match s.next()! {\n\t.Int |i| => .Int{i: i.i};\n\t.ArrayBegin => {\n\t\tloop {\n\t\t\tlet p = s.peek()!;\n\t\t\tif p == .ArrayEnd {\n\t\t\t\ts.next()!;\n\t\t\t\tyield .¦\n\t\t\t}\n\t\t}\n\t}\n};\n",
-		"block":       head + "func value(*S s, int depth, limit) !Value {\n\treturn match s.next()! {\n\t\t.Int |i| => .Int{i: i.i};\n\t\t.ArrayBegin => {\n\t\t\tloop {\n\t\t\t\tlet p = s.peek()!;\n\t\t\t\tif p == .ArrayEnd {\n\t\t\t\t\ts.next()!;\n\t\t\t\t\tyield .¦\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t};\n}\n",
+		"arrow":        head + "func value(*S s, int depth, limit) !Value => match s.next()! {\n\t.Int |i| => .Int{i: i.i};\n\t.ArrayBegin => {\n\t\tloop {\n\t\t\tlet p = s.peek()!;\n\t\t\tif p == .ArrayEnd {\n\t\t\t\ts.next()!;\n\t\t\t\tyield .¦\n\t\t\t}\n\t\t}\n\t}\n};\n",
+		"block":        head + "func value(*S s, int depth, limit) !Value {\n\treturn match s.next()! {\n\t\t.Int |i| => .Int{i: i.i};\n\t\t.ArrayBegin => {\n\t\t\tloop {\n\t\t\t\tlet p = s.peek()!;\n\t\t\t\tif p == .ArrayEnd {\n\t\t\t\t\ts.next()!;\n\t\t\t\t\tyield .¦\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t};\n}\n",
 		"simple arrow": head + "func value(*S s) !Value => match s.next()! {\n\t.ArrayBegin => {\n\t\tyield .¦\n\t}\n};\n",
 	}
 	for name, src := range cases {

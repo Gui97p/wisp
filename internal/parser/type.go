@@ -29,6 +29,20 @@ func (p *Parser) parseTypeDefinitionPrefix() *ast.TypeRef {
 		return ref
 	}
 
+	if p.current.Type == lexer.TOKEN_LT && p.peek.Type == lexer.TOKEN_IDENT {
+		ref := &ast.TypeRef{Layers: layers, Name: "_"}
+		ref.Line, ref.Col = p.current.Line, p.current.Column
+		p.advance()
+		ref.Binder = p.current.Literal
+		p.advance()
+		if p.current.Type != lexer.TOKEN_GT {
+			p.errorExpected(lexer.TOKEN_GT, p.current.Type)
+			return nil
+		}
+		ref.EndLine, ref.EndCol = p.currentEnd()
+		return ref
+	}
+
 	ref := &ast.TypeRef{Layers: layers}
 	ref.Name = p.typeWord()
 	ref.Line, ref.Col, ref.EndLine, ref.EndCol = p.currentIdentPos()

@@ -190,9 +190,14 @@ func innermostScope(info *analyser.Info, line, col int) *analyser.Scope {
 		}
 		sl, sc := node.Position()
 		el, ec := node.EndPosition()
+		rank := scope.Rank()
+		if rank == 2 {
+			continue
+		}
 		inner := best == nil ||
 			sl > bestLine || (sl == bestLine && sc > bestCol) ||
-			(sl == bestLine && sc == bestCol && (el < bestEndLine || (el == bestEndLine && ec < bestEndCol)))
+			(sl == bestLine && sc == bestCol && (el < bestEndLine || (el == bestEndLine && ec < bestEndCol))) ||
+			(sl == bestLine && sc == bestCol && el == bestEndLine && ec == bestEndCol && rank < best.Rank())
 		if inner {
 			best, bestLine, bestCol, bestEndLine, bestEndCol = scope, sl, sc, el, ec
 		}
@@ -231,7 +236,7 @@ func tiedScopes(info *analyser.Info, line, col int) []*analyser.Scope {
 		}
 		nl, nc := n.Position()
 		nel, nec := n.EndPosition()
-		if nl == sl && nc == sc && nel == el && nec == ec {
+		if nl == sl && nc == sc && nel == el && nec == ec && scope.Rank() == first.Rank() {
 			tied = append(tied, scope)
 		}
 	}

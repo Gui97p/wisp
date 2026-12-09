@@ -30,8 +30,8 @@ public func of<Hashable K>(K key) uint64 => match type key {
 	UnsignedWithChar |k| => mix(uint64(k));
 	Truth |k| => mix(if bool(k) => 1 : 0);
 	Text |k| => bytes([]byte(string(k)));
-	Enum |k| => mix(truncate(uint64, int(k)));
-	Pointer |k| => mix(uint64(k));
+	enum |k| => mix(truncate(uint64, int(k)));
+	*_ |k| => mix(uint64(k));
 	_ => key.hash();
 };
 

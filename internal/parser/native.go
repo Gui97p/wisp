@@ -27,7 +27,7 @@ var Lints = []Directive{
 	{Name: "unused_variables", Doc: "A variable, constant or parameter that is never read."},
 	{Name: "unused_imports", Doc: "An import that nothing uses."},
 	{Name: "dead_code", Doc: "A function or global that nothing uses."},
-	{Name: "unreachable_code", Doc: "A statement that comes after a return, break or continue."},
+	{Name: "unreachable_code", Doc: "A statement that comes after a return, break or continue, or a match type arm that an earlier arm already covers."},
 	{Name: "redundant_arrow", Doc: "A => written before the braces of an if, for or loop: the braces already hold the body."},
 	{Name: "large_locals", Doc: "A local variable of 1 MB or more, which may not fit in the stack."},
 	{Name: "warnings", Doc: "Every warning of the file."},

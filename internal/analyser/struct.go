@@ -295,6 +295,9 @@ func FieldAccessible(st *StructType, field, file string) bool {
 }
 
 func (a *Analyser) checkFieldReach(node ast.Node, st *StructType, field string) bool {
+	if member, isMember := node.(*ast.MemberExpr); isMember && member.Handle {
+		return true
+	}
 	if FieldAccessible(st, field, a.currentFile) {
 		return true
 	}

@@ -1337,6 +1337,7 @@ func (a *Analyser) pruneTypeSwitch(stmt *ast.IfStmt) bool {
 
 	var chosen *ast.BlockStmt
 	var bind *ast.TypeBind
+	var named armType
 	arm := stmt
 	for arm != nil && chosen == nil {
 		tests, isTest := typeTests(arm.Condition)
@@ -1346,6 +1347,11 @@ func (a *Analyser) pruneTypeSwitch(stmt *ast.IfStmt) bool {
 		for _, test := range tests {
 			if a.staticTypeMatch(test, subject) {
 				chosen, bind = arm.Then, test.Bind
+				if ref, ok := armRef(test); ok && ref.Binder != "" {
+					if element := shapeElement(ref, subject); element != nil {
+						named = armType{ref.Binder, element}
+					}
+				}
 				break
 			}
 		}
@@ -1368,6 +1374,8 @@ func (a *Analyser) pruneTypeSwitch(stmt *ast.IfStmt) bool {
 
 	if a.phantomBuilding && a.currentInline == nil {
 		a.shadowSkippedArms(stmt, chosen, subjectExpr)
+	} else {
+		a.markSkippedUses(stmt, chosen)
 	}
 
 	line, col := stmt.Position()
@@ -1381,6 +1389,11 @@ func (a *Analyser) pruneTypeSwitch(stmt *ast.IfStmt) bool {
 	if chosen != nil {
 		body.Statements = chosen.Statements
 		body.SetPos(chosen.Position())
+		body.SetEndPos(chosen.EndPosition())
+		if endLine, _ := chosen.EndPosition(); endLine == 0 && len(chosen.Statements) > 0 {
+			last := chosen.Statements[len(chosen.Statements)-1]
+			body.SetEndPos(last.EndPosition())
+		}
 		if bind != nil {
 			value := ast.Clone(subjectExpr, ast.CloneOptions{})
 			decl := &ast.VarStmt{Vars: []ast.Param{{Name: bind.Name, Line: bind.Line, Col: bind.Col, EndLine: bind.EndLine, EndCol: bind.EndCol}}, Values: []ast.Expression{value}}
@@ -1393,6 +1406,12 @@ func (a *Analyser) pruneTypeSwitch(stmt *ast.IfStmt) bool {
 	stmt.Then = body
 	stmt.Else = nil
 	stmt.SwitchLink, stmt.SwitchDefault = false, false
+	if named.name != "" {
+		if a.armTypes == nil {
+			a.armTypes = map[*ast.IfStmt]armType{}
+		}
+		a.armTypes[stmt] = named
+	}
 	return true
 }
 
@@ -1404,7 +1423,7 @@ func (a *Analyser) shadowSkippedArms(stmt *ast.IfStmt, chosen *ast.BlockStmt, su
 			return
 		}
 		if arm.Then != chosen {
-			a.shadowArm(arm.Then, tests[0].Bind, subject)
+			a.shadowArm(arm.Then, tests[0].Bind, subject, armBinder(tests[0]))
 		}
 		next, linked := arm.Else.(*ast.BlockStmt)
 		switch {
@@ -1414,15 +1433,37 @@ func (a *Analyser) shadowSkippedArms(stmt *ast.IfStmt, chosen *ast.BlockStmt, su
 			arm = next.Statements[0].(*ast.IfStmt)
 		default:
 			if linked && next != chosen {
-				a.shadowArm(next, nil, subject)
+				a.shadowArm(next, nil, subject, "")
 			}
 			return
 		}
 	}
 }
 
-func (a *Analyser) shadowArm(body *ast.BlockStmt, bind *ast.TypeBind, subject *ast.IdentLiteral) {
+type shadowKey struct {
+	file      string
+	line, col int
+}
+
+func (a *Analyser) shadowOnce(node ast.Node) bool {
+	line, col := node.Position()
+	key := shadowKey{a.currentFile, line, col}
+	if a.shadowedBodies[key] {
+		return false
+	}
+	if a.shadowedBodies == nil {
+		a.shadowedBodies = map[shadowKey]bool{}
+	}
+	a.shadowedBodies[key] = true
+	return true
+}
+
+func (a *Analyser) shadowArm(body *ast.BlockStmt, bind *ast.TypeBind, subject *ast.IdentLiteral, binder string) {
 	if body == nil {
+		return
+	}
+	if !a.shadowOnce(body) {
+		a.markUsed(body, nil)
 		return
 	}
 	clone := ast.Clone(body, ast.CloneOptions{})
@@ -1437,35 +1478,102 @@ func (a *Analyser) shadowArm(body *ast.BlockStmt, bind *ast.TypeBind, subject *a
 		block.Statements = append([]ast.Statement{decl}, block.Statements...)
 	}
 
-	loopVars := map[string]bool{}
+	a.shadowCheck(block, binder)
+}
+
+func (a *Analyser) markUsed(node ast.Node, except map[string]bool) {
+	if node == nil {
+		return
+	}
+	ast.Inspect(node, func(n ast.Node) bool {
+		if id, ok := n.(*ast.IdentLiteral); ok && !except[id.Value] {
+			if sym, found := a.scope.Resolve(id.Value); found {
+				sym.Used = true
+			}
+		}
+		return true
+	})
+}
+
+func (a *Analyser) markSkippedUses(stmt *ast.IfStmt, chosen *ast.BlockStmt) {
+	for arm := stmt; arm != nil; {
+		if _, isTest := typeTests(arm.Condition); !isTest {
+			return
+		}
+		if arm.Then != chosen {
+			a.markUsed(arm.Then, nil)
+		}
+		next, linked := arm.Else.(*ast.BlockStmt)
+		switch {
+		case arm.Else == nil:
+			return
+		case linked && len(next.Statements) == 1 && isSwitchLink(next.Statements[0]):
+			arm = next.Statements[0].(*ast.IfStmt)
+		default:
+			if linked && next != chosen {
+				a.markUsed(next, nil)
+			}
+			return
+		}
+	}
+}
+
+func (a *Analyser) shadowCheck(block *ast.BlockStmt, binders ...string) {
+	declared := map[string]bool{}
 	ast.Inspect(block, func(n ast.Node) bool {
 		switch node := n.(type) {
 		case *ast.ForStmt:
-			loopVars[node.Var], loopVars[node.Var2] = true, true
+			declared[node.Var], declared[node.Var2] = true, true
 		case *ast.IfStmt:
-			loopVars[node.Capture] = true
+			declared[node.Capture] = true
 		}
 		return true
 	})
 
+	a.enterScope().MarkShadow()
+	for _, name := range binders {
+		if name != "" {
+			a.scope.Define(&Symbol{Name: name, Kind: TYPE, Type: PrimitiveType{Name: "int"}, Used: true})
+		}
+	}
 	before := len(a.errors)
 	a.checkBlock(block)
+	a.exitScope()
+	a.markUsed(block, declared)
 	kept := a.errors[:before]
 	for _, d := range a.errors[before:] {
-		declaredByLoop := false
-		for name := range loopVars {
-			if name != "" && strings.HasPrefix(d.Message, "identifier "+name+" not declared") {
-				declaredByLoop = true
-			}
-		}
-		if declaredByLoop {
+		if d.Severity != diag.SeverityError {
 			continue
 		}
-		if d.Severity == diag.SeverityError && (strings.Contains(d.Message, "not declared in this scope") || strings.HasPrefix(d.Message, "unknown type")) {
+		if !strings.Contains(d.Message, "not declared in this scope") && !strings.HasPrefix(d.Message, "unknown type") {
+			continue
+		}
+		if strings.HasPrefix(d.Message, "unknown type") && strings.Contains(d.Message, "<") {
+			continue
+		}
+		own := false
+		for name := range declared {
+			if name != "" && (strings.HasPrefix(d.Message, "identifier "+name+" not declared") || strings.HasPrefix(d.Message, "unknown type "+name+".")) {
+				own = true
+			}
+		}
+		if !own {
 			kept = append(kept, d)
 		}
 	}
 	a.errors = kept
+}
+
+func (a *Analyser) shadowDropped(dropped ast.Statement) {
+	if !a.shadowOnce(dropped) {
+		a.markUsed(dropped, nil)
+		return
+	}
+	clone := ast.Clone(dropped, ast.CloneOptions{})
+	block := &ast.BlockStmt{Statements: []ast.Statement{clone}}
+	block.SetPos(dropped.Position())
+	block.SetEndPos(dropped.EndPosition())
+	a.shadowCheck(block)
 }
 
 func (a *Analyser) pruneTypeSwitchExpr(expr *ast.SwitchExpr) Type {

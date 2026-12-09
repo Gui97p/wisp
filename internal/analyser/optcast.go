@@ -285,7 +285,7 @@ func (a *Analyser) captureIsAbsent(stmt *ast.IfStmt) bool {
 func (a *Analyser) pruneAbsentCapture(stmt *ast.IfStmt) {
 	if a.phantomBuilding && a.currentInline == nil && stmt.CaptureSrc != nil {
 		bind := &ast.TypeBind{Name: stmt.Capture, Line: stmt.CaptureAt.Line, Col: stmt.CaptureAt.Col, EndLine: stmt.CaptureAt.EndLine, EndCol: stmt.CaptureAt.EndCol}
-		a.shadowArm(stmt.Then, bind, stmt.CaptureSrc)
+		a.shadowArm(stmt.Then, bind, stmt.CaptureSrc, "")
 	}
 	never := &ast.BoolLiteral{Value: false}
 	a.at(stmt, never)

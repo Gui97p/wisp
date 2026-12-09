@@ -191,6 +191,7 @@ func (a *Analyser) checkStaticIf(stmt *ast.IfStmt) {
 	}
 	if dropped != nil {
 		a.markMentioned(dropped)
+		a.shadowDropped(dropped)
 	}
 	if chosen == nil {
 		empty := &ast.BlockStmt{}
@@ -327,7 +328,7 @@ func (a *Analyser) replaceHandleMember(n *ast.MemberExpr, name string, h *compHa
 			return nil, false
 		}
 		object := ast.Clone(n.Object, options)
-		member := &ast.MemberExpr{Object: object, Field: h.name, FieldAt: n.FieldAt}
+		member := &ast.MemberExpr{Object: object, Field: h.name, FieldAt: n.FieldAt, Handle: true}
 		return positioned(member, n), true
 	}
 	if !isHandleIdent(n.Object, name) {

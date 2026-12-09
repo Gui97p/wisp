@@ -205,6 +205,9 @@ func (p *Parser) parsePrefixInner() ast.Expression {
 		if p.looksLikeLambda() {
 			return p.parseFuncLiteral()
 		}
+		if p.peek.Type == lexer.TOKEN_STAR || p.peek.Type == lexer.TOKEN_QUESTION_MARK {
+			return p.parsePointerConversion()
+		}
 		return p.parseGroupedExpression()
 	}
 

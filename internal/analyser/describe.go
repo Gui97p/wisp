@@ -9,6 +9,10 @@ import (
 )
 
 func TypeText(t Type) string {
+	return FriendlyType(typeText(t))
+}
+
+func typeText(t Type) string {
 	switch v := t.(type) {
 	case *StructType:
 		return v.Name
@@ -42,7 +46,7 @@ func FuncSignature(name string, ft *FuncType, decl *ast.FuncDecl) string {
 		receiver += ") "
 	}
 
-	return fmt.Sprintf("func %s%s(%s)%s", receiver, name, strings.Join(ParamLabels(ft, decl), ", "), returnsText(ft))
+	return FriendlyType(fmt.Sprintf("func %s%s(%s)%s", receiver, name, strings.Join(ParamLabels(ft, decl), ", "), returnsText(ft)))
 }
 
 func ParamLabels(ft *FuncType, decl *ast.FuncDecl) []string {

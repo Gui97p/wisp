@@ -192,6 +192,7 @@ type MemberExpr struct {
 	Field   string
 	FieldAt Position
 	Splice  Expression
+	Handle  bool
 
 	NodePos
 }

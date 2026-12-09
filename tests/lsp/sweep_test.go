@@ -495,6 +495,9 @@ func TestSweepAwkwardFilesDoNotStopTheServer(t *testing.T) {
 }
 
 func TestSweepTypingThroughAProject(t *testing.T) {
+	if testing.Short() {
+		t.Skip("slow: runs with the full suite")
+	}
 	c := start(t)
 	s := openSweep(t, c, "main.wsp", map[string]string{"main.wsp": sweepModule, "util.wsp": sweepUtil})
 	version := 2

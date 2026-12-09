@@ -24,6 +24,9 @@ func truncations(text string, cuts int) []string {
 }
 
 func TestFuzzTruncatedRealFiles(t *testing.T) {
+	if testing.Short() {
+		t.Skip("slow: runs with the full suite")
+	}
 	var paths []string
 	for _, pattern := range []string{"../../tour/*.wsp", "../../std/errors/*.wsp", "../../std/testing.wsp", "../../std/conv/float.wsp", "../../std/math/math.wsp", "../../std/fmt/*.wsp"} {
 		found, _ := filepath.Glob(pattern)

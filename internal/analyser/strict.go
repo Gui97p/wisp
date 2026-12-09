@@ -206,7 +206,11 @@ func (a *Analyser) representatives(g *GenericDecl) ([][]representative, bool) {
 		if param.Constraint == nil {
 			reps[i] = []representative{{value: current[i]}}
 			if g.Func != nil && choosesByType(g.Func) {
+				bytes := mentionsByteSlice(g.Func)
 				for _, sample := range a.shapeSamples() {
+					if span, isSpan := sample.(SpanType); isSpan && !bytes && span.Element.Equals(PrimitiveType{Name: "uint8"}) {
+						continue
+					}
 					reps[i] = append(reps[i], representative{value: TypeValue{Type: sample}, note: fmt.Sprintf("%s = %s", param.Name, describeSample(sample))})
 				}
 			}
@@ -496,22 +500,37 @@ func choosesByType(fn *ast.FuncDecl) bool {
 	return found
 }
 
+func mentionsByteSlice(fn *ast.FuncDecl) bool {
+	found := false
+	ast.Inspect(fn, func(n ast.Node) bool {
+		if test, isBinary := n.(*ast.BinaryExpr); isBinary && test.TypeTest {
+			if ref, ok := armRef(test); ok && len(ref.Layers) == 1 && ref.Layers[0].IsSpan && ref.Module == "" && ref.Name == "uint8" {
+				found = true
+			}
+		}
+		return !found
+	})
+	return found
+}
+
 func (a *Analyser) shapeSamples() []Type {
 	integer := PrimitiveType{Name: "int"}
+	element := sampleElement()
 	samples := []Type{
 		integer,
 		PrimitiveType{Name: "uint"},
 		PrimitiveType{Name: "bool"},
 		PrimitiveType{Name: "float"},
 		PrimitiveType{Name: "string"},
-		SpanType{Element: PrimitiveType{Name: "byte"}},
-		SpanType{Element: integer},
-		ArrayType{Size: 2, Element: integer},
-		PointerType{Element: integer},
+		SpanType{Element: element},
+		SpanType{Element: PrimitiveType{Name: "uint8"}},
+		ArrayType{Size: 2, Element: element},
+		PointerType{Element: element},
 	}
-	if optional, problem := tryOptionalOf(integer); problem == "" {
+	if optional, problem := tryOptionalOf(element); problem == "" {
 		samples = append(samples, optional)
 	}
+	samples = append(samples, sampleEnum())
 	for _, name := range []string{sampleRecord, sampleUnion} {
 		symbol, found := a.universe.Resolve(name)
 		if !found || symbol.Generic == nil {
@@ -534,6 +553,44 @@ func describeSample(t Type) string {
 		return "a struct of an int, a string and a bool"
 	case strings.HasPrefix(name, sampleUnion):
 		return "an enum with data"
+	case name == sampleEnumName:
+		return "an enum"
 	}
 	return name
+}
+
+const sampleEnumName = "__wisp_sample_enum"
+
+func sampleEnum() Type {
+	nt := NamedType{Name: sampleEnumName, Underlying: PrimitiveType{Name: "int"}, Enum: true, Exported: true, Members: map[string]int64{"First": 0, "Second": 1}, MemberOrder: []string{"First", "Second"}, MemberDocs: map[string]string{}, Methods: map[string]*FuncType{}}
+	nt.Methods["name"] = &FuncType{Name: "name", Returns: []Type{PrimitiveType{Name: "string"}}, Receiver: nt, Exported: true}
+	return nt
+}
+
+const sampleElementName = "__wisp_sample_element"
+
+func sampleElement() Type {
+	return NamedType{Name: sampleElementName, Underlying: PrimitiveType{Name: "int"}, Exported: true, Methods: map[string]*FuncType{}}
+}
+
+func IsSampleElement(t Type) bool {
+	nt, ok := t.(NamedType)
+	return ok && nt.Name == sampleElementName
+}
+
+func FriendlyType(text string) string {
+	return friendlySamples.Replace(text)
+}
+
+var friendlySamples = strings.NewReplacer(sampleRecord+"<int>", "record", sampleUnion+"<int>", "union", sampleEnumName, "enum", sampleElementName, "_")
+
+func (a *Analyser) friendlyDiagnostics() {
+	for i := range a.errors {
+		d := &a.errors[i]
+		d.Message = FriendlyType(d.Message)
+		d.Help = FriendlyType(d.Help)
+		for j := range d.Notes {
+			d.Notes[j].Message = FriendlyType(d.Notes[j].Message)
+		}
+	}
 }

@@ -73,3 +73,7 @@ func enumNameMethod(td *ast.TypeDecl) *ast.FuncDecl {
 	fd.SetEndPos(endLine, endCol)
 	return fd
 }
+
+func isGeneratedName(ft *FuncType) bool {
+	return ft.Decl != nil && ft.Decl.Generated && ft.Decl.Name == "name"
+}

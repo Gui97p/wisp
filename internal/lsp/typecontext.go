@@ -54,6 +54,8 @@ func afterLast(text, separators string) string {
 	return text[strings.LastIndexAny(text, separators)+1:]
 }
 
+var castTyping = regexp.MustCompile(`^[?*](?:[?*]|\[[^\[\]]*\])*((?:[A-Za-z_]\w*\.)?[A-Za-z_]?\w*)$`)
+
 var implementsTyping = regexp.MustCompile(`\bimplements\s+(?:[A-Za-z_][\w.]*(?:<[^<>{};]*>)?\s*,\s*)*([A-Za-z_][\w.]*)?$`)
 
 func typeContextAt(text string) (typeContext, bool) {
@@ -94,6 +96,10 @@ func typeContextAt(text string) (typeContext, bool) {
 		ctx.own = m[1]
 		return ctx, true
 	case '(':
+		if m := castTyping.FindStringSubmatch(body); m != nil {
+			ctx, _ := typingType(m[1])
+			return ctx, true
+		}
 		switch {
 		case funcHeader.MatchString(header), returnHeader.MatchString(header):
 			segment := afterLast(body, ",")
@@ -151,6 +157,11 @@ func typeItems(info *analyser.Info, line, col int, ctx typeContext) []protocol.C
 				if isTypeSymbol(ex) && (!ctx.interfaces || ex.Kind == analyser.INTERFACE) {
 					items = append(items, symbolItem(ex, ""))
 				}
+			}
+		}
+		if st, isStruct := owner.Type.(*analyser.StructType); isStruct && st.Sum != nil {
+			for _, variant := range st.Sum.Variants {
+				items = append(items, item(variant.Name, protocol.CompletionItemKindEnumMember, "payload of "+st.Name+"."+variant.Name))
 			}
 		}
 		return items

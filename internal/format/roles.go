@@ -210,7 +210,7 @@ func classify(tokens []token) []role {
 			r = roleNoteOpen
 			stack = append(stack, frame{open: k, note: true})
 		case k == lexer.TOKEN_LPAREN || k == lexer.TOKEN_LBRACKET:
-			if k == lexer.TOKEN_LBRACKET && !prevEnd(i) {
+			if k == lexer.TOKEN_LBRACKET && (!prevEnd(i) || roles[i-1] == roleBlockClose) {
 				stack = append(stack, frame{open: k, opensDecl: true})
 			} else {
 				stack = append(stack, frame{open: k})
@@ -294,6 +294,10 @@ func classify(tokens []token) []role {
 			}
 		case (k == lexer.TOKEN_GT || k == lexer.TOKEN_SHIFT_RIGHT) && genericClosers[i]:
 			r = roleGenericClose
+		case k == lexer.TOKEN_LT && i > 0 && i+2 < len(tokens) && tokens[i+1].kind == lexer.TOKEN_IDENT && tokens[i+2].kind == lexer.TOKEN_GT &&
+			(roles[i-1] == roleTypeBracketClose || roles[i-1] == roleOptionalQ || roles[i-1] == roleUnary):
+			genericClosers[i+2] = true
+			r = roleGenericOpen
 		case k == lexer.TOKEN_LT && prevKind(i) == lexer.TOKEN_IDENT && genericOpens(tokens, i, genericClosers):
 			r = roleGenericOpen
 		case k == lexer.TOKEN_LT && selectorKeyword(prevKind(i)):
@@ -433,11 +437,36 @@ func opensNote(tokens []token, roles []role, stack []frame, i int) bool {
 	top := stack[len(stack)-1]
 	inDecl := top.open == lexer.TOKEN_LBRACE && top.declList
 	switch {
+	case inDecl && prev.kind == lexer.TOKEN_RBRACE && typeFollowsBracket(tokens, i):
+		return false
 	case inDecl && (operandEnd(prev, roles[i-1]) || prev.kind == lexer.TOKEN_RBRACE):
 		return true
 	case prev.kind == lexer.TOKEN_IDENT && i >= 2:
 		before := tokens[i-2]
 		return before.kind == lexer.TOKEN_IDENT || isTypeKeyword(before.kind) || roles[i-2] == roleTypeBracketClose || roles[i-2] == roleGenericClose
+	}
+	return false
+}
+
+func typeFollowsBracket(tokens []token, open int) bool {
+	depth := 0
+	for j := open; j < len(tokens); j++ {
+		switch tokens[j].kind {
+		case lexer.TOKEN_LBRACKET:
+			depth++
+		case lexer.TOKEN_RBRACKET:
+			depth--
+			if depth == 0 {
+				if j+1 >= len(tokens) {
+					return false
+				}
+				switch tokens[j+1].kind {
+				case lexer.TOKEN_IDENT, lexer.TOKEN_STAR, lexer.TOKEN_QUESTION_MARK, lexer.TOKEN_LBRACKET, lexer.TOKEN_LT:
+					return true
+				}
+				return isTypeKeyword(tokens[j+1].kind)
+			}
+		}
 	}
 	return false
 }

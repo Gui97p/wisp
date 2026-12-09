@@ -14328,8 +14328,8 @@ func of<Hashable K>(K key) uint64 {
         unsigned => return mix(uint64(key));
         bool => return if key => 1 : 2;
         string => return uint64(len(key));
-        Enum |e| => return mix(truncate(uint64, int(e)));
-        Pointer |p| => return mix(uint64(uint(p)));
+        enum |e| => return mix(truncate(uint64, int(e)));
+        *_ |p| => return mix(uint64(uint(p)));
         _ => return mix(key.hash());
     }
 }
@@ -14342,8 +14342,8 @@ func samePointer<Pointer P>(P a, P b) bool => a == b;
 
 func kind<T>(T v) string {
     match type v {
-        Enum |e| => return "enum";
-        Pointer |p| => return "pointer";
+        enum |e| => return "enum";
+        *_ |p| => return "pointer";
         string => return "string";
         signed => return "signed";
         _ => return "other";
@@ -14904,6 +14904,79 @@ func main() {
     fmt.println("{total(&g)} {total(&o)} {total(&mixed)}");
 }
 `, expected: []string{"signed bool bytes slice array optional record union optional", "6 5 4"}},
+	{dir: "match_type_named", src: `import "std/fmt";
+import "std/mem";
+import "std/seq";
+
+struct Src {
+    []int vals;
+    int at;
+}
+
+func (*Src s) next() int {
+    int v = s.vals[s.at];
+    s.at++;
+    return v;
+}
+
+func (*Src s) more() bool => s.at < len(s.vals);
+
+func (*Src s) read<T>(*T out, mem.Allocator a) ! {
+    match type out@ {
+        int => {
+            out@ = s.next();
+        }
+        [_]<E> => {
+            for i in 0..len(out@) {
+                E item;
+                s.read(&item, a)!;
+                out@[i] = item;
+            }
+        }
+        []<E> => {
+            seq.Vec<E> v = seq.vec<E>(a);
+            defer! v.release();
+            loop s.more() {
+                E item;
+                s.read(&item, a)!;
+                v.append(item)!;
+            }
+            out@ = v.take();
+        }
+        ?<E> => {
+            E item;
+            s.read(&item, a)!;
+            out@ = item;
+        }
+        *<E> => {
+            *E p = mem.create<E>(a)!;
+            s.read(p, a)!;
+            out@ = p;
+        }
+    }
+}
+
+func main() ! {
+    mem.Arena arena = mem.arena(mem.heap);
+    defer arena.release();
+    mem.Allocator a = &arena;
+    [3]int data = [_]int{1, 2, 3};
+    Src s = .{vals: data};
+    []int xs;
+    s.read(&xs, a)!;
+    Src t = .{vals: data};
+    [2]int arr;
+    t.read(&arr, a)!;
+    Src u = .{vals: data};
+    ?int o;
+    u.read(&o, a)!;
+    Src w = .{vals: data};
+    int d = 0;
+    *int p = &d;
+    w.read(&p, a)!;
+    fmt.println("{len(xs)} {xs[2]} {arr[0]} {arr[1]} {o ?? 0} {p@}");
+}
+`, expected: []string{"3 3 1 2 1 1"}},
 	{dir: "inline_generic_method", src: `import "std/fmt";
 import "std/math";
 
@@ -14965,8 +15038,8 @@ func main() !{
     small.reset();
     let _, e6 = base64.encode(base64.standard, &small, "a");
     fmt.println("{e1 != null} {e2 != null} {e3 != null} {e4 != null} {e5 != null} {e6 != null}");
-    string t = base64.toString(mem.heap, base64.standard, "Wisp!")!;
-    []byte raw = base64.fromString(mem.heap, base64.standard, t)!;
+    string t = base64.encodeString(mem.heap, base64.standard, "Wisp!")!;
+    []byte raw = base64.decodeBytes(mem.heap, base64.standard, t)!;
     fmt.println("short {t} {string(raw)}");
     mem.free(mem.heap, t);
     mem.free(mem.heap, raw);
@@ -15134,8 +15207,8 @@ func main() !{
     io.FixedWriter narrow = io.fixedWriter([2]byte{});
     let _, e4 = hex.encode(&narrow, "ab");
     fmt.println("encspace {e4 != null}");
-    string t = hex.toString(mem.heap, "Wisp")!;
-    []byte raw = hex.fromString(mem.heap, t)!;
+    string t = hex.encodeString(mem.heap, "Wisp")!;
+    []byte raw = hex.decodeBytes(mem.heap, t)!;
     fmt.println("short {t} {string(raw)}");
     mem.free(mem.heap, t);
     mem.free(mem.heap, raw);

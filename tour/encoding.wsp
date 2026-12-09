@@ -7,7 +7,7 @@
 // and tell how many bytes they wrote, so where the result goes is up to you: a
 // `strings.Builder` allocates it, an `io.FixedWriter` over a buffer you own does
 // not allocate at all. `encodeBuilder` and `decodeBuilder` are the short way to get a
-// new `strings.Builder`, and `toString` and `fromString` a result from an
+// new `strings.Builder`, and `encodeString` and `decodeBytes` a result from an
 // allocator. An `Encoder` or a `Decoder` is a `Writer` that converts what is
 // written to it, so `io.copy` can feed one from a file. Decoding text that is
 // not valid gives the `Invalid` error.
@@ -46,9 +46,9 @@ func hexadecimal() ! {
 	encoder.write([]byte("Wi"))!;
 	encoder.write([]byte("sp"))!;  // pieces holds "57697370"
 
-	string quick = hex.toString(mem.heap, "Wisp")!;  // "57697370"
+	string quick = hex.encodeString(mem.heap, "Wisp")!;  // "57697370"
 	defer mem.free(mem.heap, quick);
-	[]byte bytes = hex.fromString(mem.heap, quick)!;  // the bytes of "Wisp"
+	[]byte bytes = hex.decodeBytes(mem.heap, quick)!;  // the bytes of "Wisp"
 	defer mem.free(mem.heap, bytes);
 }
 
@@ -81,7 +81,7 @@ func base() ! {
 	defer back.release();
 	base64.decode(base64.standard, &back, standard.text())!;  // back holds the bytes of "Wisp!"
 
-	string quick = base64.toString(mem.heap, base64.url, "Wisp!")!;  // "V2lzcCE"
+	string quick = base64.encodeString(mem.heap, base64.url, "Wisp!")!;  // "V2lzcCE"
 	defer mem.free(mem.heap, quick);
 }
 

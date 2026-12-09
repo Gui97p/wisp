@@ -1,4 +1,4 @@
-.PHONY: build prod prod-windows release check-toolchain-linux check-toolchain-windows toolchain install test-windows test-lsp test-cli test-fmt ext install-ext run clean version testgen test test-x64 bench
+.PHONY: build prod prod-windows release check-toolchain-linux check-toolchain-windows toolchain install test-windows test-lsp test-cli test-fmt ext install-ext run clean version testgen test test-x64 bench test-lsp-full
 APP=wisp
 DIST=dist/wisp
 STAGE=dist/wisp-tmp
@@ -78,6 +78,9 @@ test-windows: build testgen
 	WISP_TOOLCHAIN=$(CURDIR)/dependencies/toolchain/linux-amd64/bin WISP=bin/$(APP) tests/run.sh windows $(FILTER)
 
 test-lsp:
+	go test -short -count=1 ./tests/lsp
+
+test-lsp-full:
 	go test -count=1 ./tests/lsp
 
 test-cli:
@@ -86,7 +89,7 @@ test-cli:
 test-fmt:
 	go test -count=1 ./tests/fmt
 
-test: test-x64 test-lsp test-cli test-fmt
+test: test-x64 test-lsp-full test-cli test-fmt
 
 bench:
 	python3 benchmark/bench.py $(ARGS)

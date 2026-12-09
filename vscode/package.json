@@ -98,12 +98,6 @@
                 "embeddedLanguages": {}
             }
         ],
-        "snippets": [
-            {
-                "language": "wisp",
-                "path": "./snippets/wisp.json"
-            }
-        ],
         "commands": [
             {
                 "command": "wisp.restartLSP",

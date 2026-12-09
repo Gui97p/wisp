@@ -12,7 +12,10 @@ import (
 )
 
 type Analyser struct {
-	program *ast.Program
+	shadowedBodies map[shadowKey]bool
+	armTypes       map[*ast.IfStmt]armType
+	shadowedArms   map[[2]int]bool
+	program        *ast.Program
 
 	info  *Info
 	scope *Scope
@@ -210,6 +213,7 @@ func AnalyzeGroup(group []*Analyser) {
 		a.exports = a.buildExports(false)
 		a.checkPartConflicts()
 		a.dropExpandedDuplicates()
+		a.friendlyDiagnostics()
 		a.dedupeDiagnostics()
 	}
 }
@@ -250,6 +254,11 @@ func (a *Analyser) pendingLinks() bool {
 
 func (a *Analyser) resolveTypeRef(node ast.Node, scope *Scope, ref ast.TypeRef) Type {
 	var result Type
+
+	if ref.Binder != "" {
+		a.errorAtRef(node, ref, "<%s> names a type only in an arm of a match type: write `[]<%s>` as an arm, or a type that exists", ref.Binder, ref.Binder)
+		return InvalidType{}
+	}
 
 	if ref.IsFunc {
 		params := make([]Type, len(ref.FuncParams))

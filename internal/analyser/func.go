@@ -142,6 +142,9 @@ func (a *Analyser) checkFuncBodyOf(fd *ast.FuncDecl, ft *FuncType, recvType Type
 	placeholders := fd.Inline && fd.HasConstParams()
 	a.enterScope()
 	defer a.exitScope()
+	if a.phantomBuilding && a.phantomNote != "" {
+		a.scope.MarkSample()
+	}
 
 	line, col := fd.Position()
 

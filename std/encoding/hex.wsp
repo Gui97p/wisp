@@ -4,7 +4,7 @@
 /// `decode` write to an `io.Writer` and tell how many bytes they wrote: give them a
 /// `strings.Builder` to get the result as a string, or an `io.FixedWriter` over a
 /// buffer to write without allocating. `encodeBuilder` and `decodeBuilder` give a new
-/// `strings.Builder`, `toString` and `fromString` a result from the allocator you
+/// `strings.Builder`, `encodeString` and `decodeBytes` a result from the allocator you
 /// pass. An `Encoder` or a `Decoder` is a `Writer` in front of another one, to
 /// convert what is written to it as it goes, for example with `io.copy`. The text
 /// is given and read as a `string`, which holds bytes as well as characters.
@@ -142,7 +142,7 @@ public func decodeBuilder(mem.Allocator a, string s) !strings.Builder b = string
 }
 
 /// Returns the hex text of `src` in lowercase as a new string, allocated from `a`. The caller frees it with `mem.free`, or leaves it to an arena or a `Fixed`. Fails with the error of the allocator.
-public func toString(mem.Allocator a, string src) !string {
+public func encodeString(mem.Allocator a, string src) !string {
 	[]byte buf = mem.makeDirty<byte>(a, encodedLen(len(src)))!;
 	defer! a.free(buf);
 	io.FixedWriter w = io.fixedWriter(buf);
@@ -151,7 +151,7 @@ public func toString(mem.Allocator a, string src) !string {
 }
 
 /// Returns the bytes that the hex text `s` stands for, in a new slice allocated from `a`. The caller frees it with `mem.free`, or leaves it to an arena or a `Fixed`. Fails with `Invalid` as `decode` does, or with the error of the allocator.
-public func fromString(mem.Allocator a, string s) ![]byte buf = mem.makeDirty<byte>(a, decodedLen(s)) ! {
+public func decodeBytes(mem.Allocator a, string s) ![]byte buf = mem.makeDirty<byte>(a, decodedLen(s)) ! {
 	defer! a.free(buf);
 	io.FixedWriter w = io.fixedWriter(buf);
 	decode(&w, s)!;

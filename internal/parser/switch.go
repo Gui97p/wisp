@@ -79,6 +79,9 @@ func (p *Parser) startsTypeLabel(typed bool) bool {
 	if typed && p.current.Type == lexer.TOKEN_LBRACKET {
 		return true
 	}
+	if typed && p.current.Type == lexer.TOKEN_ENUM {
+		return true
+	}
 	if typed && p.current.Type == lexer.TOKEN_IDENT && p.peek.Type == lexer.TOKEN_LT {
 		return true
 	}
@@ -188,7 +191,12 @@ func (p *Parser) parseOneCaseExpression(value ast.Expression, line, col int, typ
 
 	if p.startsTypeLabel(typed) {
 		labelLine, labelCol := p.current.Line, p.current.Column
-		ref := p.parseTypeDefinitionPrefix()
+		var ref *ast.TypeRef
+		if p.current.Type == lexer.TOKEN_ENUM {
+			ref = &ast.TypeRef{Name: "Enum", Line: labelLine, Col: labelCol, EndLine: labelLine, EndCol: labelCol + len("enum") - 1}
+		} else {
+			ref = p.parseTypeDefinitionPrefix()
+		}
 		if ref == nil {
 			return nil
 		}
@@ -228,6 +236,14 @@ func (p *Parser) parseOneCaseExpression(value ast.Expression, line, col int, typ
 	}
 
 	if typed {
+		if id, isIdent := expr.(*ast.IdentLiteral); isIdent && id.Value == "Enum" {
+			p.errorf("the arm for enums is written `enum`, in lowercase like `signed` and `record`")
+			return nil
+		}
+		if id, isIdent := expr.(*ast.IdentLiteral); isIdent && id.Value == "Pointer" {
+			p.errorf("the arm for pointers is written `*_`: Pointer is a constraint for generic parameters, not an arm")
+			return nil
+		}
 		bind, ok := p.parseTypeBind(typed)
 		if !ok {
 			return nil

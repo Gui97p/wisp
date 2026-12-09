@@ -2,6 +2,7 @@ package lsp
 
 import (
 	"bytes"
+	"github.com/Gui97p/wisp/internal/lexer"
 	"github.com/Gui97p/wisp/internal/parser"
 	"maps"
 	"regexp"
@@ -74,7 +75,7 @@ func completion(uri protocol.DocumentUri, pos protocol.Position, trigger string)
 			kept = append(kept, it)
 		}
 	}
-	return kept
+	return withSnippets(path, pos, kept)
 }
 
 func completionItems(uri protocol.DocumentUri, pos protocol.Position, trigger string) []protocol.CompletionItem {
@@ -473,6 +474,14 @@ func patchedInfo(path string, pos protocol.Position) *analyser.Info {
 	}
 	if text[offset-1] != '.' {
 		if !afterArrow(text, offset) {
+			if !isIdentByte(text[offset-1]) {
+				return nil
+			}
+			for _, filler := range unfinishedTails(text, offset) {
+				if info := patchedWith(path, text, offset, -1, filler); info != nil {
+					return info
+				}
+			}
 			return nil
 		}
 		fillers := []string{"_;", "return;"}
@@ -518,6 +527,11 @@ func patchedWith(path string, text []byte, offset, repair int, filler string) *a
 	patched = append(patched, filler...)
 	patched = append(patched, text[offset:]...)
 
+	probe := parser.NewParser(lexer.NewLexer(patched))
+	probe.ParseProgram()
+	if probe.HasErrors() {
+		return nil
+	}
 	buffers := maps.Clone(fileBuffer)
 	buffers[path] = patched
 	pa, err := runProjectAnalysis(path, buffers)
@@ -1048,7 +1062,7 @@ func symbolItem(sym *analyser.Symbol, suffix string) protocol.CompletionItem {
 	}
 	detail := ""
 	if sym.Type != nil {
-		detail = sym.Type.String()
+		detail = analyser.FriendlyType(sym.Type.String())
 	}
 	if help, builtin := isBuiltin(sym); builtin {
 		it := item(sym.Name, kind, help.signature)
@@ -1453,4 +1467,14 @@ func cursorAfterArrow(path string, pos protocol.Position) bool {
 	}
 	offset := cursorOffset(text, int(pos.Line), int(pos.Character))
 	return offset > 0 && afterArrow(text, offset)
+}
+
+func unfinishedTails(text []byte, offset int) []string {
+	lineStart := bytes.LastIndexByte(text[:offset], '\n') + 1
+	line := string(text[lineStart:offset])
+	tails := []string{";", ")!;", ");", ")"}
+	if i := strings.LastIndex(line, "if "); i >= 0 && !strings.Contains(line[i:], "=>") && !strings.Contains(line[i:], "{") {
+		tails = append([]string{" => _ : _", " => _ : _;", " => _ : _)!;", " => _ : _);", " {}"}, tails...)
+	}
+	return tails
 }

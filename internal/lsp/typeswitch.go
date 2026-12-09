@@ -32,6 +32,7 @@ func typeGroupItems() []protocol.CompletionItem {
 	return []protocol.CompletionItem{
 		item("signed", protocol.CompletionItemKindClass, "group: every signed integer, v is an int"),
 		item("unsigned", protocol.CompletionItemKindClass, "group: every unsigned integer, v is a uint"),
+		item("enum", protocol.CompletionItemKindClass, "group: every enum without data, v has name()"),
 		item("record", protocol.CompletionItemKindClass, "group: every struct, its fields are walked with fields(T)"),
 		item("union", protocol.CompletionItemKindClass, "group: every enum with data, its variants are walked with variants(T)"),
 	}

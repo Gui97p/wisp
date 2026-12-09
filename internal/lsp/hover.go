@@ -800,6 +800,9 @@ func structHover(st *analyser.StructType, doc string) string {
 }
 
 func typeHover(sym *analyser.Symbol) string {
+	if analyser.IsSampleElement(sym.Type) {
+		return renderDoc(sym.Name, "The type of the elements this arm matches, which is not known until the function is used.")
+	}
 	switch t := sym.Type.(type) {
 	case analyser.ErrorType:
 		return renderDoc("Error", errorDoc)

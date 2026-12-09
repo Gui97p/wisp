@@ -171,6 +171,7 @@ type TypeRef struct {
 	Module string
 	Name   string
 	Args   []TypeArg
+	Binder string
 
 	Resolved int
 
@@ -203,6 +204,12 @@ func (t *TypeRef) String() string {
 	if t.Module != "" {
 		b.WriteString(t.Module)
 		b.WriteString(".")
+	}
+	if t.Binder != "" {
+		b.WriteString("<")
+		b.WriteString(t.Binder)
+		b.WriteString(">")
+		return b.String()
 	}
 	b.WriteString(t.Name)
 	if len(t.Args) > 0 {

@@ -72,3 +72,46 @@ func (a *Analyser) shapeMatches(ref ast.TypeRef, subject Type) bool {
 	}
 	return a.shapeMatches(rest, array.Element)
 }
+
+func shapeElement(ref ast.TypeRef, subject Type) Type {
+	for _, layer := range ref.Layers {
+		switch {
+		case layer.Optional:
+			element, ok := optionalElement(subject)
+			if !ok {
+				return nil
+			}
+			subject = element
+		case layer.Pointer:
+			pointer, ok := underlying(subject).(PointerType)
+			if !ok {
+				return nil
+			}
+			subject = pointer.Element
+		case layer.IsSpan:
+			span, ok := underlying(subject).(SpanType)
+			if !ok {
+				return nil
+			}
+			subject = span.Element
+		default:
+			array, ok := underlying(subject).(ArrayType)
+			if !ok {
+				return nil
+			}
+			subject = array.Element
+		}
+	}
+	return subject
+}
+
+type armType struct {
+	name string
+	tp   Type
+}
+
+func (a *Analyser) defineArmType(stmt *ast.IfStmt) {
+	if bound, ok := a.armTypes[stmt]; ok {
+		a.scope.Define(&Symbol{Name: bound.name, Kind: TYPE, Type: bound.tp, Used: true})
+	}
+}

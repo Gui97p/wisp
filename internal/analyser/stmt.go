@@ -207,6 +207,9 @@ func (a *Analyser) checkReturnStmt(stmt *ast.ReturnStmt) {
 }
 
 func (a *Analyser) checkIfStmt(stmt *ast.IfStmt) {
+	if stmt.IsSwitch {
+		a.warnShadowedArms(stmt)
+	}
 	if stmt.IsSwitch && a.pruneTypeSwitch(stmt) {
 		stmt.IsSwitch = false
 	}
@@ -227,6 +230,7 @@ func (a *Analyser) checkIfStmt(stmt *ast.IfStmt) {
 	a.bindSumCase(stmt)
 
 	a.enterScope()
+	a.defineArmType(stmt)
 	a.narrowSwitchVariable(stmt.Condition)
 	a.checkBlock(stmt.Then)
 	a.exitScope()

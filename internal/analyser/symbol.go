@@ -91,6 +91,8 @@ type Scope struct {
 	parent  *Scope
 	symbols map[string]*Symbol
 	lambda  bool
+	shadow  bool
+	sample  bool
 
 	privates     map[string]map[string]*Symbol
 	privateFiles map[string]int
@@ -230,4 +232,21 @@ func (s *Scope) topLevel(name, file string) (*Symbol, bool) {
 	}
 	sym, ok := s.symbols[name]
 	return sym, ok
+}
+
+func (s *Scope) MarkShadow() { s.shadow = true }
+
+func (s *Scope) MarkSample() { s.sample = true }
+
+func (s *Scope) Rank() int {
+	rank := 0
+	for scope := s; scope != nil; scope = scope.parent {
+		if scope.shadow {
+			return 2
+		}
+		if scope.sample {
+			rank = 1
+		}
+	}
+	return rank
 }

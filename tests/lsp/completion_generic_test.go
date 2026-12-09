@@ -293,7 +293,7 @@ func TestKindConstraints(t *testing.T) {
 
 func TestUnselectedArmsOfAGenericMatchAreChecked(t *testing.T) {
 	c := start(t)
-	src := "func of<Hashable K>(K key) uint64 {\n\tmatch type key {\n\t\tsigned |k| => return truncate(uint64, k);\n\t\tPointer |k| => return uint64(p);\n\t\tEnum |k| => return nothing(k);\n\t\t_ => return missing;\n\t}\n}\nfunc main() {\n\tint x = int(of(3));\n}\n"
+	src := "func of<Hashable K>(K key) uint64 {\n\tmatch type key {\n\t\tsigned |k| => return truncate(uint64, k);\n\t\t*_ |k| => return uint64(p);\n\t\tenum |k| => return nothing(k);\n\t\t_ => return missing;\n\t}\n}\nfunc main() {\n\tint x = int(of(3));\n}\n"
 	want := map[string]bool{"identifier p not declared": false, "identifier nothing not declared": false, "identifier missing not declared": false}
 	for _, d := range c.open(map[string]string{"main.wsp": src}).diagnostics() {
 		for message := range want {
@@ -308,7 +308,7 @@ func TestUnselectedArmsOfAGenericMatchAreChecked(t *testing.T) {
 		}
 	}
 
-	valid := "func of<Hashable K>(K key) uint64 {\n\tmatch type key {\n\t\tsigned |k| => return truncate(uint64, k);\n\t\tPointer |k| => return uint64(uint(k));\n\t\t_ => return 0;\n\t}\n}\nfunc main() {\n\tint x = int(of(3));\n}\n"
+	valid := "func of<Hashable K>(K key) uint64 {\n\tmatch type key {\n\t\tsigned |k| => return truncate(uint64, k);\n\t\t*_ |k| => return uint64(uint(k));\n\t\t_ => return 0;\n\t}\n}\nfunc main() {\n\tint x = int(of(3));\n}\n"
 	for _, d := range c.open(map[string]string{"main.wsp": valid}).diagnostics() {
 		if d.Severity == 1 {
 			t.Errorf("a valid generic match reported: %s", d.Message)
