@@ -1,0 +1,201 @@
+import "std/conv";
+import "std/encoding/base64";
+import "std/io";
+import "std/math";
+
+public struct Writer {
+	io.Writer w;
+	Options opt;
+	int depth, limit;
+	[2]uint64 items;
+	bool afterKey, quoted;
+}
+
+public inline func writer(io.Writer w, Options opt) Writer => .{
+	w, opt,
+	limit: if opt.maxDepth <= 0 => 128 : math.min(opt.maxDepth, 128),
+};
+
+public func (*Writer w) write<T>(*T v) ! {
+	match type v {
+		Encoder |e| => {
+			e.encodeJson(w)!;
+			return;
+		}
+	}
+	match type v@ {
+		bool => w.boolean(v@)!;
+		signed, unsigned |n| => w.integer(n)!;
+		math.Float |f| => w.number(float(f))!;
+		string |s| => w.text(s)!;
+		[]byte => {
+			let e = base64.encoder(base64.standard, w.w);
+			io.writeByte(w.w, '"')!;
+			e.write(v@)!;
+			e.finish()!;
+			io.writeByte(w.w, '"')!;
+		}
+		[]_, [_]_ |items| => {
+			w.beginArray()!;
+			for item in &items => w.write(item)!;
+			w.endArray()!;
+		}
+		?_ |o| => if o |inner| => w.write(&inner)! : w.nothing()!;
+		*_ |p| => w.write(p)!;
+		Value => w.value(v)!;
+		record => {
+			w.beginObject()!;
+			static for f in fields(T) {
+				const r = f.note(Rule);
+				static if r.skip => continue;
+				static if r.omitEmpty {
+					if empty(&v.(f)) => continue;
+				}
+				w.key(if r.name != "" => r.name : f.name)!;
+				static if r.asString => w.quoted = true;
+				w.write(&v.(f))!;
+				static if r.asString => w.quoted = false;
+			}
+			w.endObject()!;
+		}
+		enum |e| => w.text(e.name())!;
+		union => {
+			static for vt in variants(T) {
+				if (?*vt.Payload)(v) |p| {
+					static if sizeof(vt.Payload) == 0 {
+						w.text(vt.name)!;
+					} else {
+						w.beginObject()!;
+						w.key(vt.name)!;
+						w.write(p)!;
+						w.endObject()!;
+					}
+				}
+			}
+		}
+	}
+}
+
+public inline func (*Writer w) beginObject() ! {
+	w.begin()!;
+	if w.depth >= w.limit => fail error(Kind.Depth, "depth bigger than limit");
+	io.writeByte(w.w, '{')!;
+	w.depth++;
+	w.clear();
+}
+public inline func (*Writer w) endObject() ! {
+	bool has = w.has();
+	w.depth--;
+	if has && w.opt.indent > 0 => w.newline()!;
+	io.writeByte(w.w, '}')!;
+}
+
+public func (*Writer w) beginArray() ! {
+	w.begin()!;
+	if w.depth >= w.limit => fail error(Kind.Depth, "depth bigger than limit");
+	io.writeByte(w.w, '[')!;
+	w.depth++;
+	w.clear();
+}
+public func (*Writer w) endArray() ! {
+	bool has = w.has();
+	w.depth--;
+	if has && w.opt.indent > 0 => w.newline()!;
+	io.writeByte(w.w, ']')!;
+}
+
+public func (*Writer w) key(string k) ! {
+	w.separator()!;
+	io.writeByte(w.w, '"')!;
+	escape(w.w, k)!;
+	io.writeByte(w.w, '"')!;
+	io.writeByte(w.w, ':')!;
+	if w.opt.indent > 0 => io.writeByte(w.w, ' ')!;
+	w.afterKey = true;
+}
+
+public inline func (*Writer w) text(string s) ! {
+	w.begin()!;
+	io.writeByte(w.w, '"')!;
+	escape(w.w, s)!;
+	io.writeByte(w.w, '"')!;
+}
+public inline func (*Writer w) integer<math.Integer T>(T i) ! {
+	w.begin()!;
+	if w.quoted => io.writeByte(w.w, '"')!;
+	conv.writeInt(w.w, i, 10)!;
+	if w.quoted => io.writeByte(w.w, '"')!;
+}
+public inline func (*Writer w) number(float f) ! {
+	if math.isNaN(f) || math.isInf(f, 0) => fail error(Kind.Range, "invalid float value");
+	w.begin()!;
+	if w.quoted => io.writeByte(w.w, '"')!;
+	conv.writeFloat(w.w, f)!;
+	if w.quoted => io.writeByte(w.w, '"')!;
+}
+public inline func (*Writer w) boolean(bool b) ! {
+	w.begin()!;
+	if w.quoted => io.writeByte(w.w, '"')!;
+	io.writeString(w.w, if b => "true" : "false")!;
+	if w.quoted => io.writeByte(w.w, '"')!;
+}
+public inline func (*Writer w) nothing() ! {
+	w.begin()!;
+	io.writeString(w.w, "null")!;
+}
+public func (*Writer w) value(*Value v) ! {
+	match v@ {
+		.Null => w.nothing()!;
+		.Bool |b| => w.boolean(b.b)!;
+		.Int |i| => w.integer(i.i)!;
+		.Float |f| => w.number(f.f)!;
+		.String |s| => w.text(s.s)!;
+		.Array |a| => {
+			w.beginArray()!;
+			for item in &a.items => w.value(item)!;
+			w.endArray()!;
+		}
+		.Object |o| => {
+			w.beginObject()!;
+			for member in &o.members {
+				w.key(member.key)!;
+				w.value(&member.value)!;
+			}
+			w.endObject()!;
+		}
+	}
+}
+
+func (*Writer w) begin() ! {
+	if w.afterKey {
+		w.afterKey = false;
+		return;
+	}
+
+	if w.depth > 0 => w.separator()!;
+}
+
+inline func (*Writer w) has() bool => w.items[w.depth - 1 >> 6] & (uint64(1) << (w.depth - 1 & 63)) != 0;
+inline func (*Writer w) mark() => w.items[w.depth - 1 >> 6] |= (uint64(1) << (w.depth - 1 & 63));
+inline func (*Writer w) clear() => w.items[w.depth - 1 >> 6] &= ~(uint64(1) << (w.depth - 1 & 63));
+inline func (*Writer w) newline() ! {
+	io.writeByte(w.w, '\n')!;
+	for w.opt.indent * w.depth => io.writeByte(w.w, ' ')!;
+}
+inline func (*Writer w) separator() ! {
+	each {
+		w.has() => io.writeByte(w.w, ',')!;
+		w.opt.indent > 0 => w.newline()!;
+	}
+	w.mark();
+}
+
+func empty<T>(*T v) bool => match type v@ {
+	bool => !v@;
+	signed, unsigned |n| => n == 0;
+	math.Float |f| => f == 0;
+	string |s| => len(s) == 0;
+	[]_ |items| => len(items) == 0;
+	?_ |o| => o == null;
+	_ => false;
+};

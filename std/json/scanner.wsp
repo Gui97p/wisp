@@ -1,0 +1,379 @@
+import "std/conv";
+import "std/encoding/base64";
+import "std/errors";
+import "std/math";
+import "std/mem";
+import "std/seq";
+import "std/strings";
+import "std/utf8";
+
+public enum Token {
+	ObjectBegin;
+	ObjectEnd;
+	ArrayBegin;
+	ArrayEnd;
+	Key{string raw;};
+	String{string raw;};
+	Int{int i;};
+	Uint{uint u;};
+	Float{float f;};
+	Bool{bool b;};
+	Null;
+	End;
+}
+
+public struct Scanner {
+	string src;
+	byte ch;
+	Options opt;
+	int idx, line, col, commas;
+	bool valid, quoted;
+}
+
+public inline func scanner(string src, Options opt) Scanner s = .{
+	src,
+	opt,
+	line: 1,
+	valid: utf8.valid(src),
+} {
+	s.idx = if s.hasBOM() => 2 : -1;
+	s.advance();
+}
+
+inline func (*Scanner s) hasBOM() bool => len(s.src) >= 3 && s.src[0] == 0xEF && s.src[1] == 0xBB && s.src[2] == 0xBF;
+inline func (*Scanner s) index(int off) byte => if s.idx + off >= len(s.src) => 0 : s.src[s.idx + off];
+inline func (*Scanner s) done() bool => s.idx >= len(s.src);
+
+func (*Scanner s) read<T>(*T out, mem.Allocator a, int depth) ! => {
+	match type out {
+		Decoder |d| => {
+			d.decodeJson(s, a)!;
+			return;
+		}
+	}
+	Scanner before = s@;
+	Token t = s.next()!;
+	match type out@ {
+		bool => if (?Token.Bool)(t) |b| {
+			out@ = b.b;
+			return;
+		} else if (?Token.String)(t) |str| {
+			if s.quoted && (str.raw == "true" || str.raw == "false") {
+				out@ = str.raw == "true";
+				return;
+			}
+		}
+		string => if (?Token.String)(t) |str| {
+			out@ = owned(a, str.raw)!;
+			return;
+		}
+		signed => if (?Token.Int)(t) |i| {
+			T clamped = saturate(T, i.i);
+			if int(clamped) != i.i => fail problem(s, Kind.Range, "{typeName(T)} out of range");
+			out@ = clamped;
+			return;
+		} else if (?Token.String)(t) |str| {
+			if s.quoted {
+				out@ = conv.parseInt<T>(str.raw, 10)!;
+				return;
+			}
+		}
+		unsigned => if (?Token.Int)(t) |i| {
+			T clamped = saturate(T, i.i);
+			if i.i < 0 || int(clamped) != i.i => fail problem(s, Kind.Range, "{typeName(T)} out of range");
+			out@ = clamped;
+			return;
+		} else if (?Token.Uint)(t) |u| {
+			T clamped = saturate(T, u.u);
+			if uint(clamped) != u.u => fail problem(s, Kind.Range, "{typeName(T)} out of range");
+			out@ = clamped;
+			return;
+		} else if (?Token.String)(t) |str| {
+			if s.quoted {
+				out@ = conv.parseInt<T>(str.raw, 10)!;
+				return;
+			}
+		}
+		math.Float => if (?Token.Float)(t) |f| {
+			out@ = f.f;
+			return;
+		} else if (?Token.Int)(t) |i| {
+			out@ = float(i.i);
+			return;
+		} else if (?Token.Uint)(t) |u| {
+			out@ = float(u.u);
+			return;
+		} else if (?Token.String)(t) |str| {
+			if s.quoted {
+				out@ = conv.parseFloat<T>(str.raw)!;
+				return;
+			}
+		}
+		[]byte => if (?Token.String)(t) |str| {
+			out@ = base64.decodeBytes(a, base64.standard, str.raw)!;
+			return;
+		}
+		[]<E> => {
+			if t != .ArrayBegin => fail problem(s, Kind.Type, "expected {typeName(T)}");
+			if depth >= s.limit() => fail problem(s, Kind.Depth, "max depth exceeded");
+			seq.Vec<E> v = seq.vec(a);
+			defer! v.release();
+			loop {
+				Token p = s.peek()!;
+				if p == .End => fail problem(s, Kind.Eof, "unterminated array");
+				s.gap(v.len(), p == .ArrayEnd)!;
+				if p == .ArrayEnd => break;
+				E item;
+				s.read(&item, a, depth + 1)!;
+				v.append(item)!;
+			}
+			s.next()!;
+			out@ = v.take();
+			return;
+		}
+		[_]_ => {
+			if t != .ArrayBegin => fail problem(s, Kind.Type, "expected {typeName(T)}");
+			if depth >= s.limit() => fail problem(s, Kind.Depth, "max depth exceeded");
+			for i in 0..len(out@) {
+				Token p = s.peek()!;
+				if p == .End => fail problem(s, Kind.Eof, "unterminated array");
+				if p == .ArrayEnd => fail problem(s, Kind.Range, "{typeName(T)} needs {len(out@)} elements");
+				s.gap(i, false)!;
+				s.read(&out@[i], a, depth + 1)!;
+			}
+			Token p = s.peek()!;
+			if p != .ArrayEnd => fail problem(s, Kind.Range, "{typeName(T)} needs {len(out@)} elements");
+			s.gap(len(out@), true)!;
+			s.next()!;
+			return;
+		}
+		?<E> => {
+			if t == .Null {
+				out@ = null;
+				return;
+			}
+			s@ = before;
+			E item;
+			s.read(&item, a, depth)!;
+			out@ = item;
+			return;
+		}
+		*<E> => {
+			s@ = before;
+			*E p = mem.create<E>(a)!;
+			s.read(p, a, depth)!;
+			out@ = p;
+			return;
+		}
+		Value => {
+			s@ = before;
+			out@ = value(s, a, depth, s.limit())!;
+			return;
+		}
+		record => {
+			if t != .ObjectBegin => fail problem(s, Kind.Type, "expected {typeName(T)}");
+			if depth >= s.limit() => fail problem(s, Kind.Depth, "max depth exceeded");
+			int n;
+			loop {
+				Token p = s.next()!;
+				if p == .End => fail problem(s, Kind.Eof, "unterminated object");
+				s.gap(n, p == .ObjectEnd)!;
+				if p == .ObjectEnd => break;
+				if (?Token.String)(p) |_| => fail problem(s, Kind.Syntax, "expected ':' after the key");
+				let key = (?Token.Key)(p) ?? fail problem(s, Kind.Syntax, "expected a key");
+				s.peek()!;
+				if s.commas > 0 => fail problem(s, Kind.Syntax, "unexpected comma after a key");
+				bool known; static for f in fields(T) {
+					const r = f.note(Rule);
+					static if r.skip => continue;
+					string want = if r.name != "" => r.name : f.name;
+					if key.raw == want {
+						static if r.asString => s.quoted = true;
+						s.read(&out@.(f), a, depth + 1)!;
+						s.quoted = false;
+						known = true;
+					}
+				}
+				if !known {
+					if s.opt.strict => fail problem(s, Kind.Type, "unknown field '{key.raw}'");
+					s.skipValue()!;
+				}
+				n++;
+			}
+			return;
+		}
+		enum => if (?Token.String)(t) |str| {
+			static for vt in variants(T) {
+				if str.raw == vt.name {
+					out@ = T(vt.tag);
+					return;
+				}
+			}
+			fail problem(s, Kind.Range, "unknown {typeName(T)} '{str.raw}'");
+		}
+		union => {
+			if (?Token.String)(t) |str| {
+				static for vt in variants(T) {
+					static if sizeof(vt.Payload) == 0 {
+						if str.raw == vt.name {
+							out@ = T(vt.Payload{});
+							return;
+						}
+					}
+				}
+				fail problem(s, Kind.Range, "unknown {typeName(T)} '{str.raw}'");
+			}
+			if t != .ObjectBegin => fail problem(s, Kind.Type, "expected {typeName(T)}");
+			let key = (?Token.Key)(s.next()!) ?? fail problem(s, Kind.Syntax, "expected a key");
+			s.peek()!;
+			if s.commas > 0 => fail problem(s, Kind.Syntax, "unexpected comma after a key");
+			static for vt in variants(T) {
+				static if sizeof(vt.Payload) > 0 {
+					if key.raw == vt.name {
+						vt.Payload payload;
+						s.read(&payload, a, depth + 1)!;
+						out@ = T(payload);
+						Token end = s.next()!;
+						if end != .ObjectEnd => fail problem(s, Kind.Syntax, "{typeName(T)} takes one key");
+						return;
+					}
+				}
+			}
+			fail problem(s, Kind.Range, "unknown {typeName(T)} '{key.raw}'");
+		}
+	}
+	fail problem(s, Kind.Type, "expected {typeName(T)}");
+}
+
+func (*Scanner s) gap(int index, bool closes) ! {
+	int want = if closes || index == 0 => 0 : 1;
+	if s.commas > want => fail problem(s, Kind.Syntax, "unexpected comma");
+	if s.commas < want => fail problem(s, Kind.Syntax, "expected a comma between values");
+}
+
+inline func (*Scanner s) limit() int => if s.opt.maxDepth <= 0 => 128 : s.opt.maxDepth;
+
+func (*Scanner s) advance() byte b = s.index(1) {
+	s.idx++;
+	if s.done() {
+		s.ch = 0;
+		return;
+	}
+
+	if s.ch == '\n' {
+		s.line++;
+		s.col = 0;
+	}
+	s.col++;
+	s.ch = b;
+}
+
+public func (*Scanner s) next() !Token t {
+	if !s.valid => fail error(Kind.Encoding, "invalid json source");
+	defer! |e| e = errors.annotate(e, "{s.line}:{s.col}: {e.message}");
+	s.commas = 0;
+	loop strings.isSpace(s.ch) || s.ch == ',' {
+		if s.ch == ',' => s.commas++;
+		s.advance();
+	}
+
+	if s.done() => return .End;
+	t = match s.ch {
+		'{' => .ObjectBegin;
+		'}' => .ObjectEnd;
+		'[' => .ArrayBegin;
+		']' => .ArrayEnd;
+		'"' => {
+			int start = s.idx + 1;
+			loop s.advance() != '"' => each {
+				s.done() => fail error(Kind.Eof, "unterminated string");
+				s.ch == '\\' => {
+					s.advance();
+					if s.done() => fail error(Kind.Eof, "unterminated string");
+					if s.ch == 'u' {
+						for 4 {
+							s.advance();
+							if !strings.isHex(s.ch) => fail error(Kind.Encoding, "invalid \\u escape");
+						}
+					} else if s.ch !in ('"', '\\', '/', 'b', 'f', 'n', 'r', 't') => fail error(Kind.Encoding, "invalid escape character");
+				}
+				s.done() => fail error(Kind.Eof, "unterminated string");
+				s.ch < 0x20 => fail error(Kind.Encoding, "control character in string");
+			}
+			string raw = s.src[start..s.idx];
+			int off = 1;
+			loop strings.isSpace(s.index(off)) => off++;
+			if s.index(off) == ':' {
+				for off => s.advance();
+				yield .Key{raw};
+			}
+			yield .String{raw};
+		};
+		_ => match {
+			strings.isAlpha(s.ch) => {
+				int start = s.idx;
+				loop strings.isAlphaNumeric(s.advance()) {}
+				string value = s.src[start..s.idx];
+				return match value {
+					"true", "false" => .Bool{b: value == "true"};
+					"null" => .Null;
+					_ => fail errors.kindf(Kind.Encoding, "invalid literal '{value}'");
+				};
+			};
+			strings.isDigit(s.ch), s.ch == '-' => {
+				int start = s.idx;
+				loop strings.isDigit(s.advance()) {}
+				bool isFloat;
+				each {
+					s.ch == '.' => {
+						s.advance();
+						isFloat = true;
+						if !strings.isDigit(s.ch) => fail error(Kind.Syntax, "number has no digits after the point");
+						loop strings.isDigit(s.ch) => s.advance();
+					}
+					s.ch in ('e', 'E') => {
+						isFloat = true;
+						s.advance();
+						if s.ch in ('+', '-') => s.advance();
+						if !strings.isDigit(s.ch) => fail error(Kind.Syntax, "exponent has no digits");
+						loop strings.isDigit(s.ch) => s.advance();
+					}
+				}
+				string value = s.src[start..s.idx];
+				if isFloat => return .Float{f: conv.parseFloat<float>(value) ?? fail error(Kind.Encoding, "invalid number")};
+				let n, e = conv.atoi(value);
+				if e == null => return .Int{i: n};
+				return .Uint{u: conv.parseInt<uint>(value, 10)!};
+			};
+			_ => fail errors.kindf(Kind.Encoding, "unexpected character '{s.ch:c}'");
+		};
+	};
+	s.advance();
+}
+
+public func (*Scanner s) peek() !Token {
+	Scanner copy = s@;
+	int commas; defer {
+		s@ = copy;
+		s.commas = commas;
+	}
+	Token t = s.next()!;
+	commas = s.commas;
+	return t;
+}
+
+public func (*Scanner s) skipValue() ! {
+	defer! |e| e = errors.annotate(e, "{s.line}:{s.col}: {e.message}");
+	int depth; loop {
+		match s.next()! {
+			.ObjectBegin => depth++;
+			.ArrayBegin => depth++;
+			.ObjectEnd => depth--;
+			.ArrayEnd => depth--;
+			.End => fail error(Kind.Eof, "unexpected end of file");
+			_ => {}
+		}
+		if depth < 0 => fail error(Kind.Depth, "closing bracket without an opening one");
+	} until depth == 0;
+}
+public inline func (*Scanner s) position() (int, int) => s.line, s.col;

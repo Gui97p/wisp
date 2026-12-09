@@ -1,0 +1,205 @@
+#standalone
+#allow unused_variables, dead_code
+// Tour - JSON.
+//
+// `std/json` reads and writes JSON text. `encodeString` turns any value into
+// text and `decode` turns text into a value of the type you ask for: the
+// compiler writes the code for each type, so there is no description of the type
+// to keep up to date. `parse` reads text into a `Value` instead, a tree you look
+// into when you do not know the shape in advance. A `Scanner` hands out the
+// tokens one at a time, for text too big to keep or too odd to fit a type.
+// Everything `decode` and `parse` build lives in the allocator you pass, so an
+// `Arena` that is released at the end is the usual choice.
+// The comment at the end of a line shows the value that line gives.
+
+import "std/json";
+import "std/mem";
+
+// ---------------------------------------------------------------------------
+// 1. Text to a tree and back
+// ---------------------------------------------------------------------------
+//
+// `get` finds a member of an object and `at` an element of an array. Both give
+// an optional pointer, null when it is not there. `Options` has `indent` for
+// pretty printing, `maxDepth` for the nesting a text may have (0 means 128) and
+// `strict`, which makes `decode` fail on an object member the type does not have.
+
+func tree() ! {
+	mem.Arena arena = mem.arena(mem.heap);
+	defer arena.release();
+
+	json.Value v = json.parse(&arena, "{\"name\": \"Ana\", \"langs\": [\"wisp\", \"c\"]}", .{})!;
+	?*json.Value name = v.get("name");  // a pointer to the string "Ana"
+	?*json.Value missing = v.get("age");  // null
+	if v.get("langs") |langs| {
+		?*json.Value second = langs.at(1);  // a pointer to the string "c"
+		?*json.Value none = langs.at(5);  // null
+	}
+
+	string compact = json.encodeString(&arena, v, .{})!;  // `{"name":"Ana","langs":["wisp","c"]}`
+	string pretty = json.encodeString(&arena, v, .{indent: 2})!;  // the same on several lines, two spaces deep
+}
+
+// ---------------------------------------------------------------------------
+// 2. A type to text and back
+// ---------------------------------------------------------------------------
+//
+// A struct is an object, a slice or an array is an array, a `?T` is the value or
+// `null`, and a missing member is left at the zero value of its field. A note in
+// brackets after a field changes how it is written: a string renames it, `skip`
+// leaves it out, `omitEmpty` leaves it out when it is zero, an empty string or
+// an empty slice, and `asString` writes a number or a bool inside quotes. A
+// member the type does not have is ignored.
+
+struct Address {
+	string city;
+	string zip [json: "postcode", omitEmpty];
+}
+
+struct User {
+	string name [json: "user"];
+	int age;
+	?string email;
+	[]string tags;
+	Address home;
+	int cache [json: skip];
+	int id [json: asString];
+}
+
+func typed() ! {
+	mem.Arena arena = mem.arena(mem.heap);
+	defer arena.release();
+
+	string text = "{\"user\": \"Ana\", \"age\": 31, \"tags\": [\"a\", \"b\"], \"home\": {\"city\": \"Rio\", \"postcode\": \"20000\"}, \"cache\": 9, \"id\": \"7\", \"extra\": true}";
+	User u = json.decode<User>(&arena, text, .{})!;
+	string name = u.name;  // "Ana"
+	string zip = u.home.zip;  // "20000"
+	int cache = u.cache;  // 0, because it is skipped
+	int id = u.id;  // 7
+	int tags = len(u.tags);  // 2
+
+	string back = json.encodeString(&arena, u, .{})!;
+	// {"user":"Ana","age":31,"email":null,"tags":["a","b"],"home":{"city":"Rio","postcode":"20000"},"id":"7"}
+
+	User blank;
+	string empty = json.encodeString(&arena, blank, .{})!;
+	// {"user":"","age":0,"email":null,"tags":[],"home":{"city":""},"id":"0"}
+}
+
+// ---------------------------------------------------------------------------
+// 3. Enums
+// ---------------------------------------------------------------------------
+//
+// An enum without data is the name of the member as a string. An enum with data
+// is an object with one key, the name of the variant, and a variant that has no
+// data is only the string.
+
+enum Event {
+	Click{int x; int y;};
+	Key{string name;};
+	Close;
+}
+
+func enums() ! {
+	mem.Arena arena = mem.arena(mem.heap);
+	defer arena.release();
+
+	Event click = json.decode<Event>(&arena, "{\"Click\": {\"x\": 3, \"y\": 4}}", .{})!;
+	string one = json.encodeString(&arena, click, .{})!;  // `{"Click":{"x":3,"y":4}}`
+	Event close = json.decode<Event>(&arena, "\"Close\"", .{})!;
+	string two = json.encodeString(&arena, close, .{})!;  // `"Close"`
+}
+
+// ---------------------------------------------------------------------------
+// 4. Tokens
+// ---------------------------------------------------------------------------
+//
+// `next` gives the next token and `peek` looks at it without taking it. A key
+// or a string comes as the text of the source, with its escapes still in it.
+// `skipValue` jumps over the value that starts at the next token, however deep
+// it is. This counts the keys of an object without building anything.
+
+func tokens() ! {
+	json.Scanner s = json.scanner("{\"a\": 1, \"skip\": [1, 2, {\"x\": 0}], \"b\": 2}", .{});
+	int keys = 0;
+	loop {
+		json.Token t = s.next()!;
+		if t == .End => break;
+		if (?json.Token.Key)(t) |key| {
+			keys++;
+			if key.raw == "skip" => s.skipValue()!;
+		}
+	}
+	// keys is 3: the "x" inside the skipped array is never seen
+}
+
+// ---------------------------------------------------------------------------
+// 5. Errors
+// ---------------------------------------------------------------------------
+//
+// An error carries the line and the column where the text went wrong, and a
+// `json.Kind` that says what went wrong: `Syntax`, `Eof` (the text ended too
+// soon), `Type` (a value of another type than the one asked), `Range` (a number
+// that does not fit), `Depth` and `Encoding` (bad UTF-8 or a bad escape).
+
+func failures() {
+	mem.Arena arena = mem.arena(mem.heap);
+	defer arena.release();
+
+	let cut, e1 = json.decode<[]int>(&arena, "[1, 2", .{});
+	if e1 != null => string m1 = e1.message;  // "1:5: unterminated array"
+
+	let wrong, e2 = json.decode<User>(&arena, "{\"age\": \"x\"}", .{});
+	if e2 != null => string m2 = e2.message;  // "1:12: expected int"
+
+	let big, e3 = json.decode<int8>(&arena, "300", .{});
+	if e3 != null => string m3 = e3.message;  // "1:3: int8 out of range"
+
+	let strict, e4 = json.decode<Address>(&arena, "{\"city\": \"Rio\", \"z\": 1}", .{strict: true});
+	if e4 != null => string m4 = e4.message;  // "1:21: unknown field 'z'"
+}
+
+// ---------------------------------------------------------------------------
+// 6. A format of your own
+// ---------------------------------------------------------------------------
+//
+// A type that implements `json.Encoder` and `json.Decoder` writes and reads
+// itself, and `encodeString` and `decode` use that wherever it is, as a field, in
+// a slice or on its own. The methods have to be `public`, because the json code
+// calls them. `decodeJson` starts at the first token of the value, and takes it
+// with `next`.
+
+public struct Date implements json.Encoder, json.Decoder {
+	int year;
+	int month;
+	int day;
+}
+
+public func (*Date d) encodeJson(*json.Writer w) ! => w.integer(d.year * 10000 + d.month * 100 + d.day)!;
+
+public func (*Date d) decodeJson(*json.Scanner s, mem.Allocator a) ! {
+	json.Token t = s.next()!;
+	let n = (?json.Token.Int)(t) ?? fail error(json.Kind.Type, "a date is a number like 20261209");
+	d.year = n.i / 10000;
+	d.month = n.i / 100 % 100;
+	d.day = n.i % 100;
+}
+
+func custom() ! {
+	mem.Arena arena = mem.arena(mem.heap);
+	defer arena.release();
+
+	Date d = json.decode<Date>(&arena, "20261209", .{})!;
+	int year = d.year;  // 2026
+	int day = d.day;  // 9
+	string text = json.encodeString(&arena, d, .{})!;  // "20261209"
+}
+
+public func demo() ! {
+	tree()!;
+	typed()!;
+	enums()!;
+	tokens()!;
+	failures();
+	custom()!;
+}

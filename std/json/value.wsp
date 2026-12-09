@@ -1,0 +1,188 @@
+import "std/errors";
+import "std/io";
+import "std/mem";
+import "std/seq";
+import "std/strings";
+import "std/utf8";
+
+public enum Value {
+	Null;
+	Bool{bool b;};
+	Int{int i;};
+	Float{float f;};
+	String{string s;};
+	Array{ []Value items;};
+	Object{ []Member members;};
+}
+
+public struct Member {
+	string key;
+	Value value;
+}
+
+public func parse(mem.Allocator a, string src, Options opt) !Value v {
+	Scanner s = scanner(src, opt);
+	s.peek()!;
+	if s.commas > 0 => fail problem(&s, Kind.Syntax, "unexpected comma");
+	v = value(&s, a, 0, if opt.maxDepth <= 0 => 128 : opt.maxDepth)!;
+
+	Token rest = s.next()!;
+	if rest != .End => fail problem(&s, Kind.Syntax, "unexpected data after the value");
+	if s.commas > 0 => fail problem(&s, Kind.Syntax, "unexpected comma");
+}
+public func (*Value v) get(string key) ?*Value _ {
+	let o = (?*Value.Object)(v) ?? return;
+	for i, m in rev(o.members) => if m.key == key => return &o.members[i].value;
+}
+
+public func (*Value v) at(int i) ?*Value {
+	let a = (?*Value.Array)(v) ?? return null;
+	if i < 0 || i >= len(a.items) => return null;
+	return &a.items[i];
+}
+
+const string HEX = "0123456789abcdef";
+
+func hex4(string s, int at) ?int v = 0 {
+	if at + 4 > len(s) => return null;
+	for k in 0..4 {
+		int d = strings.digitValue(s[at + k], 16) ?? return null;
+		v = v? * 16 + d;
+	}
+}
+
+func simpleEscape(byte c) ?byte => match c {
+	'"' => '"';
+	'\\' => '\\';
+	'/' => '/';
+	'b' => 8;
+	'f' => 12;
+	'n' => 10;
+	'r' => 13;
+	't' => 9;
+	_ => null;
+};
+
+public func unescape(io.Writer w, string raw) ! {
+	int start, i;
+	loop i < len(raw) {
+		if raw[i] != '\\' {
+			i++;
+			continue;
+		}
+
+		io.writeString(w, raw[start..i])!;
+		i++;
+		if i >= len(raw) => fail error(Kind.Encoding, "unfinished escape");
+		if raw[i] != 'u' {
+			byte e = simpleEscape(raw[i]) ?? fail error(Kind.Encoding, "invalid escape character");
+			io.writeByte(w, e)!;
+			i++;
+			start = i;
+			continue;
+		}
+
+		int unit = hex4(raw, i + 1) ?? fail error(Kind.Encoding, "invalid \\u escape");
+		i += 5;
+		int code = unit;
+		if unit in 0xD800..=0xDBFF {
+			if i + 6 > len(raw) || raw[i] != '\\' || raw[i + 1] != 'u' => fail error(Kind.Encoding, "unpaired surrogate");
+			int low = hex4(raw, i + 2) ?? fail error(Kind.Encoding, "invalid \\u escape");
+			if low !in 0xDC00..=0xDFFF => fail error(Kind.Encoding, "unpaired surrogate");
+			code = 0x10000 + ((unit - 0xD800) << 10) + (low - 0xDC00);
+			i += 6;
+		} else if unit in 0xDC00..=0xDFFF {
+			fail error(Kind.Encoding, "unpaired surrogate");
+		}
+		io.writeChar(w, char(code))!;
+		start = i;
+	}
+	io.writeString(w, raw[start..])!;
+}
+
+func escape(io.Writer w, string s) ! {
+	if !utf8.valid(s) => fail error(Kind.Encoding, "invalid UTF-8 in string");
+	int start;
+	for i in 0..len(s) {
+		byte c = s[i];
+		if c >= 0x20 && c != '"' && c != '\\' => continue;
+		io.writeString(w, s[start..i])!;
+		start = i + 1;
+		match c {
+			'"' => io.writeString(w, "\\\"")!;
+			'\\' => io.writeString(w, "\\\\")!;
+			8 => io.writeString(w, "\\b")!;
+			12 => io.writeString(w, "\\f")!;
+			10 => io.writeString(w, "\\n")!;
+			13 => io.writeString(w, "\\r")!;
+			9 => io.writeString(w, "\\t")!;
+			_ => {
+				io.writeString(w, "\\u00")!;
+				io.writeByte(w, HEX[c >> 4])!;
+				io.writeByte(w, HEX[c & 15])!;
+			}
+		}
+	}
+	io.writeString(w, s[start..])!;
+}
+
+func value(*Scanner s, mem.Allocator a, int depth, limit) !Value => match s.next()! {
+	.Null => .Null;
+	.Bool |b| => .Bool{b: b.b};
+	.Int |i| => .Int{i: i.i};
+	.Float |f| => .Float{f: f.f};
+	.Uint |u| => .Float{f: float(u.u)};
+	.String |str| => .String{s: owned(a, str.raw)!};
+	.ArrayBegin => {
+		if depth >= limit => fail problem(s, Kind.Depth, "max depth exceeded");
+		let v = seq.vec<Value>(a);
+		defer! v.release();
+		loop {
+			let p = s.peek()!;
+			if p == .End => fail problem(s, Kind.Eof, "unterminated array");
+			if p == .ArrayEnd {
+				if s.commas > 0 => fail problem(s, Kind.Syntax, "unexpected comma before ]");
+				s.next()!;
+				yield .Array{items: v.take()};
+			}
+			let want = if v.len() == 0 => 0 : 1;
+			if s.commas > want => fail problem(s, Kind.Syntax, "unexpected comma");
+			if s.commas < want => fail problem(s, Kind.Syntax, "expected a comma between values");
+			v.append(value(s, a, depth + 1, limit)!)!;
+		}
+	};
+	.ObjectBegin => {
+		if depth >= limit => fail problem(s, Kind.Depth, "max depth exceeded");
+		let v = seq.vec<Member>(a);
+		defer! v.release();
+		loop {
+			let p = s.next()!;
+			if p == .End => fail problem(s, Kind.Eof, "unterminated object");
+			if p == .ObjectEnd {
+				if s.commas > 0 => fail problem(s, Kind.Syntax, "unexpected comma before }");
+				yield .Object{members: v.take()};
+			}
+			let key = (?Token.Key)(p) ?? fail problem(s, Kind.Syntax, "expected a key");
+			let want = if v.len() == 0 => 0 : 1;
+			if s.commas > want => fail problem(s, Kind.Syntax, "unexpected comma");
+			if s.commas < want => fail problem(s, Kind.Syntax, "expected a comma between members");
+			s.peek()!;
+			if s.commas > 0 => fail problem(s, Kind.Syntax, "unexpected comma after a key");
+			v.append(.{key: owned(a, key.raw)!, value: value(s, a, depth + 1, limit)!})!;
+		}
+	};
+	.End => fail problem(s, Kind.Eof, "unexpected end of input");
+	_ => fail problem(s, Kind.Syntax, "unexpected token");
+};
+
+#format
+inline func problem(*Scanner s, const Kind kind, string format, ...args) Error {
+	Error e = errors.kindf(kind, format, args...);
+	return errors.annotate(e, "{s.line}:{s.col}: {e.message}");
+}
+
+func owned(mem.Allocator a, string raw) !string {
+	strings.Builder b = strings.builder(a);
+	unescape(&b, raw)!;
+	return b.take();
+}

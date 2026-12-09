@@ -14977,6 +14977,155 @@ func main() ! {
     fmt.println("{len(xs)} {xs[2]} {arr[0]} {arr[1]} {o ?? 0} {p@}");
 }
 `, expected: []string{"3 3 1 2 1 1"}},
+	{dir: "json_decode", src: `import "std/fmt";
+import "std/json";
+import "std/mem";
+
+enum Color {
+    Red;
+    Green;
+}
+
+enum Shape {
+    Dot;
+    Circle{int r;};
+    Rect{int w; int h;};
+}
+
+struct Inner {
+    int n;
+}
+
+struct User {
+    string name [json: "user"];
+    int age;
+    uint64 big;
+    int8 small;
+    bool admin;
+    ?int nick;
+    []int tags;
+    [2]int pair;
+    []byte raw;
+    Color color;
+    Shape shape;
+    Shape other;
+    Inner inner;
+    int hidden [json: skip];
+    int ident [json: asString];
+    float ratio [json: asString];
+    bool flag [json: asString];
+    int after;
+}
+
+func main() ! {
+    mem.Arena arena = mem.arena(mem.heap);
+    defer arena.release();
+    mem.Allocator a = &arena;
+    string src = "{\"user\": \"ana\", \"age\": 31, \"big\": 18446744073709551615, \"small\": -8, \"admin\": true, \"nick\": null, \"tags\": [1, 2, 3], \"pair\": [7, 8], \"raw\": \"V2lzcA==\", \"color\": \"Green\", \"shape\": {\"Rect\": {\"w\": 3, \"h\": 4}}, \"other\": \"Dot\", \"inner\": {\"n\": 9}, \"hidden\": 5, \"ident\": \"42\", \"ratio\": \"1.5\", \"flag\": \"true\", \"after\": 6, \"extra\": [1, {\"a\": null}]}";
+    User u = json.decode<User>(a, src, .{})!;
+    fmt.println("{u.name} {u.age} {u.big} {u.small} {u.admin} {u.nick ?? -1} {len(u.tags)} {u.tags[2]} {u.pair[1]} {len(u.raw)} {u.hidden} {u.ident} {u.inner.n} {u.ratio} {u.flag} {u.after}");
+    fmt.println("{u.color == Color.Green}");
+    match u.shape {
+        .Rect |r| => fmt.println("rect {r.w} {r.h}");
+        _ => fmt.println("wrong");
+    }
+    match u.other {
+        .Dot => fmt.println("dot");
+        _ => fmt.println("wrong");
+    }
+    ?int some = json.decode<?int>(a, "5", .{})!;
+    fmt.println("{some ?? 0}");
+    string text = json.encodeString(a, u, .{})!;
+    User back = json.decode<User>(a, text, .{})!;
+    fmt.println("{back.name} {back.big} {back.small} {len(back.tags)} {back.pair[0]} {back.ratio} {back.flag} {back.after}");
+    fmt.println("{text}");
+    json.Value v = json.decode<json.Value>(a, "[1, \"x\"]", .{})!;
+    fmt.println("{v.at(1) != null}");
+    int8 bad = json.decode<int8>(a, "300", .{}) ?? 0;
+    fmt.println("{bad}");
+    Inner strict = json.decode<Inner>(a, "{\"n\": 1, \"z\": 2}", .{strict: true}) ?? .{n: -1};
+    fmt.println("{strict.n}");
+}
+`, expected: []string{"ana 31 18446744073709551615 -8 true -1 3 3 8 4 0 42 9 1.5 true 6", "true", "rect 3 4", "dot", "5", "ana 18446744073709551615 -8 3 7 1.5 true 6", "{\"user\":\"ana\",\"age\":31,\"big\":18446744073709551615,\"small\":-8,\"admin\":true,\"nick\":null,\"tags\":[1,2,3],\"pair\":[7,8],\"raw\":\"V2lzcA==\",\"color\":\"Green\",\"shape\":{\"Rect\":{\"w\":3,\"h\":4}},\"other\":\"Dot\",\"inner\":{\"n\":9},\"ident\":\"42\",\"ratio\":\"1.5\",\"flag\":\"true\",\"after\":6}", "true", "0", "-1"}},
+	{dir: "json_errors", src: `import "std/fmt";
+import "std/json";
+import "std/mem";
+
+enum Shape {
+    Dot;
+    Circle{int r;};
+}
+
+struct Inner {
+    int n;
+}
+
+func tell<T>(mem.Allocator a, string src, json.Options opt) {
+    let v, e = json.decode<T>(a, src, opt);
+    if e != null => fmt.println("{e.message}") : fmt.println("ok");
+}
+
+func main() ! {
+    mem.Arena arena = mem.arena(mem.heap);
+    defer arena.release();
+    mem.Allocator a = &arena;
+    tell<[]int>(a, "[1 2]", .{});
+    tell<[]int>(a, "[1,,2]", .{});
+    tell<[]int>(a, "[1,]", .{});
+    tell<[]int>(a, "[1, 2", .{});
+    tell<[2]int>(a, "[1]", .{});
+    tell<[2]int>(a, "[1, 2, 3]", .{});
+    tell<[][][]int>(a, "[[[1]]]", .{maxDepth: 2});
+    tell<Shape>(a, "{\"Circle\": {\"r\": 1}, \"Dot\": null}", .{});
+    tell<Shape>(a, "\"Nope\"", .{});
+    tell<Inner>(a, "{\"n\": 1} 2", .{});
+    tell<Inner>(a, "{\"n\" 1}", .{});
+    tell<Inner>(a, "{\"n\": \"x\"}", .{});
+    tell<Inner>(a, "{\"n\": 1, \"z\": 2}", .{strict: true});
+    tell<Inner>(a, "{\"n\": 1, \"z\": 2}", .{});
+    tell<int8>(a, "300", .{});
+    tell<uint8>(a, "-1", .{});
+    tell<bool>(a, "null", .{});
+}
+`, expected: []string{"1:3: expected a comma between values", "1:3: unexpected comma", "1:3: unexpected comma", "1:5: unterminated array", "1:3: [2]int needs 2 elements", "1:6: [2]int needs 2 elements", "1:4: max depth exceeded", "1:28: main.Shape takes one key", "1:6: unknown main.Shape 'Nope'", "1:10: unexpected data after the value", "1:5: expected ':' after the key", "1:10: expected int", "1:14: unknown field 'z'", "ok", "1:3: int8 out of range", "1:2: uint8 out of range", "1:4: expected bool"}},
+	{dir: "json_hooks", src: `import "std/fmt";
+import "std/json";
+import "std/mem";
+
+public struct Date implements json.Encoder, json.Decoder {
+    int y;
+    int m;
+    int d;
+}
+
+public func (*Date t) encodeJson(*json.Writer w) ! {
+    w.text(if t.y > 2003 => "late" : "early")!;
+}
+
+public func (*Date t) decodeJson(*json.Scanner s, mem.Allocator a) ! {
+    json.Token tok = s.next()!;
+    let str = (?json.Token.String)(tok) ?? fail error(json.Kind.Type, "a date is a string");
+    t.y = 2000 + len(str.raw);
+    t.m = 1;
+    t.d = 2;
+}
+
+struct Event {
+    string name;
+    Date when;
+    []Date more;
+}
+
+func main() ! {
+    mem.Arena arena = mem.arena(mem.heap);
+    defer arena.release();
+    mem.Allocator a = &arena;
+    Event e = json.decode<Event>(a, "{\"name\": \"x\", \"when\": \"abcd\", \"more\": [\"ab\", \"abc\"]}", .{})!;
+    fmt.println("{e.name} {e.when.y} {len(e.more)} {e.more[1].y}");
+    string text = json.encodeString(a, e, .{})!;
+    fmt.println("{text}");
+}
+`, expected: []string{"x 2004 2 2003", "{\"name\":\"x\",\"when\":\"late\",\"more\":[\"early\",\"early\"]}"}},
 	{dir: "inline_generic_method", src: `import "std/fmt";
 import "std/math";
 

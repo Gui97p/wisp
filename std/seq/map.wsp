@@ -125,7 +125,7 @@ public inline func (*Map<K, V> m) has(K key) bool => m.find(key, hash.of(key)) >
 public inline func (*Map<K, V> m) len() int => m.live;
 /// Makes room for `n` more keys, so that the next `n` calls of `set` with new
 /// keys cannot fail. When it fails the map is left as it was.
-public func (*Map<K, V> m) reserve(int n) ! => loop len(m.index) / 2 < len(m.entries) +n => m.grow()!;
+public func (*Map<K, V> m) reserve(int n) ! => loop len(m.index) / 2 < len(m.entries) + n => m.grow()!;
 
 /// Removes every key. The memory stays with the map, ready for new keys.
 public func (*Map<K, V> m) clear() {

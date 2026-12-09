@@ -1,0 +1,52 @@
+import "std/io";
+import "std/mem";
+import "std/strings";
+
+public note Rule{
+	string name;
+	bool skip, omitEmpty, asString;
+}
+
+public enum Kind {
+	Syntax = 1;
+	Eof;
+	Type;
+	Range;
+	Depth;
+	Encoding;
+}
+
+public struct Options {
+	public int indent, maxDepth;
+	public bool strict;
+}
+
+public interface Encoder {
+	func encodeJson(*Writer w) !;
+}
+
+public interface Decoder {
+	func decodeJson(*Scanner s, mem.Allocator a) !;
+}
+
+public inline func encode<T>(io.Writer w, T v, Options opt) ! {
+	Writer jw = writer(w, opt);
+	jw.write(&v)!;
+}
+public func encodeBuilder<T>(mem.Allocator a, T v, Options opt) !strings.Builder b = strings.builder(a) {
+	defer! b.release();
+	encode(&b, v, opt)!;
+}
+public func encodeString<T>(mem.Allocator a, T v, Options opt) !string {
+	strings.Builder b = strings.builder(a);
+	defer! b.release();
+	encode(&b, v, opt)!;
+	return b.take();
+}
+
+public func decode<T>(mem.Allocator a, string src, Options opt) !T out {
+	Scanner s = scanner(src, opt);
+	s.read(&out, a, 0)!;
+	Token rest = s.next()!;
+	if rest != .End => fail problem(&s, Kind.Syntax, "unexpected data after the value");
+}

@@ -39,6 +39,7 @@
 //   iterators     `std/iter`: adapters (`map`, `filter`, `zip`...) and terminals (`sum`, `find`, `collect`...)
 //   text          bytes and characters: `std/strings` (searching, building), `std/utf8`, `std/unicode`
 //   encoding      `std/encoding`: hex and base64
+//   json          `std/json`: parse, encode and decode, field notes, tokens, a format of your own
 //   bits          `std/bits`: counting, rotating, byte order
 //   errors        `!` functions, Error, `!`, `??`, `|e|`, handlers
 //   optionals     `?T`, null, `??`, `?`, `if x |v|`, `loop x |v|`
@@ -92,6 +93,7 @@ import "inlining";
 import "interfaces";
 import "interop";
 import "iterators";
+import "json";
 import "lambdas";
 import "literals";
 import "loops";
@@ -157,6 +159,7 @@ func main() !int {
 	iterators.demo()!;
 	text.demo()!;
 	encoding.demo()!;
+	json.demo()!;
 	bits.demo();
 	errors.demo();
 	optionals.demo();
