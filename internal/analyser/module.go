@@ -12,9 +12,10 @@ import (
 )
 
 type ModuleInfo struct {
-	Exports map[string]*Symbol
-	Pending bool
-	Doc     string
+	Exports    map[string]*Symbol
+	Extensions map[string]*Symbol
+	Pending    bool
+	Doc        string
 
 	own   map[string]*Symbol
 	Parts []*ModuleInfo
@@ -35,14 +36,25 @@ func (m *ModuleInfo) refresh() {
 		m.Exports = make(map[string]*Symbol, len(m.own))
 	}
 	clear(m.Exports)
+	clear(m.Extensions)
+	place := func(name string, sym *Symbol, own bool) {
+		if sym.Ext != nil {
+			if m.Extensions == nil {
+				m.Extensions = map[string]*Symbol{}
+			}
+			m.Extensions[name] = sym
+			return
+		}
+		if _, taken := m.Exports[name]; own || !taken {
+			m.Exports[name] = sym
+		}
+	}
 	for name, sym := range m.own {
-		m.Exports[name] = sym
+		place(name, sym, true)
 	}
 	for _, part := range m.Parts {
 		for name, sym := range part.own {
-			if _, taken := m.Exports[name]; !taken {
-				m.Exports[name] = sym
-			}
+			place(name, sym, false)
 		}
 	}
 }
@@ -255,6 +267,9 @@ func visibleExports(exports map[string]*Symbol, importer string) (map[string]*Sy
 type ModuleType struct {
 	Exports map[string]*Symbol
 	Hidden  map[string]string
+	Ext     map[string]*Symbol
+
+	ext map[string][]*Symbol
 }
 
 func (m *ModuleType) String() string {
@@ -322,16 +337,18 @@ type importLink struct {
 func (a *Analyser) applyLink(link *importLink, check bool) {
 	exports, hidden := visibleExports(link.target.Exports, link.file)
 	link.mt.Exports, link.mt.Hidden = exports, hidden
+	link.mt.Ext, _ = visibleExports(link.target.Extensions, link.file)
+	link.mt.ext = nil
 	if !check {
 		return
 	}
 	a.currentFile = link.file
 	switch {
-	case len(link.target.Exports) == 0:
+	case len(link.target.Exports) == 0 && len(link.target.Extensions) == 0:
 		a.error(link.imp, fmt.Sprintf("module %q exports nothing", link.imp.Path)).WithHelp("a package entry with no exports only marks its folder as a package")
 		link.symbol.Type = InvalidType{}
 		link.symbol.Used = true
-	case len(exports) == 0:
+	case len(exports) == 0 && len(link.mt.Ext) == 0:
 		folder := ""
 		for _, f := range hidden {
 			folder = f

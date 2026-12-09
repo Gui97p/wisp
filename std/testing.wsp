@@ -55,7 +55,7 @@ public func sameKind(Error e, int kind) bool _ {
 /// Reports whether `want` and `got` differ by at most `tolerance`, and prints
 /// the values and the difference if not.
 public func isClose(float want, float got, float tolerance) bool _ {
-	if math.isClose(want, got, tolerance, 0.0) => return true;
+	if want.isClose(got, tolerance, 0.0) => return true;
 
 	float diff = if want > got => want - got : got - want;
 	warn("expected {}, got {}: the difference {} is more than {}\n", want, got, diff, tolerance);

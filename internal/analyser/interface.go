@@ -217,6 +217,27 @@ func (a *Analyser) interfaceAtom(node ast.Node, c *ast.Constraint, symbol *Symbo
 
 func (a *Analyser) checkBounds(node ast.Node, g *GenericDecl, args []TypeValue) bool {
 	ok := true
+	for _, f := range a.boundFailures(g, args) {
+		if f.reason == "" {
+			ok = false
+			continue
+		}
+		a.errorf(node, "%s does not satisfy %s, the constraint of %s in %s", f.arg, f.expr, f.param, g.Name).
+			WithHelp("%s", f.reason)
+		ok = false
+	}
+	return ok
+}
+
+type boundFailure struct {
+	arg    Type
+	expr   *ConstraintExpr
+	param  string
+	reason string
+}
+
+func (a *Analyser) boundFailures(g *GenericDecl, args []TypeValue) []boundFailure {
+	var failures []boundFailure
 	var scope *Scope
 	for i, param := range g.Params {
 		if param.Constraint == nil || param.Const || i >= len(args) || args[i].Type == nil {
@@ -235,16 +256,14 @@ func (a *Analyser) checkBounds(node ast.Node, g *GenericDecl, args []TypeValue) 
 		restoreFile()
 		a.currentFile = savedFile
 		if expr == nil {
-			ok = false
+			failures = append(failures, boundFailure{})
 			continue
 		}
 		if reason := a.satisfies(args[i].Type, expr); reason != "" {
-			a.errorf(node, "%s does not satisfy %s, the constraint of %s in %s", args[i].Type, expr, param.Name, g.Name).
-				WithHelp("%s", reason)
-			ok = false
+			failures = append(failures, boundFailure{arg: args[i].Type, expr: expr, param: param.Name, reason: reason})
 		}
 	}
-	return ok
+	return failures
 }
 
 type implEntry struct {

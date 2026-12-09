@@ -3,11 +3,12 @@
 // Tour - Working on a sequence of values with std/iter.
 //
 // An iterator is anything with a `next() ?T` method that declares
-// `implements Iterator<T>`; `for x in it` walks it (see loops). `std/iter` has
-// functions that take one iterator and make another, the adapters, and
-// functions that walk one to the end and give a result, the terminals. An
-// adapter does no work until a value is asked for, so a chain of them walks the
-// data once. The comment at the end of a line shows the value that line gives.
+// `implements Iterator<T>`; `for x in it` walks it (see loops). Importing
+// `std/iter` gives every iterator more methods, as extensions (see extensions):
+// the adapters, which take one iterator and make another, and the terminals,
+// which walk one to the end and give a result. An adapter does no work until a
+// value is asked for, so a chain of them walks the data once. The comment at
+// the end of a line shows the value that line gives.
 //
 // A range and a `Vec` are `Iterable`, not iterators: `.iter()` gives their
 // iterator. Functions are plain function values here, with no captured
@@ -31,16 +32,16 @@ func add(int a, int b) int => a + b;
 
 func adapters() {
 	// 2, 4, 6, 8, 10
-	for x in iter.map((1..=5).iter(), double) {}
+	for x in (1..=5).iter().map(double) {}
 
 	// 2, 4, 6, 8, 10
-	for x in iter.filter((1..=10).iter(), isEven) {}
+	for x in (1..=10).iter().filter(isEven) {}
 
 	// 3, 4, 5: skip 2 of 1..=10, then take 3
-	for x in iter.take(iter.skip((1..=10).iter(), 2), 3) {}
+	for x in (1..=10).iter().skip(2).take(3) {}
 
 	// 4, 8, 12: even numbers, doubled, the first three
-	for x in iter.take(iter.map(iter.filter((1..=10).iter(), isEven), double), 3) {}
+	for x in (1..=10).iter().filter(isEven).map(double).take(3) {}
 }
 
 // ---------------------------------------------------------------------------
@@ -52,19 +53,19 @@ func adapters() {
 
 func pairs() {
 	// index 0 value 10, index 1 value 11, index 2 value 12
-	for item in iter.enumerate(iter.take((10..20).iter(), 3)) {
+	for item in (10..20).iter().take(3).enumerate() {
 		int position = item.index;
 		int value = item.value;
 	}
 
 	// (1, 2), (2, 4), (3, 6)
-	for p in iter.zip((1..=3).iter(), iter.map((1..=3).iter(), double)) {
+	for p in (1..=3).iter().zip((1..=3).iter().map(double)) {
 		int first = p.first;
 		int second = p.second;
 	}
 
 	// 1, 2, 8, 9
-	for x in iter.chain((1..=2).iter(), (8..=9).iter()) {
+	for x in (1..=2).iter().chain((8..=9).iter()) {
 	}
 }
 
@@ -78,19 +79,19 @@ func pairs() {
 // read.
 
 func terminals() {
-	int total = iter.sum((1..=4).iter());  // 10
-	int evens = iter.count(iter.filter((1..=10).iter(), isEven));  // 5
-	int folded = iter.fold((1..=4).iter(), 0, add);  // 10
+	int total = (1..=4).iter().sum();  // 10
+	int evens = (1..=10).iter().filter(isEven).count();  // 5
+	int folded = (1..=4).iter().fold(0, add);  // 10
 
-	bool someEven = iter.any((1..=4).iter(), isEven);  // true
-	bool allEven = iter.all((1..=4).iter(), isEven);  // false
+	bool someEven = (1..=4).iter().any(isEven);  // true
+	bool allEven = (1..=4).iter().all(isEven);  // false
 
-	?int firstEven = iter.find((1..=9).iter(), isEven);  // 2
-	?int nothing = iter.first((5..5).iter());  // null
-	?int lastOne = iter.last((1..=4).iter());  // 4
+	?int firstEven = (1..=9).iter().find(isEven);  // 2
+	?int nothing = (5..5).iter().first();  // null
+	?int lastOne = (1..=4).iter().last();  // 4
 
-	?int smallest = iter.min((3..=7).iter());  // 3
-	?int largest = iter.max((3..=7).iter());  // 7
+	?int smallest = (3..=7).iter().min();  // 3
+	?int largest = (3..=7).iter().max();  // 7
 }
 
 // ---------------------------------------------------------------------------
@@ -102,7 +103,7 @@ func terminals() {
 // the result.
 
 func collecting() ! {
-	seq.Vec<int> evens = iter.collect(mem.heap, iter.filter((1..=10).iter(), isEven))!;
+	seq.Vec<int> evens = (1..=10).iter().filter(isEven).collect(mem.heap)!;
 	defer evens.release();
 
 	int count = evens.len();  // 5
@@ -113,14 +114,15 @@ func collecting() ! {
 // 5. Sharing a source
 // ---------------------------------------------------------------------------
 //
-// An adapter keeps its own copy of the source. To go on from an iterator that
-// already moved, pass its address, `&it`, and the adapter moves the original.
+// A method on an iterator variable works on a copy of it, so the variable does
+// not move. To go on from an iterator that already moved, call the method on its
+// address, `(&it)`, and it moves the original.
 
 func sharing() {
 	let it = (1..=6).iter();
-	?int one = iter.first(&it);  // 1
-	?int two = iter.first(&it);  // 2
-	int rest = iter.sum(it);  // 3 + 4 + 5 + 6 = 18
+	?int one = (&it).first();  // 1
+	?int two = (&it).first();  // 2
+	int rest = it.sum();  // 3 + 4 + 5 + 6 = 18
 }
 
 public func demo() ! {

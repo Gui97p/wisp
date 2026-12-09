@@ -41,7 +41,7 @@ public inline func float32frombits(uint32 bits) float32 => (*float32)(&bits)@;
 
 /// Returns the largest whole number not greater than `x`. The sign of zero is kept,
 /// and NaN and infinities are returned unchanged.
-public inline func floor<Float T>(T x) T => T(floorCore(float(x)));
+public inline func (T x) floor<Float T>() T => T(floorCore(float(x)));
 
 native<x64> floorCore(float x) float r {
 	roundsd xmm0, x, 1;
@@ -49,8 +49,8 @@ native<x64> floorCore(float x) float r {
 }
 
 /// Returns the smallest whole number not less than `x`. The sign of zero is kept
-/// (`ceil(-0.5)` is -0), and NaN and infinities are returned unchanged.
-public inline func ceil<Float T>(T x) T => T(ceilCore(float(x)));
+/// (`(-0.5).ceil()` is -0), and NaN and infinities are returned unchanged.
+public inline func (T x) ceil<Float T>() T => T(ceilCore(float(x)));
 
 native<x64> ceilCore(float x) float r {
 	roundsd xmm0, x, 2;
@@ -59,7 +59,7 @@ native<x64> ceilCore(float x) float r {
 
 /// Returns `x` with the fractional part removed, rounding toward zero. The sign of
 /// zero is kept, and NaN and infinities are returned unchanged.
-public inline func trunc<Float T>(T x) T => T(truncCore(float(x)));
+public inline func (T x) trunc<Float T>() T => T(truncCore(float(x)));
 
 native<x64> truncCore(float x) float r {
 	roundsd xmm0, x, 3;
@@ -67,8 +67,8 @@ native<x64> truncCore(float x) float r {
 }
 
 /// Returns the square root of `x`, using the hardware instruction. It is NaN for
-/// negative `x` and for NaN, and `sqrt(-0.0)` is -0.
-public inline func sqrt<Float T>(T x) T => T(sqrtCore(float(x)));
+/// negative `x` and for NaN, and `(-0.0).sqrt()` is -0.
+public inline func (T x) sqrt<Float T>() T => T(sqrtCore(float(x)));
 
 native<x64> sqrtCore(float x) float r {
 	sqrtsd xmm0, x;
@@ -100,9 +100,9 @@ func maxCore(float x, y) float {
 }
 
 /// Returns `x` rounded to the nearest whole number, with halves rounded away from
-/// zero (`round(2.5)` is 3 and `round(-2.5)` is -3). See `roundEven` for the other
+/// zero (`2.5.round()` is 3 and `(-2.5).round()` is -3). See `roundEven` for the other
 /// tie rule.
-public inline func round<Float T>(T x) T => T(roundCore(float(x)));
+public inline func (T x) round<Float T>() T => T(roundCore(float(x)));
 
 func roundCore(float x) float {
 	float r = truncCore(x);
@@ -110,8 +110,8 @@ func roundCore(float x) float {
 	return r;
 }
 /// Returns `x` rounded to the nearest whole number, with halves rounded to the even
-/// neighbor (`roundEven(2.5)` is 2 and `roundEven(3.5)` is 4).
-public inline func roundEven<Float T>(T x) T => T(roundEvenCore(float(x)));
+/// neighbor (`2.5.roundEven()` is 2 and `3.5.roundEven()` is 4).
+public inline func (T x) roundEven<Float T>() T => T(roundEvenCore(float(x)));
 
 func roundEvenCore(float x) float {
 	float t = floorCore(x);
@@ -125,7 +125,7 @@ const FLOAT64_FRAC_MASK = 0x000FFFFF;
 
 /// Reports whether `x` is NaN. This is the only reliable test, since NaN is not
 /// equal to itself.
-public inline func isNaN<Float T>(T x) bool => isNaNCore(float(x));
+public inline func (T x) isNaN<Float T>() bool => isNaNCore(float(x));
 
 inline func isNaNCore(float x) bool {
 	uint high, low = words(x);
@@ -135,7 +135,7 @@ inline func isNaNCore(float x) bool {
 
 /// Reports whether `x` is an infinity. A positive `sign` matches only +infinity, a
 /// negative one matches only -infinity, and 0 matches either.
-public inline func isInf<Float T>(T x, int sign) bool => isInfCore(float(x), sign);
+public inline func (T x) isInf<Float T>(int sign) bool => isInfCore(float(x), sign);
 
 func isInfCore(float x, int sign) bool {
 	uint high, low = words(x);
@@ -148,7 +148,7 @@ func isInfCore(float x, int sign) bool {
 }
 
 /// Reports whether `x` is neither an infinity nor NaN.
-public inline func isFinite<Float T>(T x) bool => isFiniteCore(float(x));
+public inline func (T x) isFinite<Float T>() bool => isFiniteCore(float(x));
 
 inline func isFiniteCore(float x) bool {
 	uint high, _ = words(x);
@@ -157,7 +157,7 @@ inline func isFiniteCore(float x) bool {
 
 /// Reports whether the sign bit of `x` is set. It is true for -0 and for negative
 /// NaNs, which `x < 0` is not.
-public inline func signbit<Float T>(T x) bool => signbitCore(float(x));
+public inline func (T x) signbit<Float T>() bool => signbitCore(float(x));
 
 inline func signbitCore(float x) bool {
 	uint high, _ = words(x);
@@ -165,9 +165,9 @@ inline func signbitCore(float x) bool {
 }
 
 /// Reports whether `x` is finite and has no fractional part.
-public inline func isInteger<Float T>(T x) bool => isIntegerCore(float(x));
+public inline func (T x) isInteger<Float T>() bool => isIntegerCore(float(x));
 
-inline func isIntegerCore(float x) bool => isFinite(x) && x == trunc(x);
+inline func isIntegerCore(float x) bool => x.isFinite() && x == x.trunc();
 
 /// Returns -infinity when `sign` is negative and +infinity otherwise.
 public func inf(int sign) float {
@@ -198,8 +198,8 @@ inline func copysignCore(float x, y) float {
 }
 
 /// Splits `x` into its whole part and its fractional part, both with the sign of
-/// `x`, so that they add up to `x`. `modf(-1.5)` is (-1, -0.5).
-public inline func modf<Float T>(T x) (T, T) {
+/// `x`, so that they add up to `x`. `(-1.5).modf()` is (-1, -0.5).
+public inline func (T x) modf<Float T>() (T, T) {
 	let a, b = modfCore(float(x));
 	return T(a), T(b);
 }
@@ -223,7 +223,7 @@ const {
 /// Returns `x` times 2 raised to `n`. It overflows to an infinity of the sign of
 /// `x`, underflows to a zero of that sign, and returns zero, infinities and NaN
 /// unchanged.
-public inline func ldexp<Float T>(T x, int n) T => T(ldexpCore(float(x), n));
+public inline func (T x) ldexp<Float T>(int n) T => T(ldexpCore(float(x), n));
 
 func ldexpCore(float x, int n) float {
 	uint hx, lx = words(x);
@@ -260,7 +260,7 @@ func ldexpCore(float x, int n) float {
 /// Splits `x` into a fraction `f` and an exponent `e` so that `x` is `f * 2^e`,
 /// with the magnitude of `f` in 0.5 up to but not including 1. Zero, infinities and
 /// NaN return `x` and an exponent of 0. `ldexp` is the inverse.
-public inline func frexp<Float T>(T x) (T, int) {
+public inline func (T x) frexp<Float T>() (T, int) {
 	let a, b = frexpCore(float(x));
 	return T(a), b;
 }
@@ -285,11 +285,11 @@ func frexpCore(float x) (float, int) {
 }
 
 /// Splits the magnitude of `x` into an integer mantissa and an exponent so that
-/// `abs(x)` is `mantissa * 2^exponent`; the sign is dropped. Normal numbers have
+/// `x.abs()` is `mantissa * 2^exponent`; the sign is dropped. Normal numbers have
 /// bit 52 set in the mantissa, subnormals use the exponent -1074, and zero returns
 /// (0, 0). For infinities and NaN the mantissa is the raw fraction bits and the
 /// exponent is 0, so check with `isFinite` first.
-public func decompose(float x) (uint, int) {
+public func (float x) decompose() (uint, int) {
 	uint hx, lx = words(x);
 	int biased = int((hx >> 20) & 0x7ff);
 	uint fraction = ((hx & 0xfffff) << 32) | lx;
@@ -352,7 +352,7 @@ func exponentOf(uint h, l) int {
 }
 
 /// Returns the remainder of `x` divided by `y`, computed exactly, with the sign of
-/// `x` and a magnitude below `abs(y)`. It is NaN when `y` is 0, when `x` is
+/// `x` and a magnitude below `y.abs()`. It is NaN when `y` is 0, when `x` is
 /// infinite and when either is NaN, and `x` when `y` is infinite.
 public inline func rem<Float T>(T x, y) T => T(remCore(float(x), float(y)));
 

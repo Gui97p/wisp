@@ -214,6 +214,10 @@ func (a *Analyser) registerGenericFunc(fd *ast.FuncDecl) {
 	line, col := fd.Position()
 	symbol := &Symbol{Name: fd.Name, Kind: FUNC, Type: GenericType{Decl: g}, Line: line, Col: col, File: a.currentFile, Module: a.module, Doc: fd.Doc, Generic: g, Private: fd.Reach == ast.ReachFile}
 	g.Symbol = symbol
+	if fd.ExtensionOf != "" {
+		symbol.Ext = &ExtInfo{Name: fd.MethodOf, Receiver: fd.ExtensionOf}
+		a.moduleScope.addExtension(symbol)
+	}
 	if !a.defineTop(symbol) {
 		a.errorAlreadyDeclared(fd, FUNC, fd.Name)
 	}
@@ -222,7 +226,7 @@ func (a *Analyser) registerGenericFunc(fd *ast.FuncDecl) {
 func (a *Analyser) attachGenericMethods() {
 	for _, d := range a.program.Declarations {
 		a.currentFile = a.declFiles[d]
-		if fd, ok := d.(*ast.FuncDecl); ok && fd.Receiver != nil && len(fd.TypeParams) > 0 {
+		if fd, ok := d.(*ast.FuncDecl); ok && fd.Receiver != nil && len(fd.TypeParams) > 0 && !a.isExtension(fd) {
 			a.registerGenericMethod(fd)
 		}
 	}
@@ -233,7 +237,7 @@ func (a *Analyser) attachGenericMethods() {
 
 func (a *Analyser) attachGenericMethod(d ast.Declaration) {
 	fd, ok := d.(*ast.FuncDecl)
-	if !ok || !isGenericMethod(fd) {
+	if !ok || !isGenericMethod(fd) || a.isExtension(fd) {
 		return
 	}
 	a.currentFile = a.declFiles[d]
@@ -1133,7 +1137,7 @@ func (a *Analyser) instantiateFunc(node ast.Node, g *GenericDecl, args []TypeVal
 		}
 		argText := make([]string, len(g.Params))
 		for i, p := range g.Params {
-			argText[i] = p.Name + " = " + args[i].String()
+			argText[i] = paramLabel(p.Name) + " = " + args[i].String()
 		}
 		a.pending = append(a.pending, pendingBody{decl: clone, ft: ft, scope: scope, gen: g, at: node, file: a.currentFile, depth: a.bodyDepth + 1, args: strings.Join(argText, ", "), phantom: a.phantomBuilding, checkNote: a.phantomNote, argValues: args})
 	}

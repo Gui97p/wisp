@@ -61,7 +61,7 @@ public func clean(mem.Allocator a, string p) !string {
 			"." => continue;
 			".." => match {
 				depth > 0 => {
-					total = math.max(strings.lastIndexOf(string(buf[..total]), sep) ?? rootLen, rootLen);
+					total = math.max(string(buf[..total]).lastIndexOf(sep) ?? rootLen, rootLen);
 					depth--;
 					continue;
 				}

@@ -10,22 +10,32 @@
 import "std/bits";
 
 func counting() {
-	uint ones = bits.popCount(0xF0F0);  // 8, how many bits are 1
-	uint high = bits.leadingZeros(1);  // 63, zero bits before the first 1 of 64
-	uint low = bits.trailingZeros(8);  // 3, zero bits after the last 1
-	uint size = bits.length(255);  // 8, the bits needed to write it
+	uint ones = 0xF0F0.popCount();  // 8, how many bits are 1
+	uint high = 1.leadingZeros();  // 63, zero bits before the first 1 of 64
+	uint low = 8.trailingZeros();  // 3, zero bits after the last 1
+	uint size = 255.length();  // 8, the bits needed to write it
 }
 
-// `rotate` moves the bits that fall off one end to the other. The 32 versions
-// work on `uint32`. `byteSwap` reverses the order of the bytes, which is how a
-// number is read from a file written the other way round.
+// Every function takes the size of the number it is called on. A number written
+// with no type is a `uint`, 64 bits; to count in 8 bits, say so: the `uint8` of
+// 1 has 7 zeros before its first 1, not 63.
+
+func sizes() {
+	uint narrow = uint8(1).leadingZeros();  // 7
+	uint wide = uint(1).leadingZeros();  // 63
+}
+
+// `rotate` moves the bits that fall off one end to the other, inside the size of
+// the type: a `uint32` turns its 32 bits. `byteSwap` reverses the order of the
+// bytes, which is how a number is read from a file written the other way round.
 
 func moving() {
-	uint32 rotated = bits.rotateLeft32(0x80000001, 1);  // 3
-	uint32 swapped = bits.byteSwap32(0x11223344);  // 0x44332211
+	uint32 rotated = uint32(0x80000001).rotateLeft(1);  // 3
+	uint32 swapped = uint32(0x11223344).byteSwap();  // 0x44332211
 }
 
 public func demo() {
 	counting();
+	sizes();
 	moving();
 }

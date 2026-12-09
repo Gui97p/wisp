@@ -44,17 +44,9 @@ func clamp(int n) int {
 	return n;
 }
 
-func total(int n) int {
-	int sum = 0;
-	for i in 0..n => sum += i;
-	return sum;
-}
+func total(int n) int sum => for i in 0..n => sum += i;
 
-func kind(int n) string {
-	string name = "";
-	if n < 0 => name = "negative" : if n == 0 => name = "zero" : name = "positive";
-	return name;
-}
+func kind(int n) string name => if n < 0 => name = "negative" : if n == 0 => name = "zero" : name = "positive";
 
 func arrows() {
 	int low = clamp(-4);  // 0
@@ -74,8 +66,7 @@ func arrows() {
 // several statements. There is no fallthrough: only the arm that matches runs.
 // A range like `11..=20` includes both ends, and `_` catches the rest.
 
-func bucket(int n) int {
-	int result = 0;
+func bucket(int n) int result {
 	match n {
 		10 => result = 1;
 		11..=20 => {
@@ -84,7 +75,6 @@ func bucket(int n) int {
 		}
 		_ => result = 3;
 	}
-	return result;
 }
 
 func statements() {
@@ -100,14 +90,12 @@ func statements() {
 // `in` asks the same question outside a `match`: `n in 1..10`, `n in (1, 5, 9)`
 // for a few values, and `n !in 1..10` for the opposite.
 
-func width(int c) int {
-	match c {
-		..0x80 => return 1;
-		..0x800 => return 2;
-		..0x10000 => return 3;
-		_ => return 4;
-	}
-}
+func width(int c) int => match c {
+	..0x80 => 1;
+	..0x800 => 2;
+	..0x10000 => 3;
+	_ => 4;
+};
 
 func membership() {
 	int ascii = width(65);  // 1
@@ -129,12 +117,10 @@ func membership() {
 // line, and an expression wherever a value is expected: after `=`, in a
 // `return`, or as an argument.
 
-func label(int n) string {
-	return match n {
-		10 => "ten";
-		_ => "other";
-	};
-}
+func label(int n) string => match n {
+	10 => "ten";
+	_ => "other";
+};
 
 func expressions() {
 	string a = label(10);  // "ten"
@@ -200,12 +186,10 @@ enum Light {
 	Green;
 }
 
-func advice(Light light) string {
-	return match light {
-		.Red => "stop";
-		.Yellow, .Green => "go carefully";
-	};
-}
+func advice(Light light) string => match light {
+	.Red => "stop";
+	.Yellow, .Green => "go carefully";
+};
 
 func enums() {
 	string red = advice(.Red);  // "stop"
@@ -222,19 +206,15 @@ func enums() {
 // change what the next one sees. `_` runs only when no arm did, and `break`
 // leaves the whole `each`. It is a statement only: it gives no value.
 
-func notes(int n) int {
-	int total = 0;
-	each {
-		n > 0 => total += 1;
-		n % 2 == 0 => total += 10;
-		n > 100 => {
-			total += 100;
-			break;
-		}
-		n > 1000 => total += 1000;
-		_ => total = -1;
+func notes(int n) int total => each {
+	n > 0 => total += 1;
+	n % 2 == 0 => total += 10;
+	n > 100 => {
+		total += 100;
+		break;
 	}
-	return total;
+	n > 1000 => total += 1000;
+	_ => total = -1;
 }
 
 func everyArm() {
@@ -292,9 +272,7 @@ func labeledBlocks() {
 	int stoppedAt = found;  // 6 (it left before 7)
 
 	int first = #pick {
-		for i in 0..=limit {
-			if i * i > 30 => yield #pick i;
-		}
+		for i in 0..=limit => if i * i > 30 => yield #pick i;
 		yield -1;
 	};  // 6
 }

@@ -22,19 +22,19 @@ func main() {
 	for _ in 0..REPEAT {
 		for i in 0..SIZE {
 			byte c = buf[i];
-			if strings.isDigit(c) {
+			if c.isDigit() {
 				digits++;
 			}
-			if strings.isAlpha(c) {
+			if c.isAlpha() {
 				alpha++;
 			}
-			if strings.isSpace(c) {
+			if c.isSpace() {
 				spaces++;
 			}
-			if strings.isUpper(c) {
+			if c.isUpper() {
 				upper++;
 			}
-			if strings.isHex(c) {
+			if c.isHex() {
 				hex++;
 			}
 		}

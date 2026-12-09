@@ -76,9 +76,7 @@ func values() {
 func build(bool broken) !int {
 	defer! |e| fmt.println("build failed ({e.message}), cleaning up");
 	defer fmt.println("build is over");
-	if broken {
-		fail error(Fail.Boom);
-	}
+	if broken => fail error(Fail.Boom);
 	return 10;
 }
 
@@ -103,9 +101,7 @@ func failing() {
 // opposite order of the registration, up to 32 of them. A crash by a signal,
 // such as a stack overflow, runs none.
 
-func goodbye() {
-	fmt.println("the program is over, so the exit hook runs now");
-}
+func goodbye() => fmt.println("the program is over, so the exit hook runs now");
 
 func hooks() {
 	let _ = os.atExit(goodbye);
@@ -130,9 +126,7 @@ struct Resource {
 	bool broken;
 }
 
-func (*Resource r) close() ! {
-	if r.broken => fail error(Fail.Boom);
-}
+func (*Resource r) close() ! => if r.broken => fail error(Fail.Boom);
 
 func use(*Resource r) ! {
 	defer r.close()!;

@@ -1,3 +1,4 @@
-public func version() string => "1.0";
+/// Docs example: version() returns the version
+public inline func version() string => "1.0";
 
-public func platform() string => name();
+public inline func platform() string => name();

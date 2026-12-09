@@ -49,7 +49,7 @@ func (*Sink w) fill(byte c, int n) ! => for n => w.put(c)!;
 inline func plain(Spec s) bool => s.width == 0 && s.precision == -1 && s.kind == 0 && !s.alt && !s.zero && s.align == Align.Default && s.fill == ' ';
 
 func (*Sink w) writePiece(Piece p, Spec s, bool numeric) ! {
-	int used = len(p.sign) + len(p.radix) + utf8.count(p.body);
+	int used = len(p.sign) + len(p.radix) + p.body.count();
 	int pad = math.max(0, s.width - used);
 
 	if s.zero && numeric {
@@ -118,7 +118,7 @@ func (*Sink w) putChar(char v, Spec s) !bool _ = true {
 		}
 		'U' => {
 			w.scratch.reset();
-			for math.max(0, 4 - math.max(1, int(bits.length(uint(v)) + 3) / 4)) => w.scratch.writeByte('0')!;
+			for math.max(0, 4 - math.max(1, int(uint(v).length() + 3) / 4)) => w.scratch.writeByte('0')!;
 			conv.writeIntUpper(&w.scratch, uint(v), 16)!;
 			piece.radix = "U+";
 			piece.body = w.scratch.text();
@@ -158,7 +158,7 @@ func (*Sink w) putFloat(float x, Spec s, bool single) !bool _ = true {
 	validate(s, .Float) ?? return false;
 	Piece piece = w.renderFloat(x, s, single)!;
 	Spec copy = s;
-	if !math.isFinite(x) => copy.zero = false;
+	if !x.isFinite() => copy.zero = false;
 	w.writePiece(piece, copy, true)!;
 }
 

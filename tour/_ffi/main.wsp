@@ -132,17 +132,17 @@ inline func cstr(string text) *c_char => (*c_char)(text);
 
 func statistics() {
 	[4]c_double samples = .{2.0, 4.0, 4.0, 6.0};
-	fmt.println("mean {}", mean(samples));  // 4
-	fmt.println("clamp {} {}", clamp(15, 0, 10), clamp(-3, 0, 10));  // 10 0
-	fmt.println("digit {} {}", parse_digit(c_char('7')), parse_digit(c_char('x')));  // 7 -1
+	fmt.println("mean {mean(samples)}");  // 4
+	fmt.println("clamp {clamp(15, 0, 10)} {clamp(-3, 0, 10)}");  // 10 0
+	fmt.println("digit {parse_digit(c_char('7'))} {parse_digit(c_char('x'))}");  // 7 -1
 
 	[3]c_int values = .{1, 2, 3};
-	fmt.println("score {}", totalScore(values));  // 14, since C calls score(v) for each
+	fmt.println("score {totalScore(values)}");  // 14, since C calls score(v) for each
 
 	let letter, none = grade(85);
-	fmt.println("grade {} {}", none == null, letter?[0] == 'B');  // true true
+	fmt.println("grade {none == null} {letter?[0] == 'B'}");  // true true
 	let _, missing = grade(-1);
-	fmt.println("no grade: {}", missing != null);  // true
+	fmt.println("no grade: {missing != null}");  // true
 }
 
 func warehouse() {
@@ -152,27 +152,27 @@ func warehouse() {
 	add(inv, cstr("apple"), 10);
 	add(inv, cstr("pear"), 4);
 	add(inv, cstr("apple"), 5);
-	fmt.println("apples {} pears {} kinds {}", count(inv, cstr("apple")), count(inv, cstr("pear")), kinds(inv));  // 15 4 2
+	fmt.println("apples {count(inv, cstr(\"apple\"))} pears {count(inv, cstr(\"pear\"))} kinds {kinds(inv)}");  // 15 4 2
 
 	int left = remove(inv, cstr("apple"), 6) ?? -1;
-	fmt.println("left {}", left);  // 9
+	fmt.println("left {left}");  // 9
 	let _, tooMany = remove(inv, cstr("pear"), 99);
-	fmt.println("too many: {}", tooMany != null);  // true
+	fmt.println("too many: {tooMany != null}");  // true
 	let _, unknown = remove(inv, cstr("plum"), 1);
-	fmt.println("unknown: {}", unknown != null);  // true
+	fmt.println("unknown: {unknown != null}");  // true
 }
 
 func text() {
 	string sentence = "the quick brown fox";
-	fmt.println("words {}", words(cstr(sentence), c_size(len(sentence))));  // 4
-	fmt.println("checksum {}", checksum(cstr("abc"), 3));  // 38600999
+	fmt.println("words {words(cstr(sentence), c_size(len(sentence)))}");  // 4
+	fmt.println("checksum {checksum(cstr(\"abc\"), 3)}");  // 38600999
 
 	[5]byte shout = .{'h', 'e', 'l', 'l', 'o'};
 	upper(shout);
-	fmt.println("upper {}", string(shout));  // HELLO
+	fmt.println("upper {string(shout)}");  // HELLO
 	let _, failed = reverse(&shout[0], 5);
-	fmt.println("reverse failed: {}", failed != null);  // false
-	fmt.println("reversed {}", string(shout));  // OLLEH
+	fmt.println("reverse failed: {failed != null}");  // false
+	fmt.println("reversed {string(shout)}");  // OLLEH
 }
 
 func main() {

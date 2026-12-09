@@ -74,6 +74,7 @@ type Symbol struct {
 	Deprecated *string
 
 	Generic *GenericDecl
+	Ext     *ExtInfo
 	Handle  *compHandle
 	Builtin bool
 	Phantom string
@@ -94,6 +95,7 @@ type Scope struct {
 	shadow  bool
 	sample  bool
 
+	extensions   map[string][]*Symbol
 	privates     map[string]map[string]*Symbol
 	privateFiles map[string]int
 	file         *string

@@ -20,7 +20,7 @@ var Directives = []Directive{
 	{Name: "target", Doc: "Restricts the file to the targets that match the expression that follows, such as #target x64 & linux."},
 	{Name: "standalone", Doc: "Makes the file a module of its own, imported by its path, instead of one of the files that make the module of its folder."},
 	{Name: "embed", Doc: "Puts the bytes of a file in a constant string at compile time: #embed LOGO \"logo.txt\". Write public before the name to share it with the other modules. The path is relative to this file. `limit` is the most bytes the file may have, and the compilation stops when it has more: #embed DATA \"data.bin\" limit 4096. Without it the limit is 16 MB."},
-	{Name: "allow", Doc: "Turns off warnings in this file, by name: #allow unused_variables, dead_code. The names are unused_variables, unused_imports, dead_code, unreachable_code, redundant_arrow, large_locals, and warnings for every warning."},
+	{Name: "allow", Doc: "Turns off warnings in this file, by name: #allow unused_variables, dead_code. The names are unused_variables, unused_imports, dead_code, unreachable_code, redundant_arrow, large_locals, shadowed_extension, and warnings for every warning."},
 }
 
 var Lints = []Directive{
@@ -30,6 +30,7 @@ var Lints = []Directive{
 	{Name: "unreachable_code", Doc: "A statement that comes after a return, break or continue, or a match type arm that an earlier arm already covers."},
 	{Name: "redundant_arrow", Doc: "A => written before the braces of an if, for or loop: the braces already hold the body."},
 	{Name: "large_locals", Doc: "A local variable of 1 MB or more, which may not fit in the stack."},
+	{Name: "shadowed_extension", Doc: "An extension of a type that already has a method or a field with the same name: the one of the type always wins, so the extension is never called on it."},
 	{Name: "warnings", Doc: "Every warning of the file."},
 }
 

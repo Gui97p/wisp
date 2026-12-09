@@ -23,7 +23,7 @@ public func concat(mem.Allocator a, string ...parts) !string {
 /// empty `parts` gives an empty string, a single part is copied alone, and
 /// nothing is allocated when the result is empty. Fails with the error of the
 /// allocator.
-public func join(mem.Allocator a, []string parts, string sep) !string {
+public func ([]string parts) join(mem.Allocator a, string sep) !string {
 	if len(parts) == 0 => return "";
 	int total = len(sep) * (len(parts) - 1);
 	for p in parts {
@@ -43,7 +43,7 @@ public func join(mem.Allocator a, []string parts, string sep) !string {
 /// it with `mem.free`, or leaves it to an arena or a `Fixed`. It is empty when `n`
 /// is zero or negative, and nothing is allocated then. Fails with the error of
 /// the allocator.
-public func rep(mem.Allocator a, string s, int n) !string {
+public func (string s) rep(mem.Allocator a, int n) !string {
 	if n <= 0 => return "";
 	[]byte buf = a.makeDirty<byte>(len(s) * n)!;
 
@@ -57,19 +57,19 @@ public func rep(mem.Allocator a, string s, int n) !string {
 /// `old`, or an `n` of zero, replaces nothing and `s` is copied as is. The caller
 /// frees the result with `mem.free`, or leaves it to an arena or a `Fixed`. Fails
 /// with the error of the allocator.
-public func replace(mem.Allocator a, string s, old, new, int n) !string {
+public func (string s) replace(mem.Allocator a, string old, string new, int n) !string {
 	int found;
 	if old != "" && n != 0 {
-		found = count(s, old);
+		found = s.count(old);
 		if n > 0 && found > n => found = n;
 	}
-	if found == 0 => return string(clone(a, s)!);
+	if found == 0 => return string(s.clone(a)!);
 
 	int size = len(s) + found * (len(new) - len(old));
 	if size == 0 => return "";
 	[]byte buf = a.makeDirty<byte>(size)!;
 
-	Splitter sp = splitter(s, old);
+	Splitter sp = s.splitter(old);
 	int total, seen;
 	loop sp.next() |piece| {
 		if seen > 0 {
@@ -86,30 +86,30 @@ public func replace(mem.Allocator a, string s, old, new, int n) !string {
 /// allocated from `a`. Other bytes are copied unchanged. The caller frees it with
 /// `mem.free`, or leaves it to an arena or a `Fixed`. Fails with the error of the
 /// allocator.
-public func upper(mem.Allocator a, string s) !string {
+public func (string s) upper(mem.Allocator a) !string {
 	[]byte buf = a.makeDirty<byte>(len(s))!;
-	for i, c in s => buf[i] = upperByte(c);
+	for i, c in s => buf[i] = c.upperByte();
 	return string(buf);
 }
 /// Makes the ASCII lowercase letters in `buf` uppercase, in place, and returns
 /// the bytes as a string that shares memory with `buf`.
-public inline func toUpper([]byte buf) string _ = string(buf) {
-	for i, c in buf => buf[i] = upperByte(c);
+public inline func ([]byte buf) toUpper() string _ = string(buf) {
+	for i, c in buf => buf[i] = c.upperByte();
 }
 
 /// Makes a new string from `s` with the ASCII uppercase letters made lowercase,
 /// allocated from `a`. Other bytes are copied unchanged. The caller frees it with
 /// `mem.free`, or leaves it to an arena or a `Fixed`. Fails with the error of the
 /// allocator.
-public func lower(mem.Allocator a, string s) !string {
+public func (string s) lower(mem.Allocator a) !string {
 	[]byte buf = a.makeDirty<byte>(len(s))!;
-	for i, c in s => buf[i] = lowerByte(c);
+	for i, c in s => buf[i] = c.lowerByte();
 	return string(buf[..len(s)]);
 }
 /// Makes the ASCII uppercase letters in `buf` lowercase, in place, and returns
 /// the bytes as a string that shares memory with `buf`.
-public inline func toLower([]byte buf) string _ = string(buf) {
-	for i, c in buf => buf[i] = lowerByte(c);
+public inline func ([]byte buf) toLower() string _ = string(buf) {
+	for i, c in buf => buf[i] = c.lowerByte();
 }
 
 /// Splits `s` at every occurrence of `sep` into a new slice of pieces, allocated
@@ -120,13 +120,13 @@ public inline func toLower([]byte buf) string _ = string(buf) {
 /// or leaves it to an arena or a `Fixed`. An empty `s` split by an empty `sep`
 /// gives an empty slice and allocates nothing. Fails with the error of the
 /// allocator.
-public func split(mem.Allocator a, string s, string sep) ![]string {
-	Splitter probe = splitter(s, sep);
+public func (string s) split(mem.Allocator a, string sep) ![]string {
+	Splitter probe = s.splitter(sep);
 	int n; for _ in &probe => n++;
 	if n == 0 => return .{};
 
 	[]string parts = a.make<string>(n)!;
-	Splitter it = splitter(s, sep);
+	Splitter it = s.splitter(sep);
 	int at; for piece in &it {
 		parts[at] = piece;
 		at++;
@@ -137,7 +137,7 @@ public func split(mem.Allocator a, string s, string sep) ![]string {
 /// Returns a copy of `s` as a new string, allocated from `a`. The caller frees it
 /// with `mem.free`, or leaves it to an arena or a `Fixed`. An empty `s` gives an
 /// empty string and allocates nothing. Fails with the error of the allocator.
-public func clone(mem.Allocator a, string s) !string {
+public func (string s) clone(mem.Allocator a) !string {
 	if len(s) == 0 => return "";
 	[]byte buf = a.makeDirty<byte>(len(s))!;
 	mem.copy(buf, (*byte)(s), len(s));
@@ -145,7 +145,7 @@ public func clone(mem.Allocator a, string s) !string {
 }
 
 /// Returns a copy of `s` as a C string, allocated from `a`: the bytes of `s` followed by a zero, which is what a `*c_char` of C code expects, since a `string` has no zero at its end (only a literal does). The caller frees it with `mem.free`, or leaves it to an arena or a `Fixed`. C reads up to the first zero, so a zero inside `s` ends the text early. Fails with the error of the allocator.
-public func cstring(mem.Allocator a, string s) !*c_char {
+public func (string s) cstring(mem.Allocator a) !*c_char {
 	let buf = a.makeDirty<byte>(len(s) + 1)!;
 	copy(buf, s);
 	buf[^1] = '\0';

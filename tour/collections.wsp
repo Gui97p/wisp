@@ -93,13 +93,7 @@ func fromEnd() {
 // Something that has an address converts, and so does an array literal, as a
 // temporary array. `[a..b]` is still how you take a part.
 
-func total([]int values) int {
-	int sum = 0;
-	for _, v in values {
-		sum += v;
-	}
-	return sum;
-}
+func total([]int values) int sum => for v in values => sum += v;
 
 func passing() {
 	[5]int nums = .{999, 1, 11, 5, 2};
@@ -162,26 +156,25 @@ func membership() {
 func searching() {
 	string greeting = "hello world";
 
-	int found = 0;
-	if strings.indexOf(greeting, "wor") |at| {
+	int found;
+	if greeting.indexOf("wor") |at| {
 		found = at;  // 6
 	}
-	int missing = strings.indexOf(greeting, "xyz") ?? -1;  // -1
+	int missing = greeting.indexOf("xyz") ?? -1;  // -1
 
-	string before = "";
-	string after = "";
-	if strings.cut("name=wisp", "=") |c| {
+	string before, after;
+	if "name=wisp".cut("=") |c| {
 		before = c.before;  // "name"
 		after = c.after;  // "wisp"
 	}
 
-	strings.Splitter pieces = strings.tokens("a,,b,c", ",");
-	int tokens = 0;
+	strings.Splitter pieces = "a,,b,c".tokens(",");
+	int tokens;
 	loop pieces.next() |piece| {
 		tokens++;  // 1, 2, 3
 	}
 
-	string trimmed = strings.trimSpace("  padded  ");  // "padded"
+	string trimmed = "  padded  ".trimSpace();  // "padded"
 }
 
 // ---------------------------------------------------------------------------
@@ -197,7 +190,7 @@ func searching() {
 // and `[N]` stack the same way: `[2][3]int` is two arrays of three.
 
 func types() {
-	[]int nothing = .{};
+	[]int nothing = .{};  // = .{}; here is optional, []int nothing; already initialize it zeroed
 	int nothingLength = len(nothing);  // 0
 
 	int first = 1;

@@ -109,15 +109,15 @@ func slicing() {
 	[4]int store = [4]int{5, 2, 9, 1};
 	[]int a = store;
 
-	slices.sort(a);  // 1, 2, 5, 9
-	bool sorted = slices.isSorted(a);  // true
-	?int found = slices.binarySearch(a, 9);  // 3, the position
-	?int absent = slices.binarySearch(a, 4);  // null
-	bool has = slices.contains(a, 2);  // true
-	?int smallest = slices.min(a);  // 1
-	?int largest = slices.max(a);  // 9
+	a.sort();  // 1, 2, 5, 9
+	bool sorted = a.isSorted();  // true
+	?int found = a.binarySearch(9);  // 3, the position
+	?int absent = a.binarySearch(4);  // null
+	bool has = a.contains(2);  // true
+	?int smallest = a.min();  // 1
+	?int largest = a.max();  // 9
 
-	slices.reverse(a);  // 9, 5, 2, 1
+	a.reverse();  // 9, 5, 2, 1
 }
 
 // ---------------------------------------------------------------------------
@@ -129,11 +129,11 @@ func slicing() {
 // another comparison, which is how a sort by several fields is written.
 
 func ordering() {
-	cmp.Ordering a = cmp.compare(1, 2);  // .Less
-	cmp.Ordering b = cmp.compare(2, 2);  // .Equal
-	cmp.Ordering c = cmp.compare(3, 2);  // .Greater
+	cmp.Ordering a = 1.compare(2);  // .Less
+	cmp.Ordering b = 2.compare(2);  // .Equal
+	cmp.Ordering c = 3.compare(2);  // .Greater
 	cmp.Ordering flipped = a.reverse();  // .Greater
-	cmp.Ordering tie = b.then(cmp.compare(1, 2));  // .Less, since the first was a tie
+	cmp.Ordering tie = b.then(1.compare(2));  // .Less, since the first was a tie
 }
 
 // ---------------------------------------------------------------------------

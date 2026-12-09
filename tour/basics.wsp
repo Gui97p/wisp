@@ -8,8 +8,7 @@
 //
 //     int total = 2 + 3;   // 5
 //
-// This page prints nothing, because the values are right there in the
-// comments. The variables exist only to show those values, so the second line
+// The variables exist only to show those values, so the second line
 // of this file turns off the warnings about names that nothing uses. It takes
 // the names of the warnings, separated by commas: `unused_variables`,
 // `unused_imports`, `dead_code`, `unreachable_code`, or `warnings` for all.

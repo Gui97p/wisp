@@ -1,4 +1,5 @@
 #allow unused_variables, dead_code
+import "std/fmt";
 // Tour - Code for one target.
 //
 // A line that starts with `#` is a directive. `#target` goes at the top of a
@@ -22,12 +23,9 @@
 // A name that exists only for other targets gets an error that says so.
 
 func lineEnd() string => "\n";
-
 func<windows> lineEnd() string => "\r\n";
 
-public func describe() string {
-	return name();
-}
+public func describe() => fmt.println(name());
 
 public func demo() {
 	string system = name();  // "Linux" here, "Windows" in a Windows build

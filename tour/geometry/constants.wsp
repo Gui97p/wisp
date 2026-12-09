@@ -1,3 +1,3 @@
 public const Sides = 4;
 
-func scale(int n) int => n * Sides;
+inline func scale(int n) int => n * Sides;

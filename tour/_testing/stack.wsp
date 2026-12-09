@@ -31,7 +31,7 @@ public struct Stack {
 // A stack lives in memory the caller gives it, so a test can hand it the tracked
 // allocator of std/testing and find out if something was never freed.
 public func make(mem.Allocator a, int capacity) !Stack {
-	[]int items = mem.make<int>(a, capacity)!;
+	[]int items = a.make<int>(capacity)!;
 	return Stack{items: items, size: 0};
 }
 

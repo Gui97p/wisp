@@ -1345,28 +1345,28 @@ func main() {
     [2048]byte store;
     mem.Fixed room = mem.fixed(store);
 
-    []string parts = strings.split(&room, "a,b,,c", ",")!!;
+    []string parts = "a,b,,c".split(&room, ",")!!;
     check(len(parts) == 4 && parts[0] == "a" && parts[1] == "b" && parts[2] == "" && parts[3] == "c", "split keeps empty pieces");
     mem.free(&room, parts);
 
-    []string one = strings.split(&room, "alone", ",")!!;
+    []string one = "alone".split(&room, ",")!!;
     check(len(one) == 1 && one[0] == "alone", "no separator gives the whole string");
 
-    []string empty = strings.split(&room, "", ",")!!;
+    []string empty = "".split(&room, ",")!!;
     check(len(empty) == 1 && empty[0] == "", "an empty string gives one empty piece");
 
-    []string bytes = strings.split(&room, "abc", "")!!;
+    []string bytes = "abc".split(&room, "")!!;
     check(len(bytes) == 3 && bytes[0] == "a" && bytes[2] == "c", "an empty separator gives one piece per byte");
 
-    []string none = strings.split(&room, "", "")!!;
+    []string none = "".split(&room, "")!!;
     check(len(none) == 0, "nothing split by nothing is empty");
 
-    []string words = strings.split(&room, "one--two--three", "--")!!;
+    []string words = "one--two--three".split(&room, "--")!!;
     check(len(words) == 3 && words[1] == "two", "a separator of several bytes");
 
     [8]byte small;
     mem.Fixed tiny = mem.fixed(small);
-    let _, failed = strings.split(&tiny, "a,b,c,d", ",");
+    let _, failed = "a,b,c,d".split(&tiny, ",");
     check(failed != null, "an allocator that fails is reported");
 }
 `, expected: []string{"split keeps empty pieces", "no separator gives the whole string", "an empty string gives one empty piece", "an empty separator gives one piece per byte", "nothing split by nothing is empty", "a separator of several bytes", "an allocator that fails is reported"}},
@@ -4926,42 +4926,42 @@ func main() {
 	{dir: "float_math", src: `import "std/math";
 
 func main() {
-    check(math.floor(2.7) == 2.0 && math.floor(-2.5) == -3.0, "floor goes down");
-    check(math.ceil(2.1) == 3.0 && math.ceil(-2.5) == -2.0, "ceil goes up");
-    check(math.trunc(2.9) == 2.0 && math.trunc(-2.9) == -2.0, "trunc goes toward zero");
-    check(math.round(2.5) == 3.0 && math.round(-2.5) == -3.0, "round goes away from zero on a half");
-    check(math.round(0.5) == 1.0 && math.round(-0.5) == -1.0, "round of one half");
-    check(math.round(0.49999999999999994) == 0.0, "round of the largest number below one half");
-    check(math.round(2.4) == 2.0 && math.round(-2.4) == -2.0, "round below a half");
-    check(math.round(4503599627370497.0) == 4503599627370497.0, "round leaves a large float alone");
-    check(math.roundEven(2.5) == 2.0 && math.roundEven(3.5) == 4.0, "roundEven goes to the even neighbour");
-    check(math.roundEven(-2.5) == -2.0 && math.roundEven(2.6) == 3.0, "roundEven of a negative half and a plain case");
+    check(2.7.floor() == 2.0 && (-2.5).floor() == -3.0, "floor goes down");
+    check(2.1.ceil() == 3.0 && (-2.5).ceil() == -2.0, "ceil goes up");
+    check(2.9.trunc() == 2.0 && (-2.9).trunc() == -2.0, "trunc goes toward zero");
+    check(2.5.round() == 3.0 && (-2.5).round() == -3.0, "round goes away from zero on a half");
+    check(0.5.round() == 1.0 && (-0.5).round() == -1.0, "round of one half");
+    check(0.49999999999999994.round() == 0.0, "round of the largest number below one half");
+    check(2.4.round() == 2.0 && (-2.4).round() == -2.0, "round below a half");
+    check(4503599627370497.0.round() == 4503599627370497.0, "round leaves a large float alone");
+    check(2.5.roundEven() == 2.0 && 3.5.roundEven() == 4.0, "roundEven goes to the even neighbour");
+    check((-2.5).roundEven() == -2.0 && 2.6.roundEven() == 3.0, "roundEven of a negative half and a plain case");
 
-    check(math.sqrt(16.0) == 4.0 && math.sqrt(0.0) == 0.0, "square root");
-    check(math.sqrt(2.0) * math.sqrt(2.0) > 1.9999999999999 && math.sqrt(2.0) * math.sqrt(2.0) < 2.0000000000001, "square root of two");
-    check(math.isNaN(math.sqrt(-1.0)), "square root of a negative is NaN");
-    check(math.isInf(math.sqrt(math.inf(1)), 1), "square root of infinity");
+    check(16.0.sqrt() == 4.0 && 0.0.sqrt() == 0.0, "square root");
+    check(2.0.sqrt() * 2.0.sqrt() > 1.9999999999999 && 2.0.sqrt() * 2.0.sqrt() < 2.0000000000001, "square root of two");
+    check((-1.0).sqrt().isNaN(), "square root of a negative is NaN");
+    check(math.inf(1).sqrt().isInf(1), "square root of infinity");
 
     float nan = math.nan();
-    check(math.isNaN(nan) && !math.isNaN(1.0), "isNaN");
+    check(nan.isNaN() && !1.0.isNaN(), "isNaN");
     check(nan != nan, "NaN is different from itself");
-    check(math.isInf(math.inf(1), 1) && !math.isInf(math.inf(1), -1) && math.isInf(math.inf(-1), -1), "isInf with a sign");
-    check(math.isInf(math.inf(-1), 0) && !math.isInf(1.0, 0), "isInf of either sign");
-    check(math.isFinite(1.0) && !math.isFinite(nan) && !math.isFinite(math.inf(1)), "isFinite");
-    check(math.isInteger(4.0) && !math.isInteger(4.5) && !math.isInteger(math.inf(1)), "isInteger");
+    check(math.inf(1).isInf(1) && !math.inf(1).isInf(-1) && math.inf(-1).isInf(-1), "isInf with a sign");
+    check(math.inf(-1).isInf(0) && !1.0.isInf(0), "isInf of either sign");
+    check(1.0.isFinite() && !nan.isFinite() && !math.inf(1).isFinite(), "isFinite");
+    check(4.0.isInteger() && !4.5.isInteger() && !math.inf(1).isInteger(), "isInteger");
 
-    check(math.abs(-3.5) == 3.5 && math.abs(3.5) == 3.5, "fabs");
-    check(!math.signbit(math.abs(-0.0)) && math.signbit(-0.0) && !math.signbit(0.0), "fabs and signbit on zero");
+    check((-3.5).abs() == 3.5 && 3.5.abs() == 3.5, "fabs");
+    check(!(-0.0).abs().signbit() && (-0.0).signbit() && !0.0.signbit(), "fabs and signbit on zero");
     check(math.copysign(3.0, -1.0) == -3.0 && math.copysign(-3.0, 1.0) == 3.0, "copysign");
 
     check(math.min(1.0, 2.0) == 1.0 && math.max(1.0, 2.0) == 2.0, "fmin and fmax");
-    check(math.isNaN(math.min(1.0, nan)) && math.isNaN(math.max(nan, 1.0)), "fmin and fmax with a NaN give NaN");
-    check(math.signbit(math.min(0.0, -0.0)) && !math.signbit(math.max(-0.0, 0.0)), "negative zero is below positive zero");
-    check(math.clamp(5.5, 1.0, 3.0) == 3.0 && math.clamp(-1.0, 1.0, 3.0) == 1.0 && math.clamp(2.0, 1.0, 3.0) == 2.0, "fclamp");
+    check(math.min(1.0, nan).isNaN() && math.max(nan, 1.0).isNaN(), "fmin and fmax with a NaN give NaN");
+    check(math.min(0.0, -0.0).signbit() && !math.max(-0.0, 0.0).signbit(), "negative zero is below positive zero");
+    check(5.5.clamp(1.0, 3.0) == 3.0 && (-1.0).clamp(1.0, 3.0) == 1.0 && 2.0.clamp(1.0, 3.0) == 2.0, "fclamp");
 
-    float whole, fraction = math.modf(3.75);
+    float whole, fraction = 3.75.modf();
     check(whole == 3.0 && fraction == 0.75, "modf of a positive number");
-    float negWhole, negFraction = math.modf(-3.75);
+    float negWhole, negFraction = (-3.75).modf();
     check(negWhole == -3.0 && negFraction == -0.75, "modf of a negative number");
 }
 `, expected: []string{"floor goes down", "ceil goes up", "trunc goes toward zero", "round goes away from zero on a half", "round of one half", "round of the largest number below one half", "round below a half", "round leaves a large float alone", "roundEven goes to the even neighbour", "roundEven of a negative half and a plain case", "square root", "square root of two", "square root of a negative is NaN", "square root of infinity", "isNaN", "NaN is different from itself", "isInf with a sign", "isInf of either sign", "isFinite", "isInteger", "fabs", "fabs and signbit on zero", "copysign", "fmin and fmax", "fmin and fmax with a NaN give NaN", "negative zero is below positive zero", "fclamp", "modf of a positive number", "modf of a negative number"}},
@@ -10374,38 +10374,38 @@ func main() ! {
     defer scratch.release();
     [64]byte buf;
 
-    check((strings.indexOf("hello", "ll") ?? -1) == 2, "indexOf finds the first match");
-    check((strings.indexOf("hello", "") ?? -1) == 0, "indexOf of an empty sub is 0");
-    check((strings.indexOf("abc", "c") ?? -1) == 2, "indexOf finds a match at the end");
-    ?int missed = strings.indexOf("abc", "d");
+    check(("hello".indexOf("ll") ?? -1) == 2, "indexOf finds the first match");
+    check(("hello".indexOf("") ?? -1) == 0, "indexOf of an empty sub is 0");
+    check(("abc".indexOf("c") ?? -1) == 2, "indexOf finds a match at the end");
+    ?int missed = "abc".indexOf("d");
     check(missed == null, "indexOf misses");
-    check((strings.lastIndexOf("a-b-c", "-") ?? -1) == 3, "lastIndexOf finds the last match");
-    check(strings.count("aaaa", "aa") == 2, "count counts separate matches");
-    check(!strings.startsWith("ab", "abc"), "startsWith longer than the string is false");
-    check(strings.endsWith("hello", "llo"), "endsWith matches the tail");
-    check(strings.compare("ab", "abc") == -1 && strings.compare("b", "abc") == 1, "compare orders by prefix length");
-    check(strings.equalFold("HeLLo", "hello"), "equalFold ignores ASCII case");
+    check(("a-b-c".lastIndexOf("-") ?? -1) == 3, "lastIndexOf finds the last match");
+    check("aaaa".count("aa") == 2, "count counts separate matches");
+    check(!"ab".startsWith("abc"), "startsWith longer than the string is false");
+    check("hello".endsWith("llo"), "endsWith matches the tail");
+    check("ab".compare("abc") == -1 && "b".compare("abc") == 1, "compare orders by prefix length");
+    check("HeLLo".equalFold("hello"), "equalFold ignores ASCII case");
 
-    check(strings.trimSpace("  hi \n") == "hi", "trimSpace");
-    check(strings.trim("xxhixx", "x") == "hi", "trim with a charset");
-    check(strings.trimPrefix("prefix-name", "prefix-") == "name", "trimPrefix");
-    check(strings.trimSuffix("name.wsp", ".wsp") == "name", "trimSuffix");
-    if strings.cut("key=value", "=") |c| {
+    check("  hi \n".trimSpace() == "hi", "trimSpace");
+    check("xxhixx".trim("x") == "hi", "trim with a charset");
+    check("prefix-name".trimPrefix("prefix-") == "name", "trimPrefix");
+    check("name.wsp".trimSuffix(".wsp") == "name", "trimSuffix");
+    if "key=value".cut("=") |c| {
         check(c.before == "key" && c.after == "value", "cut finds the separator");
     } else {
         check(false, "cut finds the separator");
     }
-    let missing = strings.cut("novalue", "=") ?? strings.Cut{before: "novalue"};
+    let missing = "novalue".cut("=") ?? strings.Cut{before: "novalue"};
     check(missing.before == "novalue" && missing.after == "", "cut without a separator");
 
-    strings.Splitter sp = strings.splitter("a,b,c", ",");
+    strings.Splitter sp = "a,b,c".splitter(",");
     int pieces;
     loop sp.next() |piece| {
         pieces++;
     }
     check(pieces == 3, "splitter yields every piece");
 
-    strings.Splitter tail = strings.splitter("a,b,", ",");
+    strings.Splitter tail = "a,b,".splitter(",");
     int tailPieces;
     string last = "x";
     loop tail.next() |piece| {
@@ -10414,12 +10414,12 @@ func main() ! {
     }
     check(tailPieces == 3 && last == "", "splitter keeps the trailing empty piece");
 
-    strings.Splitter none = strings.splitter("", ",");
+    strings.Splitter none = "".splitter(",");
     ?string first = none.next();
     ?string second = none.next();
     check(first == "" && second == null, "splitter of an empty string yields one piece");
 
-    strings.Splitter bytes = strings.splitter("abc", "");
+    strings.Splitter bytes = "abc".splitter("");
     int byteCount;
     loop bytes.next() |piece| {
         byteCount++;
@@ -10432,32 +10432,32 @@ func main() ! {
     mem.Fixed smallFixed = mem.fixed(small);
     string tooBig = strings.concat(&smallFixed, "abcd") ?? "full";
     check(tooBig == "full", "concat reports NoSpace");
-    check(strings.join(&scratch, .{"a", "b", "c"}, ", ")!! == "a, b, c", "join");
-    check(strings.rep(&scratch, "ab", 3)!! == "ababab", "rep");
-    check(strings.replace(&scratch, "a-b-c", "-", "+", -1)!! == "a+b+c", "replace all");
-    check(strings.replace(&scratch, "a-b-c", "-", "<>", -1)!! == "a<>b<>c", "replace with a longer text");
-    check(strings.replace(&scratch, "a--b--c", "--", "-", -1)!! == "a-b-c", "replace with a shorter text");
-    check(strings.replace(&scratch, "a--b--c", "--", "-", 1)!! == "a-b--c", "replace the first only");
-    check(strings.replace(&scratch, "-a-b", "-", "+", -1)!! == "+a+b", "replace with a leading match");
-    check(strings.upper(&scratch, "abC")!! == "ABC", "upper");
-    check(strings.lower(&scratch, "AbC")!! == "abc", "lower");
+    check([_]string{"a", "b", "c"}.join(&scratch, ", ")!! == "a, b, c", "join");
+    check("ab".rep(&scratch, 3)!! == "ababab", "rep");
+    check("a-b-c".replace(&scratch, "-", "+", -1)!! == "a+b+c", "replace all");
+    check("a-b-c".replace(&scratch, "-", "<>", -1)!! == "a<>b<>c", "replace with a longer text");
+    check("a--b--c".replace(&scratch, "--", "-", -1)!! == "a-b-c", "replace with a shorter text");
+    check("a--b--c".replace(&scratch, "--", "-", 1)!! == "a-b--c", "replace the first only");
+    check("-a-b".replace(&scratch, "-", "+", -1)!! == "+a+b", "replace with a leading match");
+    check("abC".upper(&scratch)!! == "ABC", "upper");
+    check("AbC".lower(&scratch)!! == "abc", "lower");
 
     [3]byte word = .{'a', 'b', 'c'};
-    strings.toUpper(word);
+    word.toUpper();
     check(string(word) == "ABC", "toUpper in place");
     [4]byte even = .{'a', 'b', 'c', 'd'};
-    slices.reverse(even);
+    even.reverse();
     check(string(even) == "dcba", "reverse even length");
     [5]byte odd = .{'a', 'b', 'c', 'd', 'e'};
-    slices.reverse(odd);
+    odd.reverse();
     check(string(odd) == "edcba", "reverse odd length");
     [0]byte nothing;
-    slices.reverse(nothing);
+    nothing.reverse();
     check(len(nothing) == 0, "reverse empty");
 
-    string copy = strings.clone(&scratch, "hey")!;
+    string copy = "hey".clone(&scratch)!;
     check(copy == "hey", "clone copies the bytes");
-    string empty = strings.clone(&scratch, "")!;
+    string empty = "".clone(&scratch)!;
     check(len(empty) == 0, "clone of an empty string");
 }
 `, expected: []string{"indexOf finds the first match", "indexOf of an empty sub is 0", "indexOf finds a match at the end", "indexOf misses", "lastIndexOf finds the last match", "count counts separate matches", "startsWith longer than the string is false", "endsWith matches the tail", "compare orders by prefix length", "equalFold ignores ASCII case", "trimSpace", "trim with a charset", "trimPrefix", "trimSuffix", "cut finds the separator", "cut without a separator", "splitter yields every piece", "splitter keeps the trailing empty piece", "splitter of an empty string yields one piece", "splitter with an empty separator yields bytes", "concat", "concat accepts empty parts", "concat reports NoSpace", "join", "rep", "replace all", "replace with a longer text", "replace with a shorter text", "replace the first only", "replace with a leading match", "upper", "lower", "toUpper in place", "reverse even length", "reverse odd length", "reverse empty", "clone copies the bytes", "clone of an empty string"}},
@@ -10508,7 +10508,7 @@ func main() {
     bool consistent = true;
     loop env.next() |variable| {
         count++;
-        if strings.equalFold(variable.name, "PATH") {
+        if variable.name.equalFold("PATH") {
             pathSeen = true;
         }
         ?string got = os.env(variable.name);
@@ -10599,7 +10599,7 @@ func main() ! {
     paths.Elements emptyEl = paths.elements("");
     ?string nothing = emptyEl.next();
     check(none == null && nothing == null, "elements of a root or an empty path is nothing");
-    strings.Splitter toks = strings.tokens("a,b,", ",");
+    strings.Splitter toks = "a,b,".tokens(",");
     int tokCount;
     loop toks.next() |piece| {
         tokCount++;
@@ -10707,7 +10707,7 @@ func main() ! {
     os.createDir(paths.join(&scratch, root, "many")!!)!;
     for i in 1..=300 {
         [256]byte full;
-        os.File made = os.create(paths.join(&scratch, root, "many", conv.itoa(&scratch, i)!!)!!)!;
+        os.File made = os.create(paths.join(&scratch, root, "many", i.itoa(&scratch)!!)!!)!;
         made.close()!;
     }
     os.Dir many = os.openDir(paths.join(&scratch, root, "many")!!)!;
@@ -10720,7 +10720,7 @@ func main() ! {
 
     for i in 1..=300 {
         [256]byte full;
-        os.remove(paths.join(&scratch, root, "many", conv.itoa(&scratch, i)!!)!!)!;
+        os.remove(paths.join(&scratch, root, "many", i.itoa(&scratch)!!)!!)!;
     }
     os.removeDir(paths.join(&scratch, root, "many")!!)!;
     os.remove(paths.join(&scratch, root, "aa")!!)!;
@@ -11430,40 +11430,40 @@ import "std/errors";
 func main() {
     check(math.min(5) == 5 && math.max(7) == 7, "min and max of a single argument");
     check(math.min(5, 2, 9) == 2 && math.max(5, 2, 9) == 9, "min and max of several arguments");
-    check(math.abs(-3) == 3 && math.abs(3) == 3, "abs");
-    check(math.clamp(5, 1, 3) == 3 && math.clamp(-5, 1, 3) == 1 && math.clamp(2, 1, 3) == 2, "clamp");
+    check((-3).abs() == 3 && 3.abs() == 3, "abs");
+    check(5.clamp(1, 3) == 3 && (-5).clamp(1, 3) == 1 && 2.clamp(1, 3) == 2, "clamp");
     check(math.mod(-7, 3) == 2 && math.mod(7, -3) == 1 && math.mod(-7, -3) == 2 && math.mod(6, 3) == 0, "mod is never negative");
     check(math.gcd(12, 18) == 6 && math.gcd(4, -6) == 2 && math.gcd(-4, 6) == 2, "gcd is not negative");
     check(math.gcd(0, 5) == 5 && math.gcd(0, 0) == 0, "gcd with a zero");
-    check(math.isqrt(0) == 0 && math.isqrt(1) == 1 && math.isqrt(2) == 1 && math.isqrt(15) == 3 && math.isqrt(16) == 4, "sqrt rounds down");
-    check(math.isqrt(-9) == 0, "sqrt of a negative is zero");
-    check(math.isqrt(math.MAX_INT) == 3037000499 && math.isqrt(9223372030926249001) == 3037000499, "sqrt at the top of the range");
+    check(0.sqrt() == 0 && 1.sqrt() == 1 && 2.sqrt() == 1 && 15.sqrt() == 3 && 16.sqrt() == 4, "sqrt rounds down");
+    check((-9).sqrt() == 0, "sqrt of a negative is zero");
+    check(math.MAX_INT.sqrt() == 3037000499 && 9223372030926249001.sqrt() == 3037000499, "sqrt at the top of the range");
     check(math.MIN_INT8 == -128 && math.MAX_INT8 == 127 && math.MIN_INT16 == -32768 && math.MAX_INT16 == 32767 && math.MIN_INT32 == -2147483648 && math.MAX_INT32 == 2147483647, "the signed limits");
     check(math.MAX_UINT8 == 255 && math.MAX_UINT16 == 65535 && math.MAX_UINT32 == 4294967295 && math.MAX_UINT64 == 0xFFFFFFFFFFFFFFFF && math.MAX_UINT == math.MAX_UINT64, "the unsigned limits");
-    check(math.checkedAdd(math.MAX_INT, -1)? == 9223372036854775806, "checkedAdd inside the range");
-    check(math.checkedSub(5, 7)? == -2, "checkedSub inside the range");
-    check(math.checkedMul(3037000499, 3037000499)? == 9223372030926249001, "checkedMul at the top of the range");
-    check(math.checkedMul(-3037000499, 3037000499)? == -9223372030926249001, "checkedMul of mixed signs");
-    check(math.checkedMul(-4611686018427387904, 2)? == math.MIN_INT, "checkedMul that lands on the minimum");
-    check(math.checkedMul(0, math.MIN_INT)? == 0, "checkedMul by zero");
-    check(math.checkedAbs(-5)? == 5, "checkedAbs");
-    check(math.checkedPow(2, 62)? == 4611686018427387904, "pow 2 to the 62");
-    check(math.checkedPow(10, 18)? == 1000000000000000000, "pow 10 to the 18");
-    check(math.checkedPow(-2, 63)? == math.MIN_INT, "pow -2 to the 63 is the minimum");
-    check(math.checkedPow(0, 0)? == 1 && math.checkedPow(5, 0)? == 1 && math.checkedPow(0, 5)? == 0 && math.checkedPow(3, 4)? == 81, "pow with a zero");
+    check(math.MAX_INT.checkedAdd(-1)? == 9223372036854775806, "checkedAdd inside the range");
+    check(5.checkedSub(7)? == -2, "checkedSub inside the range");
+    check(3037000499.checkedMul(3037000499)? == 9223372030926249001, "checkedMul at the top of the range");
+    check((-3037000499).checkedMul(3037000499)? == -9223372030926249001, "checkedMul of mixed signs");
+    check((-4611686018427387904).checkedMul(2)? == math.MIN_INT, "checkedMul that lands on the minimum");
+    check(0.checkedMul(math.MIN_INT)? == 0, "checkedMul by zero");
+    check((-5).checkedAbs()? == 5, "checkedAbs");
+    check(2.checkedPow(62)? == 4611686018427387904, "pow 2 to the 62");
+    check(10.checkedPow(18)? == 1000000000000000000, "pow 10 to the 18");
+    check((-2).checkedPow(63)? == math.MIN_INT, "pow -2 to the 63 is the minimum");
+    check(0.checkedPow(0)? == 1 && 5.checkedPow(0)? == 1 && 0.checkedPow(5)? == 0 && 3.checkedPow(4)? == 81, "pow with a zero");
     check(math.lcm(4, 6)? == 12 && math.lcm(-4, 6)? == 12, "lcm is not negative");
     check(math.lcm(0, 5)? == 0 && math.lcm(0, 0)? == 0 && math.lcm(5, 0)? == 0, "lcm with a zero");
-    ?int ve30 = math.checkedAdd(math.MAX_INT, 1);
+    ?int ve30 = math.MAX_INT.checkedAdd(1);
     check(ve30 == null, "checkedAdd past the top is null");
-    ?int ve38 = math.checkedMul(math.MIN_INT, -1);
+    ?int ve38 = math.MIN_INT.checkedMul(-1);
     check(ve38 == null, "checkedMul of the minimum by -1 is null");
-    ?int ve40 = math.checkedMul(-1, math.MIN_INT);
+    ?int ve40 = (-1).checkedMul(math.MIN_INT);
     check(ve40 == null, "checkedMul of -1 by the minimum is null");
-    ?int ve42 = math.checkedMul(3037000500, 3037000500);
+    ?int ve42 = 3037000500.checkedMul(3037000500);
     check(ve42 == null, "checkedMul past the top is null");
-    ?int ve48 = math.checkedAbs(math.MIN_INT);
+    ?int ve48 = math.MIN_INT.checkedAbs();
     check(ve48 == null, "checkedAbs of the minimum is null");
-    ?int ve52 = math.checkedPow(3, 40);
+    ?int ve52 = 3.checkedPow(40);
     check(ve52 == null, "pow 3 to the 40 is null");
 }
 `, expected: []string{"min and max of a single argument", "min and max of several arguments", "abs", "clamp", "mod is never negative", "gcd is not negative", "gcd with a zero", "sqrt rounds down", "sqrt of a negative is zero", "sqrt at the top of the range", "the signed limits", "the unsigned limits", "checkedAdd inside the range", "checkedSub inside the range", "checkedMul at the top of the range", "checkedMul of mixed signs", "checkedMul that lands on the minimum", "checkedMul by zero", "checkedAbs", "pow 2 to the 62", "pow 10 to the 18", "pow -2 to the 63 is the minimum", "pow with a zero", "lcm is not negative", "lcm with a zero", "checkedAdd past the top is null", "checkedMul of the minimum by -1 is null", "checkedMul of -1 by the minimum is null", "checkedMul past the top is null", "checkedAbs of the minimum is null", "pow 3 to the 40 is null"}},
@@ -11474,53 +11474,53 @@ import "std/errors";
 func main() {
     check(math.min(5) == 5 && math.max(7) == 7, "min and max of a single argument");
     check(math.min(5, 2, 9) == 2 && math.max(5, 2, 9) == 9, "min and max of several arguments");
-    check(math.abs(-3) == 3 && math.abs(3) == 3, "abs");
-    check(math.clamp(5, 1, 3) == 3 && math.clamp(-5, 1, 3) == 1 && math.clamp(2, 1, 3) == 2, "clamp");
+    check((-3).abs() == 3 && 3.abs() == 3, "abs");
+    check(5.clamp(1, 3) == 3 && (-5).clamp(1, 3) == 1 && 2.clamp(1, 3) == 2, "clamp");
     check(math.mod(-7, 3) == 2 && math.mod(7, -3) == 1 && math.mod(-7, -3) == 2 && math.mod(6, 3) == 0, "mod is never negative");
     check(math.gcd(12, 18) == 6 && math.gcd(4, -6) == 2 && math.gcd(-4, 6) == 2, "gcd is not negative");
     check(math.gcd(0, 5) == 5 && math.gcd(0, 0) == 0, "gcd with a zero");
-    check(math.isqrt(0) == 0 && math.isqrt(1) == 1 && math.isqrt(2) == 1 && math.isqrt(15) == 3 && math.isqrt(16) == 4, "sqrt rounds down");
-    check(math.isqrt(-9) == 0, "sqrt of a negative is zero");
-    check(math.isqrt(math.MAX_INT) == 3037000499 && math.isqrt(9223372030926249001) == 3037000499, "sqrt at the top of the range");
+    check(0.sqrt() == 0 && 1.sqrt() == 1 && 2.sqrt() == 1 && 15.sqrt() == 3 && 16.sqrt() == 4, "sqrt rounds down");
+    check((-9).sqrt() == 0, "sqrt of a negative is zero");
+    check(math.MAX_INT.sqrt() == 3037000499 && 9223372030926249001.sqrt() == 3037000499, "sqrt at the top of the range");
     check(math.MIN_INT == -0x8000000000000000 && math.MAX_INT == 0x7FFFFFFFFFFFFFFF && math.MIN_INT -% 1 == math.MAX_INT, "the 64-bit limits wrap around");
     check(math.MIN_INT8 == -128 && math.MAX_INT8 == 127 && math.MIN_INT16 == -32768 && math.MAX_INT16 == 32767 && math.MIN_INT32 == -2147483648 && math.MAX_INT32 == 2147483647, "the signed limits");
     check(math.MAX_UINT8 == 255 && math.MAX_UINT16 == 65535 && math.MAX_UINT32 == 4294967295 && math.MAX_UINT64 == 0xFFFFFFFFFFFFFFFF && math.MAX_UINT == math.MAX_UINT64, "the unsigned limits");
-    check(math.checkedAdd(math.MAX_INT, -1)? == 9223372036854775806, "checkedAdd inside the range");
-    check(math.checkedSub(5, 7)? == -2, "checkedSub inside the range");
-    check(math.checkedMul(3037000499, 3037000499)? == 9223372030926249001, "checkedMul at the top of the range");
-    check(math.checkedMul(-3037000499, 3037000499)? == -9223372030926249001, "checkedMul of mixed signs");
-    check(math.checkedMul(-4611686018427387904, 2)? == math.MIN_INT, "checkedMul that lands on the minimum");
-    check(math.checkedMul(0, math.MIN_INT)? == 0, "checkedMul by zero");
-    check(math.checkedAbs(-5)? == 5, "checkedAbs");
-    check(math.checkedPow(2, 62)? == 4611686018427387904, "pow 2 to the 62");
-    check(math.checkedPow(10, 18)? == 1000000000000000000, "pow 10 to the 18");
-    check(math.checkedPow(-2, 63)? == math.MIN_INT, "pow -2 to the 63 is the minimum");
-    check(math.checkedPow(0, 0)? == 1 && math.checkedPow(5, 0)? == 1 && math.checkedPow(0, 5)? == 0 && math.checkedPow(3, 4)? == 81, "pow with a zero");
+    check(math.MAX_INT.checkedAdd(-1)? == 9223372036854775806, "checkedAdd inside the range");
+    check(5.checkedSub(7)? == -2, "checkedSub inside the range");
+    check(3037000499.checkedMul(3037000499)? == 9223372030926249001, "checkedMul at the top of the range");
+    check((-3037000499).checkedMul(3037000499)? == -9223372030926249001, "checkedMul of mixed signs");
+    check((-4611686018427387904).checkedMul(2)? == math.MIN_INT, "checkedMul that lands on the minimum");
+    check(0.checkedMul(math.MIN_INT)? == 0, "checkedMul by zero");
+    check((-5).checkedAbs()? == 5, "checkedAbs");
+    check(2.checkedPow(62)? == 4611686018427387904, "pow 2 to the 62");
+    check(10.checkedPow(18)? == 1000000000000000000, "pow 10 to the 18");
+    check((-2).checkedPow(63)? == math.MIN_INT, "pow -2 to the 63 is the minimum");
+    check(0.checkedPow(0)? == 1 && 5.checkedPow(0)? == 1 && 0.checkedPow(5)? == 0 && 3.checkedPow(4)? == 81, "pow with a zero");
     check(math.lcm(4, 6)? == 12 && math.lcm(-4, 6)? == 12, "lcm is not negative");
     check(math.lcm(0, 5)? == 0 && math.lcm(0, 0)? == 0 && math.lcm(5, 0)? == 0, "lcm with a zero");
-    ?int ve30 = math.checkedAdd(math.MAX_INT, 1);
+    ?int ve30 = math.MAX_INT.checkedAdd(1);
     check(ve30 == null, "checkedAdd past the top is null");
-    ?int ve32 = math.checkedAdd(math.MIN_INT, -1);
+    ?int ve32 = math.MIN_INT.checkedAdd(-1);
     check(ve32 == null, "checkedAdd below the bottom is null");
-    ?int ve34 = math.checkedSub(math.MIN_INT, 1);
+    ?int ve34 = math.MIN_INT.checkedSub(1);
     check(ve34 == null, "checkedSub below the bottom is null");
-    ?int ve36 = math.checkedSub(0, math.MIN_INT);
+    ?int ve36 = 0.checkedSub(math.MIN_INT);
     check(ve36 == null, "checkedSub of the minimum from zero is null");
-    ?int ve38 = math.checkedMul(math.MIN_INT, -1);
+    ?int ve38 = math.MIN_INT.checkedMul(-1);
     check(ve38 == null, "checkedMul of the minimum by -1 is null");
-    ?int ve40 = math.checkedMul(-1, math.MIN_INT);
+    ?int ve40 = (-1).checkedMul(math.MIN_INT);
     check(ve40 == null, "checkedMul of -1 by the minimum is null");
-    ?int ve42 = math.checkedMul(3037000500, 3037000500);
+    ?int ve42 = 3037000500.checkedMul(3037000500);
     check(ve42 == null, "checkedMul past the top is null");
-    ?int ve44 = math.checkedMul(4611686018427387904, 2);
+    ?int ve44 = 4611686018427387904.checkedMul(2);
     check(ve44 == null, "checkedMul 2^62 by 2 is null");
-    ?int ve46 = math.checkedMul(-4611686018427387904, -2);
+    ?int ve46 = (-4611686018427387904).checkedMul(-2);
     check(ve46 == null, "checkedMul of two negatives past the top is null");
-    ?int ve48 = math.checkedAbs(math.MIN_INT);
+    ?int ve48 = math.MIN_INT.checkedAbs();
     check(ve48 == null, "checkedAbs of the minimum is null");
-    ?int ve50 = math.checkedPow(2, 63);
+    ?int ve50 = 2.checkedPow(63);
     check(ve50 == null, "pow past the top is null");
-    ?int ve52 = math.checkedPow(3, 40);
+    ?int ve52 = 3.checkedPow(40);
     check(ve52 == null, "pow 3 to the 40 is null");
 }
 `, expected: []string{"min and max of a single argument", "min and max of several arguments", "abs", "clamp", "mod is never negative", "gcd is not negative", "gcd with a zero", "sqrt rounds down", "sqrt of a negative is zero", "sqrt at the top of the range", "the 64-bit limits wrap around", "the signed limits", "the unsigned limits", "checkedAdd inside the range", "checkedSub inside the range", "checkedMul at the top of the range", "checkedMul of mixed signs", "checkedMul that lands on the minimum", "checkedMul by zero", "checkedAbs", "pow 2 to the 62", "pow 10 to the 18", "pow -2 to the 63 is the minimum", "pow with a zero", "lcm is not negative", "lcm with a zero", "checkedAdd past the top is null", "checkedAdd below the bottom is null", "checkedSub below the bottom is null", "checkedSub of the minimum from zero is null", "checkedMul of the minimum by -1 is null", "checkedMul of -1 by the minimum is null", "checkedMul past the top is null", "checkedMul 2^62 by 2 is null", "checkedMul of two negatives past the top is null", "checkedAbs of the minimum is null", "pow past the top is null", "pow 3 to the 40 is null"}},
@@ -13466,7 +13466,7 @@ func main() {
 }
 `, expected: []string{"an inline native function expands at the call", "its arguments are copies"}},
 
-	{dir: "native_calls", src: `import "std/math";
+	{dir: "native_calls", src: `import "std/hash";
 
 func hello(int a) int {
     return a + 1;
@@ -13491,7 +13491,8 @@ native<x64> viaPointer(int n) int r {
 
 native<x64> viaModule(int a) int r {
     mov rdi, a;
-    call math.isqrt;
+    mov rsi, 0;
+    call hash.combine;
     mov r, rax;
 }
 
@@ -13504,7 +13505,7 @@ func main() {
     }
     check(viaCall(41) == 42, "a native block calls a Wisp function");
     check(viaPointer(9) == 10, "the name of a function is its address");
-    check(viaModule(144) == 12, "a function of another module");
+    check(viaModule(0) == -7046029254386353131, "a function of another module");
     check(total == 9 && keep == 11, "locals survive the calls");
 }
 `, expected: []string{"a native block calls a Wisp function", "the name of a function is its address", "a function of another module", "locals survive the calls"}},
@@ -14004,7 +14005,7 @@ func main() {
     check(s(0.0) == 0.0, "an inline generic function is used as a value");
     check(apply(math.cos<float>, 0.0) == 1.0, "and is passed to a function");
     check(half(0.0) == 1.0, "another instance of it works as a value");
-    check(math.sin(0.0) == 0.0 && apply(doubled, 2.5) == 5.0, "the inline use keeps working next to the value");
+    check(0.0.sin() == 0.0 && apply(doubled, 2.5) == 5.0, "the inline use keeps working next to the value");
 }
 `, expected: []string{"an inline generic function is used as a value", "and is passed to a function", "another instance of it works as a value", "the inline use keeps working next to the value"}},
 	{dir: "inline_methods_in_interfaces", src: `interface Shape {
@@ -14479,18 +14480,20 @@ func main() {
 	{dir: "bits_basic", src: `import "std/bits";
 
 func main() {
-    check(bits.popCount(0) == 0 && bits.popCount(255) == 8 && bits.popCount(0xFFFFFFFFFFFFFFFF) == 64 && bits.popCount(0x8000000000000001) == 2, "popCount");
-    check(bits.leadingZeros(1) == 63 && bits.leadingZeros(0) == 64 && bits.leadingZeros(0x8000000000000000) == 0 && bits.leadingZeros(255) == 56 && bits.leadingZeros(0x100000000) == 31, "leadingZeros");
-    check(bits.trailingZeros(8) == 3 && bits.trailingZeros(1) == 0 && bits.trailingZeros(0) == 64 && bits.trailingZeros(0x8000000000000000) == 63, "trailingZeros");
-    check(bits.length(0) == 0 && bits.length(1) == 1 && bits.length(255) == 8 && bits.length(256) == 9, "length");
-    check(bits.rotateLeft(1, 1) == 2 && bits.rotateLeft(0x8000000000000000, 1) == 1 && bits.rotateLeft(5, 0) == 5 && bits.rotateLeft(5, 64) == 5, "rotateLeft");
-    check(bits.rotateLeft(1, -1) == 0x8000000000000000 && bits.rotateRight(1, 1) == 0x8000000000000000 && bits.rotateRight(0x8000000000000000, 63) == 1, "rotateRight and a negative count");
-    check(bits.rotateLeft32(0x80000001, 1) == 3 && bits.rotateRight32(1, 1) == 0x80000000 && bits.rotateLeft32(7, 32) == 7, "rotate of 32 bits");
-    check(bits.reverse(1) == 0x8000000000000000 && bits.reverse(0x8000000000000000) == 1 && bits.reverse(0xF0) == 0x0F00000000000000, "reverse");
-    check(bits.byteSwap(0x0102030405060708) == 0x0807060504030201 && bits.byteSwap(bits.byteSwap(0x1234567890ABCDEF)) == 0x1234567890ABCDEF, "byteSwap");
-    check(bits.byteSwap32(0x01020304) == 0x04030201 && bits.byteSwap16(0x0102) == 0x0201, "byteSwap of 32 and 16 bits");
+    check(0.popCount() == 0 && 255.popCount() == 8 && 0xFFFFFFFFFFFFFFFF.popCount() == 64 && 0x8000000000000001.popCount() == 2, "popCount");
+    check(1.leadingZeros() == 63 && 0.leadingZeros() == 64 && 0x8000000000000000.leadingZeros() == 0 && 255.leadingZeros() == 56 && 0x100000000.leadingZeros() == 31, "leadingZeros");
+    check(8.trailingZeros() == 3 && 1.trailingZeros() == 0 && 0.trailingZeros() == 64 && 0x8000000000000000.trailingZeros() == 63, "trailingZeros");
+    check(0.length() == 0 && 1.length() == 1 && 255.length() == 8 && 256.length() == 9, "length");
+    check(1.rotateLeft(1) == 2 && 0x8000000000000000.rotateLeft(1) == 1 && 5.rotateLeft(0) == 5 && 5.rotateLeft(64) == 5, "rotateLeft");
+    check(1.rotateLeft(-1) == 0x8000000000000000 && 1.rotateRight(1) == 0x8000000000000000 && 0x8000000000000000.rotateRight(63) == 1, "rotateRight and a negative count");
+    check(uint32(0x80000001).rotateLeft(1) == 3 && uint32(1).rotateRight(1) == 0x80000000 && uint32(7).rotateLeft(32) == 7, "rotate of 32 bits");
+    check(1.reverse() == 0x8000000000000000 && 0x8000000000000000.reverse() == 1 && 0xF0.reverse() == 0x0F00000000000000, "reverse");
+    check(0x0102030405060708.byteSwap() == 0x0807060504030201 && 0x1234567890ABCDEF.byteSwap().byteSwap() == 0x1234567890ABCDEF, "byteSwap");
+    check(uint32(0x01020304).byteSwap() == 0x04030201 && uint16(0x0102).byteSwap() == 0x0201 && uint8(0x12).byteSwap() == 0x12, "byteSwap of 32, 16 and 8 bits");
+    check(uint8(1).leadingZeros() == 7 && uint8(0).leadingZeros() == 8 && uint16(1).leadingZeros() == 15 && uint32(0).trailingZeros() == 32 && uint8(255).length() == 8 && uint8(0xF0).popCount() == 4, "counting takes the size of the type");
+    check(uint8(1).reverse() == 0x80 && uint16(1).reverse() == 0x8000 && uint8(0x81).rotateLeft(1) == 3 && uint8(3).rotateRight(1) == 0x81, "reverse and rotate take the size of the type");
 }
-`, expected: []string{"popCount", "leadingZeros", "trailingZeros", "length", "rotateLeft", "rotateRight and a negative count", "rotate of 32 bits", "reverse", "byteSwap", "byteSwap of 32 and 16 bits"}},
+`, expected: []string{"popCount", "leadingZeros", "trailingZeros", "length", "rotateLeft", "rotateRight and a negative count", "rotate of 32 bits", "reverse", "byteSwap", "byteSwap of 32, 16 and 8 bits", "counting takes the size of the type", "reverse and rotate take the size of the type"}},
 	{dir: "embed_file", files: map[string]string{"assets/assets.wsp": `#embed public GREETING "greeting.txt"
 #embed public BINARY "binary.bin"
 #embed public WITHIN "nested/inner.txt" limit 5
@@ -14681,7 +14684,7 @@ func main() {
 	{dir: "utf8_basic", src: `import "std/utf8";
 
 func replaced(string s) bool {
-    let c, size = utf8.decode(s, 0);
+    let c, size = s.decode(0);
     return c == utf8.REPLACEMENT && size == 1;
 }
 
@@ -14691,31 +14694,31 @@ func main() {
     for n in 0..=0x10FFFF {
         if !utf8.validChar(n) => continue;
         char c = char(n);
-        let written = utf8.encode(buf, c) ?? 0;
-        let back, size = utf8.decode(string(buf[..written]), 0);
-        if back != c || size != written || written != utf8.width(c) => roundTrip = false;
+        let written = buf.encode(c) ?? 0;
+        let back, size = string(buf[..written]).decode(0);
+        if back != c || size != written || written != c.width() => roundTrip = false;
     }
     check(roundTrip, "every character encodes and decodes back to itself with its width");
     check(replaced("\xC3") && replaced("\xC3\x41") && replaced("\xC0\x80") && replaced("\xED\xA0\x80") && replaced("\xF4\x90\x80\x80") && replaced("\x80") && replaced("\xF8\x88\x80\x80\x80"), "invalid sequences give the replacement with one byte");
-    let end, none = utf8.decode("ab", 2);
+    let end, none = "ab".decode(2);
     check(none == 0 && end == utf8.REPLACEMENT, "the end of the string gives size 0");
-    let c1, n1 = utf8.decodeLast("a\u{20AC}", 4);
-    let c2, n2 = utf8.decodeLast("a\x80", 2);
-    let c3, n3 = utf8.decodeLast("\x80\x80", 2);
+    let c1, n1 = "a\u{20AC}".decodeLast(4);
+    let c2, n2 = "a\x80".decodeLast(2);
+    let c3, n3 = "\x80\x80".decodeLast(2);
     check(c1 == '\u{20AC}' && n1 == 3 && c2 == utf8.REPLACEMENT && n2 == 1 && c3 == utf8.REPLACEMENT && n3 == 1, "decodeLast reads the character that ends there");
     string mixed = "h\u{E9}\u{20AC}\u{1F600}!";
-    check(utf8.valid(mixed) && utf8.count(mixed) == 5 && len(mixed) == 11 && !utf8.valid("ab\x80") && utf8.validPrefix("ab\x80cd") == 2, "valid, validPrefix and count");
+    check(mixed.valid() && mixed.count() == 5 && len(mixed) == 11 && !"ab\x80".valid() && "ab\x80cd".validPrefix() == 2, "valid, validPrefix and count");
     int total = 0;
     int last = -1;
-    for item in utf8.charIndices(mixed) {
+    for item in mixed.charIndices() {
         total += int(item.c);
         last = item.at;
     }
     int n = 0;
-    for c in utf8.chars("a\x80b") => n++;
+    for c in "a\x80b".chars() => n++;
     check(total == 0x68 + 0xE9 + 0x20AC + 0x1F600 + 0x21 && last == 10 && n == 3, "chars and charIndices walk the characters");
-    check(utf8.isBoundary(mixed, 0) && utf8.isBoundary(mixed, 3) && !utf8.isBoundary(mixed, 2) && utf8.isBoundary(mixed, 11), "isBoundary");
-    check((utf8.digit('7') ?? -1) == 7 && (utf8.digit('x') ?? -1) == -1 && (utf8.digit('/') ?? -1) == -1 && (utf8.fromInt(0xD800) ?? 'z') == 'z' && (utf8.fromInt(65) ?? 'z') == 'A', "digit and fromInt");
+    check(mixed.isBoundary(0) && mixed.isBoundary(3) && !mixed.isBoundary(2) && mixed.isBoundary(11), "isBoundary");
+    check(('7'.digit() ?? -1) == 7 && ('x'.digit() ?? -1) == -1 && ('/'.digit() ?? -1) == -1 && (utf8.fromInt(0xD800) ?? 'z') == 'z' && (utf8.fromInt(65) ?? 'z') == 'A', "digit and fromInt");
 }
 `, expected: []string{"every character encodes and decodes back to itself with its width", "invalid sequences give the replacement with one byte", "the end of the string gives size 0", "decodeLast reads the character that ends there", "valid, validPrefix and count", "chars and charIndices walk the characters", "isBoundary", "digit and fromInt"}},
 	{dir: "block_multi_values", src: `import "std/fmt";
@@ -14760,12 +14763,12 @@ import "std/mem";
 import "std/unicode";
 
 func main() !{
-	fmt.println("letters {unicode.isLetter('a')} {unicode.isLetter('\u{3B1}')} {unicode.isLetter('1')} {unicode.isLetter('\u{4E2D}')}");
-	fmt.println("upper/lower {unicode.isUpper('A')} {unicode.isUpper('a')} {unicode.isLower('\u{DF}')}");
-	fmt.println("digit {unicode.isDigit('\u{663}')} {unicode.isNumber('\u{BD}')} {unicode.isDigit('\u{BD}')}");
-	fmt.println("space {unicode.isSpace(' ')} {unicode.isSpace('\u{3000}')} {unicode.isSpace('\u{A0}')} {unicode.isSpace('a')}");
-	fmt.println("punct {unicode.isPunct('!')} {unicode.isSymbol('+')} {unicode.isControl('\n')} {unicode.isMark('\u{301}')}");
-	fmt.println("print {unicode.isPrint('a')} {unicode.isPrint('\n')} {unicode.isPrint(' ')}");
+	fmt.println("letters {'a'.isLetter()} {'\u{3B1}'.isLetter()} {'1'.isLetter()} {'\u{4E2D}'.isLetter()}");
+	fmt.println("upper/lower {'A'.isUpper()} {'a'.isUpper()} {'\u{DF}'.isLower()}");
+	fmt.println("digit {'\u{663}'.isDigit()} {'\u{BD}'.isNumber()} {'\u{BD}'.isDigit()}");
+	fmt.println("space {' '.isSpace()} {'\u{3000}'.isSpace()} {'\u{A0}'.isSpace()} {'a'.isSpace()}");
+	fmt.println("punct {'!'.isPunct()} {'+'.isSymbol()} {'\n'.isControl()} {'\u{301}'.isMark()}");
+	fmt.println("print {'a'.isPrint()} {'\n'.isPrint()} {' '.isPrint()}");
 	fmt.println("case {unicode.toUpper('\u{FF}'):U} {unicode.toUpper('\u{101}'):U} {unicode.toUpper('\u{DF}'):U} {unicode.toLower('\u{100}'):U} {unicode.toUpper('a'):U} {unicode.toLower('Z'):U} {unicode.toUpper('1'):U}");
 	fmt.println("greek {unicode.toUpper('\u{3C3}'):U} {unicode.toLower('\u{3A3}'):U} {unicode.toUpper('\u{44F}'):U} {unicode.toLower('\u{1C5}'):U} {unicode.toUpper('\u{1C5}'):U}");
 	fmt.println("fold {unicode.fold('A'):U} {unicode.fold('\u{3A3}'):U} {unicode.fold('\u{3C2}'):U} {unicode.fold('\u{17F}'):U} {unicode.fold('\u{DF}'):U} {unicode.fold('1'):U}");
@@ -14792,7 +14795,7 @@ func main() !{
 `, expected: []string{"letters true true false true", "upper/lower true false true", "digit true true false", "space true true true false", "punct true true true true", "print true false true", "case U+0178 U+0100 U+00DF U+0101 U+0041 U+007A U+0031", "greek U+03A3 U+03C3 U+042F U+01C6 U+01C4", "fold U+0061 U+03C3 U+03C3 U+0073 U+00DF U+0031", "HÉLLO Ÿ WÖRLD àé hello σ", "bad 5 255 65", "empty 0", "fffd 4", "eq true true false false true true false"}},
 	{dir: "unicode_category", src: `import "std/unicode";
 import "std/fmt";
-func show(char c) { fmt.println("{c:U} {unicode.category(c).name()}"); }
+func show(char c) { fmt.println("{c:U} {c.category().name()}"); }
 func main() {
 	show('A'); show('ß'); show('\u{663}'); show('\u{3000}'); show('\u{378}');
 	show('\u{3B1}'); show('\u{391}'); show('\u{44F}'); show('\u{4E2D}'); show('\u{1F600}');
@@ -15373,12 +15376,12 @@ import "std/mem";
 import "std/strings";
 
 func main() !{
-	let c = strings.cstring(mem.heap, "abc")!;
+	let c = "abc".cstring(mem.heap)!;
 	let back = strings.fromC(c);
 	fmt.println("back {back} len {len(back)}");
 	let p = (*byte)(c);
 	fmt.println("bytes {p[0]} {p[2]} {p[3]}");
-	let e = strings.cstring(mem.heap, "")!;
+	let e = "".cstring(mem.heap)!;
 	fmt.println("empty {len(strings.fromC(e))} {(*byte)(e)[0]}");
 }
 `, expected: []string{"back abc len 3", "bytes 97 99 0", "empty 0 0"}},
@@ -15391,28 +15394,28 @@ func soma(int a, int x) int => a + x;
 
 func main() !{
 	int s;
-	for x in iter.skip((1..=5).iter(), 2) => s += x;
+	for x in (1..=5).iter().skip(2) => s += x;
 	fmt.println("skip {s}");
 	s = 0;
-	for x in iter.skip((1..=5).iter(), 99) => s += x;
+	for x in (1..=5).iter().skip(99) => s += x;
 	fmt.println("skip99 {s}");
 	s = 0;
-	for x in iter.enumerate((1..=5).iter()) => s += x.index * x.value;
+	for x in (1..=5).iter().enumerate() => s += x.index * x.value;
 	fmt.println("enum {s}");
 	s = 0;
-	for p in iter.zip((1..=5).iter(), (10..12).iter()) => s += p.first * p.second;
+	for p in (1..=5).iter().zip((10..12).iter()) => s += p.first * p.second;
 	fmt.println("zip {s}");
 	s = 0;
-	for x in iter.chain((1..3).iter(), (10..12).iter()) => s += x;
+	for x in (1..3).iter().chain((10..12).iter()) => s += x;
 	fmt.println("chain {s}");
-	for x in iter.chain((0..0).iter(), (10..12).iter()) => fmt.println("c2 {x}");
+	for x in (0..0).iter().chain((10..12).iter()) => fmt.println("c2 {x}");
 	fmt.println("fold {iter.fold((1..=5).iter(), 0, soma)} count {iter.count((1..=5).iter())} count0 {iter.count((0..0).iter())}");
-	fmt.println("any {iter.any((1..=5).iter(), par)} all {iter.all((1..=5).iter(), par)} any0 {iter.any((0..0).iter(), par)} all0 {iter.all((0..0).iter(), par)}");
-	fmt.println("find {iter.find((1..=5).iter(), par) ?? 0} find9 {iter.find((1..2).iter(), par) ?? -1}");
-	fmt.println("first {iter.first((1..=5).iter()) ?? 0} last {iter.last((1..=5).iter()) ?? 0} first0 {iter.first((0..0).iter()) ?? -1} last0 {iter.last((0..0).iter()) ?? -1}");
+	fmt.println("any {(1..=5).iter().any(par)} all {(1..=5).iter().all(par)} any0 {(0..0).iter().any(par)} all0 {(0..0).iter().all(par)}");
+	fmt.println("find {(1..=5).iter().find(par) ?? 0} find9 {(1..2).iter().find(par) ?? -1}");
+	fmt.println("first {(1..=5).iter().first() ?? 0} last {(1..=5).iter().last() ?? 0} first0 {(0..0).iter().first() ?? -1} last0 {(0..0).iter().last() ?? -1}");
 	let a = mem.heap;
-	let v = iter.collect(a, iter.map((1..=5).iter(), (int x) => x * 2))!;
-	fmt.println("minmax {iter.min((1..=5).iter()) ?? 0} {iter.max((1..=5).iter()) ?? 0} {iter.min((0..0).iter()) ?? -1} sum {iter.sum((1..=5).iter())}");
+	let v = (1..=5).iter().map((int x) => x * 2).collect(a)!;
+	fmt.println("minmax {(1..=5).iter().min() ?? 0} {(1..=5).iter().max() ?? 0} {(0..0).iter().min() ?? -1} sum {(1..=5).iter().sum()}");
 	fmt.println("collect {v.len()}");
 	v.release();
 }
@@ -15816,7 +15819,7 @@ func sideOf(Shape s) int {
 
 func isNan<T>(T key) bool {
     if (?math.Float)(key) |f| {
-        return math.isNaN(f);
+        return f.isNaN();
     }
     return false;
 }
@@ -17487,26 +17490,26 @@ func sorted<Orderable T>([]T items) bool {
 
 func main() {
     [5]int numbers = .{40, 10, 30, 20, 10};
-    check((slices.indexOf(numbers, 30) ?? -1) == 2 && (slices.indexOf(numbers, 10) ?? -1) == 1 && (slices.indexOf(numbers, 99) ?? -1) == -1, "indexOf finds the first and says -1 when there is none");
-    check(slices.contains(numbers, 20) && !slices.contains(numbers, 21), "contains");
+    check((numbers.indexOf(30) ?? -1) == 2 && (numbers.indexOf(10) ?? -1) == 1 && (numbers.indexOf(99) ?? -1) == -1, "indexOf finds the first and says -1 when there is none");
+    check(numbers.contains(20) && !numbers.contains(21), "contains");
     [3]string words = .{"pear", "apple", "fig"};
-    check((slices.indexOf(words, "fig") ?? -1) == 2 && !slices.contains(words, "plum"), "it compares strings by content");
+    check((words.indexOf("fig") ?? -1) == 2 && !words.contains("plum"), "it compares strings by content");
     [3]Color colors = .{.Green, .Blue, .Red};
-    check((slices.indexOf(colors, Color.Red) ?? -1) == 2, "and enums");
+    check((colors.indexOf(Color.Red) ?? -1) == 2, "and enums");
     [3]Version versions = .{.{major: 1, minor: 2}, .{major: 1, minor: 0}, .{major: 0, minor: 9}};
-    check((slices.indexOf(versions, Version{major: 1, minor: 0}) ?? -1) == 1 && !slices.contains(versions, Version{major: 2, minor: 0}), "and structs through eq");
+    check((versions.indexOf(Version{major: 1, minor: 0}) ?? -1) == 1 && !versions.contains(Version{major: 2, minor: 0}), "and structs through eq");
 
-    slices.sort(numbers);
+    numbers.sort();
     check(numbers[0] == 10 && numbers[1] == 10 && numbers[2] == 20 && numbers[3] == 30 && numbers[4] == 40, "sort puts numbers in order");
-    slices.sort(words);
+    words.sort();
     check(words[0] == "apple" && words[1] == "fig" && words[2] == "pear", "strings");
-    slices.sort(versions);
+    versions.sort();
     check(versions[0].major == 0 && versions[1].minor == 0 && versions[2].minor == 2, "and structs through less");
 
     []int none = numbers[0..0];
-    slices.sort(none);
+    none.sort();
     []int one = numbers[0..1];
-    slices.sort(one);
+    one.sort();
     check(len(none) == 0 && one[0] == 10, "empty and single element slices are left alone");
 
     [200]int many;
@@ -17517,7 +17520,7 @@ func main() {
         many[i] = seed % 1000;
         total += many[i];
     }
-    slices.sort(many);
+    many.sort();
     int after = 0;
     for x in many {
         after += x;
@@ -17527,7 +17530,7 @@ func main() {
     for i in 0..=99 {
         descending[i] = 100 - i;
     }
-    slices.sort(descending);
+    descending.sort();
     check(sorted(descending) && descending[0] == 1 && descending[99] == 100, "a reversed slice is ordered too");
 }
 `, expected: []string{"indexOf finds the first and says -1 when there is none", "contains", "it compares strings by content", "and enums", "and structs through eq", "sort puts numbers in order", "strings", "and structs through less", "empty and single element slices are left alone", "a long slice comes out ordered and with the same elements", "a reversed slice is ordered too"}},
@@ -17886,6 +17889,87 @@ func main() {
     check(text(1, "hi") == "hi", "a cast of a string out of an any");
 }
 `, expected: []string{"an optional cast of an any", "a cast of an any that holds the type", "a cast of a string out of an any"}},
+
+	{dir: "extensions", files: map[string]string{"types/types.wsp": `public struct Counter {
+    public int n;
+}
+
+public func (*Counter c) size() int => c.n;
+
+public interface Shape {
+    func area() int;
+}
+
+public struct Square implements Shape {
+    public int side;
+}
+
+public func (Square s) area() int => s.side * s.side;
+`, "ext/ext.wsp": `import "std/math";
+import "std/seq";
+import "types";
+
+public func (int n) isEven() bool => n % 2 == 0;
+
+public func (int n) half() int => n / 2;
+
+public func (string s) twiceLong() int => len(s) * 2;
+
+public func ([]T s) head() ?T => if len(s) > 0 => s[0] : null;
+
+public func ([]T s) total<math.Number T>() T t => for x in s => t += x;
+
+public func (?int o) orZero() int => o ?? 0;
+
+public func (T x) twice<math.Number T>() T => x + x;
+
+public func (*types.Counter c) bump() => c.n += 1;
+
+public func (*types.Counter c) size() int => -1;
+
+public func (types.Shape s) doubled() int => s.area() * 2;
+
+public func (*seq.Vec<T> v) lastOr(T fallback) T => if len(v.items) > 0 => v.items[len(v.items) - 1] : fallback;
+`, "other/other.wsp": `public func (int n) isEven() bool => n % 3 == 0;
+`}, src: `import "ext";
+import "other";
+import "types";
+import "std/mem";
+import "std/seq";
+
+func main() !{
+    int n = 4;
+    check(n.half() == 2 && (9).half() == 4, "a method on int");
+    check("abc".twiceLong() == 6, "a method on string");
+    [3]int arr = .{7, 8, 9};
+    check((arr.head() ?? 0) == 7, "a slice receiver reached from an array");
+    []int none = arr[0..0];
+    check(none.head() == null, "an empty slice");
+    check(arr.total() == 24, "a slice receiver with a constraint on its element");
+    [2]float parts = .{1.5, 2.5};
+    check(parts.total() == 4.0, "the same extension for another element type");
+    ?int maybe = 5;
+    ?int absent;
+    check(maybe.orZero() == 5 && absent.orZero() == 0, "a method on an optional");
+    check(n.twice() == 8 && (2.5).twice() == 5.0, "a constrained type parameter as the receiver");
+    types.Counter c = .{n: 10};
+    c.bump();
+    c.bump();
+    check(c.n == 12, "a pointer receiver on a type of another module");
+    check(c.size() == 12, "the method of the type wins over the extension");
+    types.Square sq = .{side: 3};
+    check(sq.doubled() == 18, "an interface as the receiver, on a concrete type");
+    types.Shape shape = &sq;
+    check(shape.doubled() == 18, "an interface as the receiver, on its own value");
+    seq.Vec<int> v = seq.vec(mem.heap);
+    check(v.lastOr(7) == 7, "a generic struct of another module, empty");
+    v.append(1)!;
+    v.append(2)!;
+    check(v.lastOr(7) == 2, "a generic struct of another module");
+    v.release();
+    check(other.isEven(n) == false && ext.isEven(n), "the qualified form picks one of two");
+}
+`, expected: []string{"a method on int", "a method on string", "a slice receiver reached from an array", "an empty slice", "a slice receiver with a constraint on its element", "the same extension for another element type", "a method on an optional", "a constrained type parameter as the receiver", "a pointer receiver on a type of another module", "the method of the type wins over the extension", "an interface as the receiver, on a concrete type", "an interface as the receiver, on its own value", "a generic struct of another module, empty", "a generic struct of another module", "the qualified form picks one of two"}},
 
 	{dir: "interfaces_values", files: map[string]string{"shapes/shapes.wsp": `public interface Shape {
     func area() int;
@@ -19683,63 +19767,63 @@ func main() !int {
 [27]float exp2Want = .{9.867187013299923e+73, 3.7176855852651323e+145, 5.2995076639766425e+177, 2.407764538388296e+266, 2.712275665605046e+144, 1.8407034654891507e+254, 2.709516655103489e-284, 2.008054949959655e-21, 8.459431755429353e+266, 4.916071262359412e+89, 3.3870763377167425, 3.8151089407358665, 0.9396580629319634, 0.37106115858678024, 0.12523504939047095, 1.9682471337415564, 0.883636882533748, 2.9452371628460092, 0.5900717242876609, 3.075538456777682, 1.0, 2.0, 0.5, 1024.0, 1.4142135623730951, 5e-324, 1.2711610061536464e+308};
 
 func ulps(float a, float b) float {
-    if math.isNaN(b) {
-        if math.isNaN(a) {
+    if b.isNaN() {
+        if a.isNaN() {
             return 0.0;
         }
         return 1000000000.0;
     }
-    if math.isNaN(a) {
+    if a.isNaN() {
         return 1000000000.0;
     }
-    if math.isInf(b, 0) || math.isInf(a, 0) {
+    if b.isInf(0) || a.isInf(0) {
         if a == b {
             return 0.0;
         }
         return 1000000000.0;
     }
     if b == 0.0 {
-        if a == 0.0 && math.signbit(a) == math.signbit(b) {
+        if a == 0.0 && a.signbit() == b.signbit() {
             return 0.0;
         }
         return 1000000000.0;
     }
-    let _, e = math.frexp(b);
-    float ulp = math.ldexp(1.0, e - 53);
+    let _, e = b.frexp();
+    float ulp = 1.0.ldexp(e - 53);
     if ulp < 5e-324 {
         ulp = 5e-324;
     }
-    return math.abs(a - b) / ulp;
+    return (a - b).abs() / ulp;
 }
 
 func main() {
     float expWorst = 0.0;
     for i in 0..=25 {
-        float u = ulps(math.exp(expIn[i]), expWant[i]);
+        float u = ulps(expIn[i].exp(), expWant[i]);
         if u > expWorst {
             expWorst = u;
         }
     }
     check(expWorst <= 1.0, "exp stays within 1 ulp");
-    check(ulps(math.exp(math.inf(1)), math.inf(1)) == 0.0 && ulps(math.exp(math.inf(-1)), 0.0) == 0.0 && ulps(math.exp(math.nan()), math.nan()) == 0.0 && ulps(math.exp(710.0), math.inf(1)) == 0.0 && ulps(math.exp(-746.0), 0.0) == 0.0 && ulps(math.exp(0.0), 1.0) == 0.0, "exp special values");
+    check(ulps(math.inf(1).exp(), math.inf(1)) == 0.0 && ulps(math.inf(-1).exp(), 0.0) == 0.0 && ulps(math.nan().exp(), math.nan()) == 0.0 && ulps(710.0.exp(), math.inf(1)) == 0.0 && ulps((-746.0).exp(), 0.0) == 0.0 && ulps(0.0.exp(), 1.0) == 0.0, "exp special values");
     float expm1Worst = 0.0;
     for i in 0..=25 {
-        float u = ulps(math.expm1(expm1In[i]), expm1Want[i]);
+        float u = ulps(expm1In[i].expm1(), expm1Want[i]);
         if u > expm1Worst {
             expm1Worst = u;
         }
     }
     check(expm1Worst <= 1.0, "expm1 stays within 1 ulp");
-    check(ulps(math.expm1(math.inf(1)), math.inf(1)) == 0.0 && ulps(math.expm1(math.inf(-1)), -1.0) == 0.0 && ulps(math.expm1(math.nan()), math.nan()) == 0.0 && ulps(math.expm1(0.0), 0.0) == 0.0, "expm1 special values");
+    check(ulps(math.inf(1).expm1(), math.inf(1)) == 0.0 && ulps(math.inf(-1).expm1(), -1.0) == 0.0 && ulps(math.nan().expm1(), math.nan()) == 0.0 && ulps(0.0.expm1(), 0.0) == 0.0, "expm1 special values");
     float exp2Worst = 0.0;
     for i in 0..=26 {
-        float u = ulps(math.exp2(exp2In[i]), exp2Want[i]);
+        float u = ulps(exp2In[i].exp2(), exp2Want[i]);
         if u > exp2Worst {
             exp2Worst = u;
         }
     }
     check(exp2Worst <= 2.0, "exp2 stays within 2 ulp");
-    check(ulps(math.exp2(math.inf(1)), math.inf(1)) == 0.0 && ulps(math.exp2(math.inf(-1)), 0.0) == 0.0 && ulps(math.exp2(math.nan()), math.nan()) == 0.0 && ulps(math.exp2(1024.0), math.inf(1)) == 0.0 && ulps(math.exp2(0.0), 1.0) == 0.0, "exp2 special values");
+    check(ulps(math.inf(1).exp2(), math.inf(1)) == 0.0 && ulps(math.inf(-1).exp2(), 0.0) == 0.0 && ulps(math.nan().exp2(), math.nan()) == 0.0 && ulps(1024.0.exp2(), math.inf(1)) == 0.0 && ulps(0.0.exp2(), 1.0) == 0.0, "exp2 special values");
 }
 `, expected: []string{"exp stays within 1 ulp", "exp special values", "expm1 stays within 1 ulp", "expm1 special values", "exp2 stays within 2 ulp", "exp2 special values"}},
 
@@ -19755,72 +19839,72 @@ func main() {
 [27]float log1pWant = .{1.1431660695408756, 1.5773439168216459, 1.7515212796424795, 0.5566720381004255, 1.5258353122108255, 1.44179458203788, 1.3791903152264438, -0.4006706105810075, -1.7640394149609855, 0.8377603437641773, 1.4998255315139413, 0.41987989237237416, -0.0006376735438988018, 0.00032280898856206836, -0.00033093534672678213, -0.0006043033461674385, -2.0969541763073163e-05, -1.1930712956322205e-05, -4.0455738026047974e-05, -8.334124338332803e-05, 1e-20, -1e-20, 9.999999999500001e-11, -0.6931471805599453, 0.26236426446749106, 1.3862943611198906, 36.841361487904734};
 
 func ulps(float a, float b) float {
-    if math.isNaN(b) {
-        if math.isNaN(a) {
+    if b.isNaN() {
+        if a.isNaN() {
             return 0.0;
         }
         return 1000000000.0;
     }
-    if math.isNaN(a) {
+    if a.isNaN() {
         return 1000000000.0;
     }
-    if math.isInf(b, 0) || math.isInf(a, 0) {
+    if b.isInf(0) || a.isInf(0) {
         if a == b {
             return 0.0;
         }
         return 1000000000.0;
     }
     if b == 0.0 {
-        if a == 0.0 && math.signbit(a) == math.signbit(b) {
+        if a == 0.0 && a.signbit() == b.signbit() {
             return 0.0;
         }
         return 1000000000.0;
     }
-    let _, e = math.frexp(b);
-    float ulp = math.ldexp(1.0, e - 53);
+    let _, e = b.frexp();
+    float ulp = 1.0.ldexp(e - 53);
     if ulp < 5e-324 {
         ulp = 5e-324;
     }
-    return math.abs(a - b) / ulp;
+    return (a - b).abs() / ulp;
 }
 
 func main() {
     float logWorst = 0.0;
     for i in 0..=26 {
-        float u = ulps(math.log(logIn[i]), logWant[i]);
+        float u = ulps(logIn[i].log(), logWant[i]);
         if u > logWorst {
             logWorst = u;
         }
     }
     check(logWorst <= 1.0, "log stays within 1 ulp");
-    check(ulps(math.log(0.0), math.inf(-1)) == 0.0 && ulps(math.log(-1.0), math.nan()) == 0.0 && ulps(math.log(math.inf(1)), math.inf(1)) == 0.0 && ulps(math.log(math.nan()), math.nan()) == 0.0 && ulps(math.log(1.0), 0.0) == 0.0, "log special values");
+    check(ulps(0.0.log(), math.inf(-1)) == 0.0 && ulps((-1.0).log(), math.nan()) == 0.0 && ulps(math.inf(1).log(), math.inf(1)) == 0.0 && ulps(math.nan().log(), math.nan()) == 0.0 && ulps(1.0.log(), 0.0) == 0.0, "log special values");
     float log2Worst = 0.0;
     for i in 0..=25 {
-        float u = ulps(math.log2(log2In[i]), log2Want[i]);
+        float u = ulps(log2In[i].log2(), log2Want[i]);
         if u > log2Worst {
             log2Worst = u;
         }
     }
     check(log2Worst <= 2.0, "log2 stays within 2 ulp");
-    check(ulps(math.log2(0.0), math.inf(-1)) == 0.0 && ulps(math.log2(-1.0), math.nan()) == 0.0 && ulps(math.log2(math.inf(1)), math.inf(1)) == 0.0 && ulps(math.log2(math.nan()), math.nan()) == 0.0 && ulps(math.log2(8.0), 3.0) == 0.0, "log2 special values");
+    check(ulps(0.0.log2(), math.inf(-1)) == 0.0 && ulps((-1.0).log2(), math.nan()) == 0.0 && ulps(math.inf(1).log2(), math.inf(1)) == 0.0 && ulps(math.nan().log2(), math.nan()) == 0.0 && ulps(8.0.log2(), 3.0) == 0.0, "log2 special values");
     float log10Worst = 0.0;
     for i in 0..=24 {
-        float u = ulps(math.log10(log10In[i]), log10Want[i]);
+        float u = ulps(log10In[i].log10(), log10Want[i]);
         if u > log10Worst {
             log10Worst = u;
         }
     }
     check(log10Worst <= 2.0, "log10 stays within 2 ulp");
-    check(ulps(math.log10(0.0), math.inf(-1)) == 0.0 && ulps(math.log10(-1.0), math.nan()) == 0.0 && ulps(math.log10(math.inf(1)), math.inf(1)) == 0.0 && ulps(math.log10(math.nan()), math.nan()) == 0.0 && ulps(math.log10(1000.0), 3.0) == 0.0, "log10 special values");
+    check(ulps(0.0.log10(), math.inf(-1)) == 0.0 && ulps((-1.0).log10(), math.nan()) == 0.0 && ulps(math.inf(1).log10(), math.inf(1)) == 0.0 && ulps(math.nan().log10(), math.nan()) == 0.0 && ulps(1000.0.log10(), 3.0) == 0.0, "log10 special values");
     float log1pWorst = 0.0;
     for i in 0..=26 {
-        float u = ulps(math.log1p(log1pIn[i]), log1pWant[i]);
+        float u = ulps(log1pIn[i].log1p(), log1pWant[i]);
         if u > log1pWorst {
             log1pWorst = u;
         }
     }
     check(log1pWorst <= 1.0, "log1p stays within 1 ulp");
-    check(ulps(math.log1p(-1.0), math.inf(-1)) == 0.0 && ulps(math.log1p(-2.0), math.nan()) == 0.0 && ulps(math.log1p(math.inf(1)), math.inf(1)) == 0.0 && ulps(math.log1p(math.nan()), math.nan()) == 0.0 && ulps(math.log1p(0.0), 0.0) == 0.0, "log1p special values");
+    check(ulps((-1.0).log1p(), math.inf(-1)) == 0.0 && ulps((-2.0).log1p(), math.nan()) == 0.0 && ulps(math.inf(1).log1p(), math.inf(1)) == 0.0 && ulps(math.nan().log1p(), math.nan()) == 0.0 && ulps(0.0.log1p(), 0.0) == 0.0, "log1p special values");
 }
 `, expected: []string{"log stays within 1 ulp", "log special values", "log2 stays within 2 ulp", "log2 special values", "log10 stays within 2 ulp", "log10 special values", "log1p stays within 1 ulp", "log1p special values"}},
 
@@ -19831,45 +19915,45 @@ func main() {
 [39]float fpowWant = .{9095622.966986442, 0.0555301564475088, 1260656784507.3506, 6.314662157316893, 1.5617760528415504e-15, 9608.73488029489, 5.417786106616778e-26, 7.556913017140847e-18, 3.0506315374422734e-20, 1.6248401325856884e+16, 40464311.11753076, 0.025127976108645003, 3.535175160270144e-22, 1.486859314289955e-09, 5.795094043904555e-115, 4.75213396868653e-168, 0.002879900064769065, 319.4349114600753, 1.1182547580017725e+151, 7.712828027727136e-102, 7.350175174883073e-86, 3.105528058989683e+192, -4210.2231523713, -54260.846503486966, 460450.40457081364, -89.10309272546003, -3.034055198348414e-05, 2.1660607312140896, -18161.097037790903, -5.035752935564525, 1024.0, 1.4142135623730951, 0.001, 2.7556759606310752, -8.0, 2.6561398887587478e+95, 5e-324, 8.98846567431158e+307, 1.105170927214347};
 
 func ulps(float a, float b) float {
-    if math.isNaN(b) {
-        if math.isNaN(a) {
+    if b.isNaN() {
+        if a.isNaN() {
             return 0.0;
         }
         return 1000000000.0;
     }
-    if math.isNaN(a) {
+    if a.isNaN() {
         return 1000000000.0;
     }
-    if math.isInf(b, 0) || math.isInf(a, 0) {
+    if b.isInf(0) || a.isInf(0) {
         if a == b {
             return 0.0;
         }
         return 1000000000.0;
     }
     if b == 0.0 {
-        if a == 0.0 && math.signbit(a) == math.signbit(b) {
+        if a == 0.0 && a.signbit() == b.signbit() {
             return 0.0;
         }
         return 1000000000.0;
     }
-    let _, e = math.frexp(b);
-    float ulp = math.ldexp(1.0, e - 53);
+    let _, e = b.frexp();
+    float ulp = 1.0.ldexp(e - 53);
     if ulp < 5e-324 {
         ulp = 5e-324;
     }
-    return math.abs(a - b) / ulp;
+    return (a - b).abs() / ulp;
 }
 
 func main() {
     float fpowWorst = 0.0;
     for i in 0..=38 {
-        float u = ulps(math.pow(fpowIn[i], fpowIn2[i]), fpowWant[i]);
+        float u = ulps(fpowIn[i].pow(fpowIn2[i]), fpowWant[i]);
         if u > fpowWorst {
             fpowWorst = u;
         }
     }
     check(fpowWorst <= 1.0, "fpow stays within 1 ulp");
-    check(ulps(math.pow(2.0, 0.0), 1.0) == 0.0 && ulps(math.pow(math.nan(), 0.0), 1.0) == 0.0 && ulps(math.pow(1.0, math.nan()), 1.0) == 0.0 && ulps(math.pow(math.nan(), 2.0), math.nan()) == 0.0 && ulps(math.pow(-8.0, 0.3333333333333333), math.nan()) == 0.0 && ulps(math.pow(0.0, -1.0), math.inf(1)) == 0.0 && ulps(math.pow((0.0 - 0.0) * -1.0, -1.0), math.inf(-1)) == 0.0 && ulps(math.pow(0.0, 3.0), 0.0) == 0.0 && ulps(math.pow(2.0, 1024.0), math.inf(1)) == 0.0 && ulps(math.pow(2.0, -1075.0), 0.0) == 0.0 && ulps(math.pow(math.inf(-1), 3.0), math.inf(-1)) == 0.0 && ulps(math.pow(math.inf(1), -1.0), 0.0) == 0.0 && ulps(math.pow(0.5, math.inf(1)), 0.0) == 0.0 && ulps(math.pow(2.0, math.inf(-1)), 0.0) == 0.0 && ulps(math.pow(-1.0, math.inf(1)), 1.0) == 0.0 && ulps(math.pow(-1.0, 3.0), -1.0) == 0.0 && ulps(math.pow(4.0, 0.5), 2.0) == 0.0 && ulps(math.pow(10.0, 22.0), 1e+22) == 0.0, "fpow special values");
+    check(ulps(2.0.pow(0.0), 1.0) == 0.0 && ulps(math.nan().pow(0.0), 1.0) == 0.0 && ulps(1.0.pow(math.nan()), 1.0) == 0.0 && ulps(math.nan().pow(2.0), math.nan()) == 0.0 && ulps((-8.0).pow(0.3333333333333333), math.nan()) == 0.0 && ulps(0.0.pow(-1.0), math.inf(1)) == 0.0 && ulps(((0.0 - 0.0) * -1.0).pow(-1.0), math.inf(-1)) == 0.0 && ulps(0.0.pow(3.0), 0.0) == 0.0 && ulps(2.0.pow(1024.0), math.inf(1)) == 0.0 && ulps(2.0.pow(-1075.0), 0.0) == 0.0 && ulps(math.inf(-1).pow(3.0), math.inf(-1)) == 0.0 && ulps(math.inf(1).pow(-1.0), 0.0) == 0.0 && ulps(0.5.pow(math.inf(1)), 0.0) == 0.0 && ulps(2.0.pow(math.inf(-1)), 0.0) == 0.0 && ulps((-1.0).pow(math.inf(1)), 1.0) == 0.0 && ulps((-1.0).pow(3.0), -1.0) == 0.0 && ulps(4.0.pow(0.5), 2.0) == 0.0 && ulps(10.0.pow(22.0), 1e+22) == 0.0, "fpow special values");
 }
 `, expected: []string{"fpow stays within 1 ulp", "fpow special values"}},
 
@@ -19883,63 +19967,63 @@ func main() {
 [47]float tanWant = .{-0.8972099758516939, 0.8335522751941874, 0.5826296209411526, -0.533210832165641, -0.009130079492889244, -0.10136289482188826, 0.31283051023479164, 0.651525245550506, 0.5550100006214106, 0.4720360500452652, -0.4298795557692813, -0.18138214640011135, -0.49246521022872847, -3.04856753115639, 4.624669409465218, -27.852513240715226, 1.5574095381423556, -0.6536443678868132, -1.2004085650867826, -2.627554672986156, 0.01132007638906583, 1.8286176236953124, 0.022974613230608933, 19.814372523796457, -0.015795176239325363, -1.9467955348165207, -2.478468974400255, -12.41801096590387, -0.1943872573127389, -0.3457404630083778, 0.952445176804351, 0.6583091557339104, -0.2584115340329484, 0.07488966229186027, 2.1461560437598033, -2.6766031112687205, 3.256685459421558, -0.13822935588725577, 7.778962092762573, 0.5463024898437905, -1.2246467991473532e-16, -2.4492935982947064e-16, 1e-10, 1.4214488238747245, -0.004962015874444895, -1.6287782256068988, -0.8684853179608544};
 
 func ulps(float a, float b) float {
-    if math.isNaN(b) {
-        if math.isNaN(a) {
+    if b.isNaN() {
+        if a.isNaN() {
             return 0.0;
         }
         return 1000000000.0;
     }
-    if math.isNaN(a) {
+    if a.isNaN() {
         return 1000000000.0;
     }
-    if math.isInf(b, 0) || math.isInf(a, 0) {
+    if b.isInf(0) || a.isInf(0) {
         if a == b {
             return 0.0;
         }
         return 1000000000.0;
     }
     if b == 0.0 {
-        if a == 0.0 && math.signbit(a) == math.signbit(b) {
+        if a == 0.0 && a.signbit() == b.signbit() {
             return 0.0;
         }
         return 1000000000.0;
     }
-    let _, e = math.frexp(b);
-    float ulp = math.ldexp(1.0, e - 53);
+    let _, e = b.frexp();
+    float ulp = 1.0.ldexp(e - 53);
     if ulp < 5e-324 {
         ulp = 5e-324;
     }
-    return math.abs(a - b) / ulp;
+    return (a - b).abs() / ulp;
 }
 
 func main() {
     float sinWorst = 0.0;
     for i in 0..=47 {
-        float u = ulps(math.sin(sinIn[i]), sinWant[i]);
+        float u = ulps(sinIn[i].sin(), sinWant[i]);
         if u > sinWorst {
             sinWorst = u;
         }
     }
     check(sinWorst <= 1.0, "sin stays within 1 ulp");
-    check(ulps(math.sin(math.inf(1)), math.nan()) == 0.0 && ulps(math.sin(math.inf(-1)), math.nan()) == 0.0 && ulps(math.sin(math.nan()), math.nan()) == 0.0 && ulps(math.sin(0.0), 0.0) == 0.0, "sin special values");
+    check(ulps(math.inf(1).sin(), math.nan()) == 0.0 && ulps(math.inf(-1).sin(), math.nan()) == 0.0 && ulps(math.nan().sin(), math.nan()) == 0.0 && ulps(0.0.sin(), 0.0) == 0.0, "sin special values");
     float cosWorst = 0.0;
     for i in 0..=47 {
-        float u = ulps(math.cos(cosIn[i]), cosWant[i]);
+        float u = ulps(cosIn[i].cos(), cosWant[i]);
         if u > cosWorst {
             cosWorst = u;
         }
     }
     check(cosWorst <= 1.0, "cos stays within 1 ulp");
-    check(ulps(math.cos(math.inf(1)), math.nan()) == 0.0 && ulps(math.cos(math.nan()), math.nan()) == 0.0 && ulps(math.cos(0.0), 1.0) == 0.0, "cos special values");
+    check(ulps(math.inf(1).cos(), math.nan()) == 0.0 && ulps(math.nan().cos(), math.nan()) == 0.0 && ulps(0.0.cos(), 1.0) == 0.0, "cos special values");
     float tanWorst = 0.0;
     for i in 0..=46 {
-        float u = ulps(math.tan(tanIn[i]), tanWant[i]);
+        float u = ulps(tanIn[i].tan(), tanWant[i]);
         if u > tanWorst {
             tanWorst = u;
         }
     }
     check(tanWorst <= 1.0, "tan stays within 1 ulp");
-    check(ulps(math.tan(math.inf(1)), math.nan()) == 0.0 && ulps(math.tan(math.nan()), math.nan()) == 0.0 && ulps(math.tan(0.0), 0.0) == 0.0, "tan special values");
+    check(ulps(math.inf(1).tan(), math.nan()) == 0.0 && ulps(math.nan().tan(), math.nan()) == 0.0 && ulps(0.0.tan(), 0.0) == 0.0, "tan special values");
 }
 `, expected: []string{"sin stays within 1 ulp", "sin special values", "cos stays within 1 ulp", "cos special values", "tan stays within 1 ulp", "tan special values"}},
 
@@ -19956,63 +20040,63 @@ func main() {
 [34]float atan2Want = .{-2.674304400263401, 2.8022384108050766, 2.880533522521628, -1.5539750286933314, -1.7132914266533001, -2.3313523233351185, -0.22695395117427608, -2.205068883706394, 0.2773006924279227, 2.500491187878527, 2.3316340177430117, 2.1015393520729835, -2.3920389443185233, -0.5446937228442252, -1.320572210439032, 2.3137796593213746, 3.03282132161895, -2.159493538734648, 1.952485839810284, -1.1393487122193562, 1.5707963267948966, -1.5707963267948966, 5.991391236558711e-54, -1.5707963267948966, 1.570381040100896, -4.5228907135509026e-90, 5.610794223369819e-67, -5.703607531977063e-229, 0.7853981633974483, -0.7853981633974483, 0.0, 3.141592653589793, 1.5707963267948966, -1.5707963267948966};
 
 func ulps(float a, float b) float {
-    if math.isNaN(b) {
-        if math.isNaN(a) {
+    if b.isNaN() {
+        if a.isNaN() {
             return 0.0;
         }
         return 1000000000.0;
     }
-    if math.isNaN(a) {
+    if a.isNaN() {
         return 1000000000.0;
     }
-    if math.isInf(b, 0) || math.isInf(a, 0) {
+    if b.isInf(0) || a.isInf(0) {
         if a == b {
             return 0.0;
         }
         return 1000000000.0;
     }
     if b == 0.0 {
-        if a == 0.0 && math.signbit(a) == math.signbit(b) {
+        if a == 0.0 && a.signbit() == b.signbit() {
             return 0.0;
         }
         return 1000000000.0;
     }
-    let _, e = math.frexp(b);
-    float ulp = math.ldexp(1.0, e - 53);
+    let _, e = b.frexp();
+    float ulp = 1.0.ldexp(e - 53);
     if ulp < 5e-324 {
         ulp = 5e-324;
     }
-    return math.abs(a - b) / ulp;
+    return (a - b).abs() / ulp;
 }
 
 func main() {
     float atanWorst = 0.0;
     for i in 0..=29 {
-        float u = ulps(math.atan(atanIn[i]), atanWant[i]);
+        float u = ulps(atanIn[i].atan(), atanWant[i]);
         if u > atanWorst {
             atanWorst = u;
         }
     }
     check(atanWorst <= 1.0, "atan stays within 1 ulp");
-    check(ulps(math.atan(math.inf(1)), 1.5707963267948966) == 0.0 && ulps(math.atan(math.inf(-1)), -1.5707963267948966) == 0.0 && ulps(math.atan(math.nan()), math.nan()) == 0.0 && ulps(math.atan(0.0), 0.0) == 0.0, "atan special values");
+    check(ulps(math.inf(1).atan(), 1.5707963267948966) == 0.0 && ulps(math.inf(-1).atan(), -1.5707963267948966) == 0.0 && ulps(math.nan().atan(), math.nan()) == 0.0 && ulps(0.0.atan(), 0.0) == 0.0, "atan special values");
     float asinWorst = 0.0;
     for i in 0..=23 {
-        float u = ulps(math.asin(asinIn[i]), asinWant[i]);
+        float u = ulps(asinIn[i].asin(), asinWant[i]);
         if u > asinWorst {
             asinWorst = u;
         }
     }
     check(asinWorst <= 1.0, "asin stays within 1 ulp");
-    check(ulps(math.asin(1.0), 1.5707963267948966) == 0.0 && ulps(math.asin(-1.0), -1.5707963267948966) == 0.0 && ulps(math.asin(2.0), math.nan()) == 0.0 && ulps(math.asin(math.nan()), math.nan()) == 0.0 && ulps(math.asin(0.0), 0.0) == 0.0, "asin special values");
+    check(ulps(1.0.asin(), 1.5707963267948966) == 0.0 && ulps((-1.0).asin(), -1.5707963267948966) == 0.0 && ulps(2.0.asin(), math.nan()) == 0.0 && ulps(math.nan().asin(), math.nan()) == 0.0 && ulps(0.0.asin(), 0.0) == 0.0, "asin special values");
     float acosWorst = 0.0;
     for i in 0..=23 {
-        float u = ulps(math.acos(acosIn[i]), acosWant[i]);
+        float u = ulps(acosIn[i].acos(), acosWant[i]);
         if u > acosWorst {
             acosWorst = u;
         }
     }
     check(acosWorst <= 1.0, "acos stays within 1 ulp");
-    check(ulps(math.acos(1.0), 0.0) == 0.0 && ulps(math.acos(-1.0), 3.141592653589793) == 0.0 && ulps(math.acos(2.0), math.nan()) == 0.0 && ulps(math.acos(math.nan()), math.nan()) == 0.0 && ulps(math.acos(0.0), 1.5707963267948966) == 0.0, "acos special values");
+    check(ulps(1.0.acos(), 0.0) == 0.0 && ulps((-1.0).acos(), 3.141592653589793) == 0.0 && ulps(2.0.acos(), math.nan()) == 0.0 && ulps(math.nan().acos(), math.nan()) == 0.0 && ulps(0.0.acos(), 1.5707963267948966) == 0.0, "acos special values");
     float atan2Worst = 0.0;
     for i in 0..=33 {
         float u = ulps(math.atan2(atan2In[i], atan2In2[i]), atan2Want[i]);
@@ -20040,72 +20124,72 @@ func main() {
 [27]float hypotWant = .{31.902501140506416, 78.84845023944662, 100.98394791101218, 76.77764174531902, 43.182908702274865, 34.299022962445115, 71.94540580513699, 105.6176923168043, 108.86362992326045, 92.93128327881648, 37.77171837929066, 118.1493776483788, 120.85743804399485, 81.82387852421435, 1.5256171878968414e+296, 3.7085107648648757e+286, 3.2178485129626407e+289, 1.7243067365956842e+102, 1.0451907991655672e+25, 1.6624120732911055e+284, 4.0986770555958134e+222, 7.912784724479016e-84, 5.0, 0.0, 1.4142135623730951e+308, 1.4142135623731e-310, 5e-324};
 
 func ulps(float a, float b) float {
-    if math.isNaN(b) {
-        if math.isNaN(a) {
+    if b.isNaN() {
+        if a.isNaN() {
             return 0.0;
         }
         return 1000000000.0;
     }
-    if math.isNaN(a) {
+    if a.isNaN() {
         return 1000000000.0;
     }
-    if math.isInf(b, 0) || math.isInf(a, 0) {
+    if b.isInf(0) || a.isInf(0) {
         if a == b {
             return 0.0;
         }
         return 1000000000.0;
     }
     if b == 0.0 {
-        if a == 0.0 && math.signbit(a) == math.signbit(b) {
+        if a == 0.0 && a.signbit() == b.signbit() {
             return 0.0;
         }
         return 1000000000.0;
     }
-    let _, e = math.frexp(b);
-    float ulp = math.ldexp(1.0, e - 53);
+    let _, e = b.frexp();
+    float ulp = 1.0.ldexp(e - 53);
     if ulp < 5e-324 {
         ulp = 5e-324;
     }
-    return math.abs(a - b) / ulp;
+    return (a - b).abs() / ulp;
 }
 
 func main() {
     float sinhWorst = 0.0;
     for i in 0..=28 {
-        float u = ulps(math.sinh(sinhIn[i]), sinhWant[i]);
+        float u = ulps(sinhIn[i].sinh(), sinhWant[i]);
         if u > sinhWorst {
             sinhWorst = u;
         }
     }
     check(sinhWorst <= 2.0, "sinh stays within 2 ulp");
-    check(ulps(math.sinh(math.inf(1)), math.inf(1)) == 0.0 && ulps(math.sinh(math.inf(-1)), math.inf(-1)) == 0.0 && ulps(math.sinh(math.nan()), math.nan()) == 0.0 && ulps(math.sinh(0.0), 0.0) == 0.0 && ulps(math.sinh(711.0), math.inf(1)) == 0.0, "sinh special values");
+    check(ulps(math.inf(1).sinh(), math.inf(1)) == 0.0 && ulps(math.inf(-1).sinh(), math.inf(-1)) == 0.0 && ulps(math.nan().sinh(), math.nan()) == 0.0 && ulps(0.0.sinh(), 0.0) == 0.0 && ulps(711.0.sinh(), math.inf(1)) == 0.0, "sinh special values");
     float coshWorst = 0.0;
     for i in 0..=28 {
-        float u = ulps(math.cosh(coshIn[i]), coshWant[i]);
+        float u = ulps(coshIn[i].cosh(), coshWant[i]);
         if u > coshWorst {
             coshWorst = u;
         }
     }
     check(coshWorst <= 2.0, "cosh stays within 2 ulp");
-    check(ulps(math.cosh(math.inf(1)), math.inf(1)) == 0.0 && ulps(math.cosh(math.inf(-1)), math.inf(1)) == 0.0 && ulps(math.cosh(math.nan()), math.nan()) == 0.0 && ulps(math.cosh(0.0), 1.0) == 0.0 && ulps(math.cosh(711.0), math.inf(1)) == 0.0, "cosh special values");
+    check(ulps(math.inf(1).cosh(), math.inf(1)) == 0.0 && ulps(math.inf(-1).cosh(), math.inf(1)) == 0.0 && ulps(math.nan().cosh(), math.nan()) == 0.0 && ulps(0.0.cosh(), 1.0) == 0.0 && ulps(711.0.cosh(), math.inf(1)) == 0.0, "cosh special values");
     float tanhWorst = 0.0;
     for i in 0..=28 {
-        float u = ulps(math.tanh(tanhIn[i]), tanhWant[i]);
+        float u = ulps(tanhIn[i].tanh(), tanhWant[i]);
         if u > tanhWorst {
             tanhWorst = u;
         }
     }
     check(tanhWorst <= 2.0, "tanh stays within 2 ulp");
-    check(ulps(math.tanh(math.inf(1)), 1.0) == 0.0 && ulps(math.tanh(math.inf(-1)), -1.0) == 0.0 && ulps(math.tanh(math.nan()), math.nan()) == 0.0 && ulps(math.tanh(0.0), 0.0) == 0.0 && ulps(math.tanh(40.0), 1.0) == 0.0, "tanh special values");
+    check(ulps(math.inf(1).tanh(), 1.0) == 0.0 && ulps(math.inf(-1).tanh(), -1.0) == 0.0 && ulps(math.nan().tanh(), math.nan()) == 0.0 && ulps(0.0.tanh(), 0.0) == 0.0 && ulps(40.0.tanh(), 1.0) == 0.0, "tanh special values");
     float cbrtWorst = 0.0;
     for i in 0..=28 {
-        float u = ulps(math.cbrt(cbrtIn[i]), cbrtWant[i]);
+        float u = ulps(cbrtIn[i].cbrt(), cbrtWant[i]);
         if u > cbrtWorst {
             cbrtWorst = u;
         }
     }
     check(cbrtWorst <= 1.0, "cbrt stays within 1 ulp");
-    check(ulps(math.cbrt(math.inf(1)), math.inf(1)) == 0.0 && ulps(math.cbrt(math.inf(-1)), math.inf(-1)) == 0.0 && ulps(math.cbrt(math.nan()), math.nan()) == 0.0 && ulps(math.cbrt(0.0), 0.0) == 0.0 && ulps(math.cbrt(27.0), 3.0) == 0.0 && ulps(math.cbrt(-8.0), -2.0) == 0.0, "cbrt special values");
+    check(ulps(math.inf(1).cbrt(), math.inf(1)) == 0.0 && ulps(math.inf(-1).cbrt(), math.inf(-1)) == 0.0 && ulps(math.nan().cbrt(), math.nan()) == 0.0 && ulps(0.0.cbrt(), 0.0) == 0.0 && ulps(27.0.cbrt(), 3.0) == 0.0 && ulps((-8.0).cbrt(), -2.0) == 0.0, "cbrt special values");
     float hypotWorst = 0.0;
     for i in 0..=26 {
         float u = ulps(math.hypot(hypotIn[i], hypotIn2[i]), hypotWant[i]);
@@ -20125,33 +20209,33 @@ func main() {
 [13]float fmodWant = .{1.5, -1.5, 1.5, 1.0, 4.891554850853602e-301, 0.000999993376923471, 5e-324, 2.0, 0.010000000000000009, 3.0, 0.0, 0.0, 5e-324};
 
 func ulps(float a, float b) float {
-    if math.isNaN(b) {
-        if math.isNaN(a) {
+    if b.isNaN() {
+        if a.isNaN() {
             return 0.0;
         }
         return 1000000000.0;
     }
-    if math.isNaN(a) {
+    if a.isNaN() {
         return 1000000000.0;
     }
-    if math.isInf(b, 0) || math.isInf(a, 0) {
+    if b.isInf(0) || a.isInf(0) {
         if a == b {
             return 0.0;
         }
         return 1000000000.0;
     }
     if b == 0.0 {
-        if a == 0.0 && math.signbit(a) == math.signbit(b) {
+        if a == 0.0 && a.signbit() == b.signbit() {
             return 0.0;
         }
         return 1000000000.0;
     }
-    let _, e = math.frexp(b);
-    float ulp = math.ldexp(1.0, e - 53);
+    let _, e = b.frexp();
+    float ulp = 1.0.ldexp(e - 53);
     if ulp < 5e-324 {
         ulp = 5e-324;
     }
-    return math.abs(a - b) / ulp;
+    return (a - b).abs() / ulp;
 }
 
 func main() {
@@ -20240,43 +20324,43 @@ func main() {
 
     int parseBad;
     for i in 0..=227 {
-        float back = conv.parseFloat<float>(shortest[i]) ?? -1.0;
+        float back = shortest[i].parseFloat<float>() ?? -1.0;
         parseBad += if back == xs[i] => 0 : 1;
-        float fromFixed = conv.parseFloat<float>(fixed[i]) ?? -1.0;
-        parseBad += if math.signbit(fromFixed) == math.signbit(xs[i]) => 0 : 1;
+        float fromFixed = fixed[i].parseFloat<float>() ?? -1.0;
+        parseBad += if fromFixed.signbit() == xs[i].signbit() => 0 : 1;
     }
     check(parseBad == 0, "parseFloat reads back what writeFloat wrote, exactly");
     int parseSingleBad;
     for i in 0..=347 {
-        float32 back = conv.parseFloat<float32>(singleText[i]) ?? -1.0;
+        float32 back = singleText[i].parseFloat<float32>() ?? -1.0;
         parseSingleBad += if back == singles[i] => 0 : 1;
     }
     check(parseSingleBad == 0, "parseFloat32 reads back what writeFloat32 wrote, exactly");
 
     int edge;
-    edge += if (conv.parseFloat<float>("9007199254740993") ?? 0.0) == 9007199254740992.0 => 0 : 1;
-    edge += if (conv.parseFloat<float>("9007199254740995") ?? 0.0) == 9007199254740996.0 => 0 : 1;
-    edge += if (conv.parseFloat<float>("1e23") ?? 0.0) == 1e23 => 0 : 1;
-    edge += if (conv.parseFloat<float>("4.9e-325") ?? 1.0) == 0.0 => 0 : 1;
-    edge += if (conv.parseFloat<float>("  1") ?? 7.0) == 7.0 => 0 : 1;
-    edge += if (conv.parseFloat<float>("+.5e1") ?? 0.0) == 5.0 => 0 : 1;
-    edge += if (conv.parseFloat<float>("-INF") ?? 0.0) == math.inf(-1) => 0 : 1;
-    edge += if math.isNaN(conv.parseFloat<float>("nan") ?? 0.0) => 0 : 1;
-    edge += if math.signbit(conv.parseFloat<float>("-0") ?? 1.0) => 0 : 1;
-    edge += if (conv.parseFloat<float>("0.1000000000000000055511151231257827021181583404541015625") ?? 0.0) == 0.1 => 0 : 1;
-    edge += if (conv.parseFloat<float>("123456789e-5") ?? 0.0) == 1234.56789 => 0 : 1;
+    edge += if ("9007199254740993".parseFloat<float>() ?? 0.0) == 9007199254740992.0 => 0 : 1;
+    edge += if ("9007199254740995".parseFloat<float>() ?? 0.0) == 9007199254740996.0 => 0 : 1;
+    edge += if ("1e23".parseFloat<float>() ?? 0.0) == 1e23 => 0 : 1;
+    edge += if ("4.9e-325".parseFloat<float>() ?? 1.0) == 0.0 => 0 : 1;
+    edge += if ("  1".parseFloat<float>() ?? 7.0) == 7.0 => 0 : 1;
+    edge += if ("+.5e1".parseFloat<float>() ?? 0.0) == 5.0 => 0 : 1;
+    edge += if ("-INF".parseFloat<float>() ?? 0.0) == math.inf(-1) => 0 : 1;
+    edge += if ("nan".parseFloat<float>() ?? 0.0).isNaN() => 0 : 1;
+    edge += if ("-0".parseFloat<float>() ?? 1.0).signbit() => 0 : 1;
+    edge += if ("0.1000000000000000055511151231257827021181583404541015625".parseFloat<float>() ?? 0.0) == 0.1 => 0 : 1;
+    edge += if ("123456789e-5".parseFloat<float>() ?? 0.0) == 1234.56789 => 0 : 1;
     check(edge == 0, "parseFloat rounds ties to even and reads the usual forms");
 
     int bad;
-    bad += if (conv.parseFloat<float>("") ?? 1.0) == 1.0 => 0 : 1;
-    bad += if (conv.parseFloat<float>(".") ?? 1.0) == 1.0 => 0 : 1;
-    bad += if (conv.parseFloat<float>("1e") ?? 1.0) == 1.0 => 0 : 1;
-    bad += if (conv.parseFloat<float>("1e+") ?? 1.0) == 1.0 => 0 : 1;
-    bad += if (conv.parseFloat<float>("1.2.3") ?? 1.0) == 1.0 => 0 : 1;
-    bad += if (conv.parseFloat<float>("1_0") ?? 1.0) == 1.0 => 0 : 1;
-    bad += if (conv.parseFloat<float>("0x10") ?? 1.0) == 1.0 => 0 : 1;
-    bad += if (conv.parseFloat<float>("1e309") ?? 1.0) == 1.0 => 0 : 1;
-    bad += if (conv.parseFloat<float32>("1e39") ?? 1.0) == 1.0 => 0 : 1;
+    bad += if ("".parseFloat<float>() ?? 1.0) == 1.0 => 0 : 1;
+    bad += if (".".parseFloat<float>() ?? 1.0) == 1.0 => 0 : 1;
+    bad += if ("1e".parseFloat<float>() ?? 1.0) == 1.0 => 0 : 1;
+    bad += if ("1e+".parseFloat<float>() ?? 1.0) == 1.0 => 0 : 1;
+    bad += if ("1.2.3".parseFloat<float>() ?? 1.0) == 1.0 => 0 : 1;
+    bad += if ("1_0".parseFloat<float>() ?? 1.0) == 1.0 => 0 : 1;
+    bad += if ("0x10".parseFloat<float>() ?? 1.0) == 1.0 => 0 : 1;
+    bad += if ("1e309".parseFloat<float>() ?? 1.0) == 1.0 => 0 : 1;
+    bad += if ("1e39".parseFloat<float32>() ?? 1.0) == 1.0 => 0 : 1;
     check(bad == 0, "parseFloat rejects text that is not a number and values too large");
 }
 `, expected: []string{"writeFloat writes the shortest text that reads back", "writeFixed matches the exact decimal expansion", "writeExp matches the exact decimal expansion", "writeFloat32 writes the shortest text of a float32", "NaN, the infinities and signed zeros keep their text", "parseFloat reads back what writeFloat wrote, exactly", "parseFloat32 reads back what writeFloat32 wrote, exactly", "parseFloat rounds ties to even and reads the usual forms", "parseFloat rejects text that is not a number and values too large"}},
@@ -21447,16 +21531,16 @@ func main() {
     let _, refused = conv.writeInt(&b, 1, 99);
     check(refused != null, "a bad base is refused");
 
-    string a = conv.itoa(&room, -7)!!;
-    string u = conv.itoa(&room, uint(18446744073709551615))!!;
-    string f = conv.ftoa(&room, 1e21)!!;
-    string g = conv.ftoa(&room, 0.1)!!;
-    string hex = conv.formatIntUpper(&room, -255, 16)!!;
-    string bin = conv.formatInt(&room, 10, 2)!!;
-    string fx = conv.formatFixed(&room, 2.5, 2)!!;
-    string ex = conv.formatExp(&room, 1500.0, 1, true)!!;
+    string a = (-7).itoa(&room)!!;
+    string u = uint(18446744073709551615).itoa(&room)!!;
+    string f = 1e21.ftoa(&room)!!;
+    string g = 0.1.ftoa(&room)!!;
+    string hex = (-255).formatIntUpper(&room, 16)!!;
+    string bin = 10.formatInt(&room, 2)!!;
+    string fx = 2.5.formatFixed(&room, 2)!!;
+    string ex = 1500.0.formatExp(&room, 1, true)!!;
     check(hex == "-FF" && bin == "1010" && fx == "2.50" && ex == "1.5E+03", "formatInt, formatUint, formatFixed and formatExp return new strings in any base");
-    let _, badBase = conv.formatInt(&room, 1, 40);
+    let _, badBase = 1.formatInt(&room, 40);
     check(badBase != null, "a base out of range is refused");
     check(a == "-7" && u == "18446744073709551615" && f == "1e+21" && g == "0.1", "itoa, utoa, ftoa and ftoa32 return new strings");
     mem.free(&room, a);
@@ -21464,7 +21548,7 @@ func main() {
 
     [8]byte small;
     mem.Fixed tiny = mem.fixed(small);
-    check((conv.itoa(&tiny, 123456789012) ?? "none") == "none", "a failing allocator is reported");
+    check((123456789012.itoa(&tiny) ?? "none") == "none", "a failing allocator is reported");
 }
 `, expected: []string{"the write functions append the text in order", "they return the bytes they wrote", "a bad base is refused", "formatInt, formatUint, formatFixed and formatExp return new strings in any base", "a base out of range is refused", "itoa, utoa, ftoa and ftoa32 return new strings", "a failing allocator is reported"}},
 
@@ -22467,36 +22551,42 @@ func main() {
     float32 neg = -2.5;
     int8 low = -128;
     uint8 top = 255;
-    check(math.abs(-5.5) == 5.5 && math.abs(neg) == 2.5 && math.abs(-7) == 7 && math.abs(int8(-5)) == 5, "abs on floats, float32 and integers");
-    check(!math.signbit(math.abs(-0.0)) && math.isNaN(math.abs(math.nan())), "abs of a float clears the sign bit");
+    check((-5.5).abs() == 5.5 && neg.abs() == 2.5 && (-7).abs() == 7 && int8(-5).abs() == 5, "abs on floats, float32 and integers");
+    check(!(-0.0).abs().signbit() && math.nan().abs().isNaN(), "abs of a float clears the sign bit");
     check(math.min(3, 1, 2) == 1 && math.max(3, 1, 2) == 3 && math.min(4) == 4, "min and max of integers");
     check(math.min(2.5, -1.5, 0.0) == -1.5 && math.max(half, neg) == 0.5, "min and max of floats");
-    check(math.isNaN(math.min(1.0, math.nan())) && math.isNaN(math.max(math.nan(), 1.0)), "min and max of floats with a NaN");
-    check(math.clamp(5, 1, 3) == 3 && math.clamp(0.5, 1.0, 2.0) == 1.0 && math.clamp(neg, -1.0, 1.0) == -1.0, "clamp of integers and floats");
-    check(math.clamp01(1.5) == 1.0 && math.clamp01(-3) == 0 && math.clamp01(half) == 0.5, "clamp01");
-    check(math.floor(2.7) == 2.0 && math.ceil(neg) == -2.0 && math.trunc(-2.7) == -2.0 && math.round(half) == 1.0 && math.roundEven(half) == 0.0, "rounding of floats and float32");
-    check(math.sqrt(16.0) == 4.0 && math.sqrt(half * half) == 0.5 && math.pow(2.0, 10.0) == 1024.0, "sqrt and pow of floats");
+    check(math.min(1.0, math.nan()).isNaN() && math.max(math.nan(), 1.0).isNaN(), "min and max of floats with a NaN");
+    check(5.clamp(1, 3) == 3 && 0.5.clamp(1.0, 2.0) == 1.0 && neg.clamp(-1.0, 1.0) == -1.0, "clamp of integers and floats");
+    check(1.5.clamp01() == 1.0 && (-3).clamp01() == 0 && half.clamp01() == 0.5, "clamp01");
+    check(2.7.floor() == 2.0 && neg.ceil() == -2.0 && (-2.7).trunc() == -2.0 && half.round() == 1.0 && half.roundEven() == 0.0, "rounding of floats and float32");
+    check(16.0.sqrt() == 4.0 && (half * half).sqrt() == 0.5 && 2.0.pow(10.0) == 1024.0, "sqrt and pow of floats");
     check(math.rem(7.5, 2.0) == 1.5 && math.rem(-7.5, 2.0) == -1.5, "rem of floats");
-    check(math.isqrt(17) == 4 && math.checkedPow(2, 10)? == 1024 && absent(math.checkedPow(10, 40)), "isqrt and checkedPow");
-    check(math.isInf(math.inf(1), 1) && math.isFinite(half) && math.isInteger(2.0) && !math.isInteger(half), "float predicates");
-    float whole, fraction = math.modf(-1.5);
+    check(17.sqrt() == 4 && 2.checkedPow(10)? == 1024 && absent(10.checkedPow(40)), "integer sqrt and checkedPow");
+    uint8 small = 200;
+    int8 narrow = 3;
+    uint16 wide = 60000;
+    check(small.sqrt() == 14 && wide.sqrt() == 244 && narrow.sqrt() == 1, "sqrt takes the size of the integer");
+    check(narrow.checkedPow(4)? == 81 && absent(narrow.checkedPow(5)) && absent(small.checkedPow(2)), "checkedPow overflows at the size of the integer");
+    check(2.5.sqrt() > 1.58 && 2.5.sqrt() < 1.59, "sqrt of a float is still a float");
+    check(math.inf(1).isInf(1) && half.isFinite() && 2.0.isInteger() && !half.isInteger(), "float predicates");
+    float whole, fraction = (-1.5).modf();
     check(whole == -1.0 && fraction == -0.5, "modf of a float");
-    let mant, exponent = math.frexp(8.0);
+    let mant, exponent = 8.0.frexp();
     check(mant == 0.5 && exponent == 4, "frexp of a float");
     check(math.copysign(3.0, -1.0) == -3.0 && math.hypot(3.0, 4.0) == 5.0, "copysign and hypot");
-    check(absent(math.checkedAdd(top, 1)) && math.checkedAdd(top, 0)? == 255, "checkedAdd on uint8");
-    check(absent(math.checkedAdd(uint8(200), 100)) && math.checkedAdd(uint8(100), 100)? == 200, "checkedAdd on unsigned values");
-    check(absent(math.checkedSub(uint8(5), 7)) && math.checkedSub(uint8(7), 5)? == 2, "checkedSub on unsigned values");
-    check(absent(math.checkedMul(uint8(20), 20)) && math.checkedMul(uint8(10), 20)? == 200, "checkedMul on unsigned values");
-    check(absent(math.checkedAdd(int8(100), 100)) && absent(math.checkedAdd(int8(-100), -100)) && math.checkedAdd(int8(100), -100)? == 0, "checkedAdd on int8");
-    check(absent(math.checkedSub(int8(-100), 100)) && math.checkedSub(int8(100), 100)? == 0, "checkedSub on int8");
-    check(absent(math.checkedMul(low, -1)) && absent(math.checkedMul(int8(-1), low)) && math.checkedMul(int8(-1), 5)? == -5, "checkedMul by minus one on int8");
-    check(absent(math.checkedMul(int8(16), 8)) && math.checkedMul(int8(-16), 8)? == -128 && absent(math.checkedMul(int8(12), 11)), "checkedMul on int8");
-    check(absent(math.checkedAbs(low)) && math.checkedAbs(int8(-127))? == 127 && math.checkedAbs(int16(-5))? == 5, "checkedAbs on narrow integers");
+    check(absent(top.checkedAdd(1)) && top.checkedAdd(0)? == 255, "checkedAdd on uint8");
+    check(absent(uint8(200).checkedAdd(100)) && uint8(100).checkedAdd(100)? == 200, "checkedAdd on unsigned values");
+    check(absent(uint8(5).checkedSub(7)) && uint8(7).checkedSub(5)? == 2, "checkedSub on unsigned values");
+    check(absent(uint8(20).checkedMul(20)) && uint8(10).checkedMul(20)? == 200, "checkedMul on unsigned values");
+    check(absent(int8(100).checkedAdd(100)) && absent(int8(-100).checkedAdd(-100)) && int8(100).checkedAdd(-100)? == 0, "checkedAdd on int8");
+    check(absent(int8(-100).checkedSub(100)) && int8(100).checkedSub(100)? == 0, "checkedSub on int8");
+    check(absent(low.checkedMul(-1)) && absent(int8(-1).checkedMul(low)) && int8(-1).checkedMul(5)? == -5, "checkedMul by minus one on int8");
+    check(absent(int8(16).checkedMul(8)) && int8(-16).checkedMul(8)? == -128 && absent(int8(12).checkedMul(11)), "checkedMul on int8");
+    check(absent(low.checkedAbs()) && int8(-127).checkedAbs()? == 127 && int16(-5).checkedAbs()? == 5, "checkedAbs on narrow integers");
     check(math.gcd(int8(12), 18) == 6 && math.lcm(int16(4), 6)? == 12, "gcd and lcm on narrow integers");
     check(math.mod(int8(-7), 3) == 2 && math.mod(7, -3) == 1, "mod on integers");
 }
-`, expected: []string{"abs on floats, float32 and integers", "abs of a float clears the sign bit", "min and max of integers", "min and max of floats", "min and max of floats with a NaN", "clamp of integers and floats", "clamp01", "rounding of floats and float32", "sqrt and pow of floats", "rem of floats", "isqrt and checkedPow", "float predicates", "modf of a float", "frexp of a float", "copysign and hypot", "checkedAdd on uint8", "checkedAdd on unsigned values", "checkedSub on unsigned values", "checkedMul on unsigned values", "checkedAdd on int8", "checkedSub on int8", "checkedMul by minus one on int8", "checkedMul on int8", "checkedAbs on narrow integers", "gcd and lcm on narrow integers", "mod on integers"}},
+`, expected: []string{"abs on floats, float32 and integers", "abs of a float clears the sign bit", "min and max of integers", "min and max of floats", "min and max of floats with a NaN", "clamp of integers and floats", "clamp01", "rounding of floats and float32", "sqrt and pow of floats", "rem of floats", "integer sqrt and checkedPow", "sqrt takes the size of the integer", "checkedPow overflows at the size of the integer", "sqrt of a float is still a float", "float predicates", "modf of a float", "frexp of a float", "copysign and hypot", "checkedAdd on uint8", "checkedAdd on unsigned values", "checkedSub on unsigned values", "checkedMul on unsigned values", "checkedAdd on int8", "checkedSub on int8", "checkedMul by minus one on int8", "checkedMul on int8", "checkedAbs on narrow integers", "gcd and lcm on narrow integers", "mod on integers"}},
 
 	{dir: "conv_generic", src: `import "std/conv";
 import "std/errors";
@@ -22523,9 +22613,9 @@ func main() {
     out.reset();
     conv.writeInt(&out, -255, 16)!!;
     check(out.text() == "-ff", "writeInt of an int");
-    string a = conv.itoa(&arena, small)!!;
-    string b = conv.itoa(&arena, byteValue)!!;
-    string c = conv.formatInt(&arena, int16(-32768), 2)!!;
+    string a = small.itoa(&arena)!!;
+    string b = byteValue.itoa(&arena)!!;
+    string c = int16(-32768).formatInt(&arena, 2)!!;
     check(a == "-100" && b == "200" && c == "-1000000000000000", "itoa and formatInt on other widths");
     out.reset();
     conv.writeFloat(&out, single)!!;
@@ -22542,26 +22632,26 @@ func main() {
     out.reset();
     conv.writeExp(&out, float32(1234.5), 2, false)!!;
     check(out.text() == "1.23e+03" || out.text() == "1.23e+3", "writeExp of a float32");
-    check((conv.floatToInt(float32(2.9)) ?? -1) == 2 && (conv.floatToUint(1.5) ?? 99) == 1, "floatToInt and floatToUint of any float");
-    int8 parsed = conv.parseInt("-128", 10)!!;
-    uint8 parsedByte = conv.parseInt("ff", 16)!!;
-    uint64 parsedBig = conv.parseInt("18446744073709551615", 10)!!;
+    check((float32(2.9).floatToInt() ?? -1) == 2 && (1.5.floatToUint() ?? 99) == 1, "floatToInt and floatToUint of any float");
+    int8 parsed = "-128".parseInt(10)!!;
+    uint8 parsedByte = "ff".parseInt(16)!!;
+    uint64 parsedBig = "18446744073709551615".parseInt(10)!!;
     check(parsed == -128 && parsedByte == 255 && parsedBig == 18446744073709551615, "parseInt takes its type from the variable");
-    let _, tooBig = conv.parseInt<int8>("128", 10);
-    let _, negative = conv.parseInt<uint8>("-1", 10);
-    let _, wideUnsigned = conv.parseInt<uint16>("65536", 10);
+    let _, tooBig = "128".parseInt<int8>(10);
+    let _, negative = "-1".parseInt<uint8>(10);
+    let _, wideUnsigned = "65536".parseInt<uint16>(10);
     check(tooBig == errors.Kind.Overflow && negative == errors.Kind.Invalid && wideUnsigned == errors.Kind.Overflow, "parseInt fails with Overflow when the value does not fit the type");
-    float32 f32 = conv.parseFloat("0.1")!!;
-    float f64 = conv.parseFloat("0.1")!!;
+    float32 f32 = "0.1".parseFloat()!!;
+    float f64 = "0.1".parseFloat()!!;
     check(f32 == float32(0.1) && f64 == 0.1 && float(f32) != f64, "parseFloat takes its type from the variable");
-    int8 fallback = conv.parseInt("999", 10) ?? 7;
-    float32 single2 = conv.parseFloat("x") ?? 1.5;
-    int8 handled = conv.parseInt("999", 10) ?? |e| match e {
+    int8 fallback = "999".parseInt(10) ?? 7;
+    float32 single2 = "x".parseFloat() ?? 1.5;
+    int8 handled = "999".parseInt(10) ?? |e| match e {
         errors.Kind.Overflow => 100;
         _ => 0;
     };
     check(fallback == 7 && single2 == 1.5 && handled == 100, "the type of a call with ?? comes from the variable");
-    let _, bigSingle = conv.parseFloat<float32>("1e39");
+    let _, bigSingle = "1e39".parseFloat<float32>();
     check(bigSingle == errors.Kind.Overflow, "parseFloat of a float32 overflows past the float32 range");
 }
 `, expected: []string{"writeInt of an int8", "writeInt of a uint8 in base 16", "writeInt of a uint64", "writeInt of an int", "itoa and formatInt on other widths", "writeFloat of a float32 reads back as the same float32", "writeFloat of a float", "a float32 widened to a float shows its exact digits", "writeFixed of a float32", "writeExp of a float32", "floatToInt and floatToUint of any float", "parseInt takes its type from the variable", "parseInt fails with Overflow when the value does not fit the type", "parseFloat takes its type from the variable", "the type of a call with ?? comes from the variable", "parseFloat of a float32 overflows past the float32 range"}},
@@ -22600,30 +22690,30 @@ func main() {
 
 func main() {
     float32 single = -1.25;
-    check(math.fract(-1.25) == 0.75 && math.fract(2.5) == 0.5 && math.fract(single) == 0.75, "fract is never negative");
-    check(math.step(0.5, 0.2) == 0.0 && math.step(0.5, 0.5) == 1.0 && math.step(0.5, 0.9) == 1.0, "step");
-    check(math.smoothstep(0.0, 1.0, -1.0) == 0.0 && math.smoothstep(0.0, 1.0, 2.0) == 1.0 && math.smoothstep(0.0, 1.0, 0.5) == 0.5, "smoothstep ends and middle");
-    check(math.smoothstep(0.0, 10.0, 2.5) == 0.15625, "smoothstep inside a range");
+    check((-1.25).fract() == 0.75 && 2.5.fract() == 0.5 && single.fract() == 0.75, "fract is never negative");
+    check(0.2.step(0.5) == 0.0 && 0.5.step(0.5) == 1.0 && 0.9.step(0.5) == 1.0, "step");
+    check((-1.0).smoothstep(0.0, 1.0) == 0.0 && 2.0.smoothstep(0.0, 1.0) == 1.0 && 0.5.smoothstep(0.0, 1.0) == 0.5, "smoothstep ends and middle");
+    check(2.5.smoothstep(0.0, 10.0) == 0.15625, "smoothstep inside a range");
     check(math.floorDiv(-7, 2) == -4 && math.floorDiv(7, 2) == 3 && math.floorDiv(7, -2) == -4 && math.floorDiv(-7, -2) == 3 && math.floorDiv(-8, 2) == -4, "floorDiv rounds down");
     check(math.floorDiv(int8(-7), 2) == -4 && math.floorDiv(uint8(7), 2) == 3, "floorDiv on narrow and unsigned types");
     check(math.floorDiv(-7, 3) * 3 + math.mod(-7, 3) == -7, "floorDiv goes with mod");
-    check(math.wrap(370.0, 0.0, 360.0) == 10.0 && math.wrap(-10.0, 0.0, 360.0) == 350.0 && math.wrap(360.0, 0.0, 360.0) == 0.0, "wrap of floats");
-    check(math.wrap(5.5, -1.0, 1.0) == -0.5 && math.wrap(single, 0.0, 1.0) == 0.75, "wrap of floats in another range and float32");
-    check(math.wrap(13, 10, 20) == 13 && math.wrap(23, 10, 20) == 13 && math.wrap(7, 10, 20) == 17, "wrap of integers");
-    check(math.pingPong(1.5, 1.0) == 0.5 && math.pingPong(0.25, 1.0) == 0.25 && math.pingPong(2.0, 1.0) == 0.0 && math.pingPong(-0.5, 1.0) == 0.5, "pingPong");
-    check(math.moveTowards(0.0, 10.0, 3.0) == 3.0 && math.moveTowards(9.0, 10.0, 3.0) == 10.0 && math.moveTowards(5.0, 0.0, 2.0) == 3.0 && math.moveTowards(1.0, 1.0, 2.0) == 1.0, "moveTowards");
-    check(math.radians(180.0) == math.PI && math.degrees(math.PI) == 180.0 && math.degrees(math.radians(90.0)) == 90.0, "radians and degrees");
-    check(math.isClose(math.wrapAngle(3 * math.PI), -math.PI, 1e-9, 0.0) || math.isClose(math.wrapAngle(3 * math.PI), math.PI, 1e-9, 0.0), "wrapAngle at the seam");
-    check(math.isClose(math.wrapAngle(0.5), 0.5, 1e-12, 0.0) && math.isClose(math.wrapAngle(-0.5 - 2 * math.PI), -0.5, 1e-9, 0.0), "wrapAngle inside the range");
-    check(math.isClose(math.angleDelta(0.1, 2 * math.PI - 0.1), -0.2, 1e-9, 0.0) && math.isClose(math.angleDelta(2 * math.PI - 0.1, 0.1), 0.2, 1e-9, 0.0), "angleDelta takes the short way round");
-    check(math.isClose(math.lerpAngle(math.PI - 0.1, -math.PI + 0.1, 0.5), math.PI, 1e-9, 0.0) || math.isClose(math.lerpAngle(math.PI - 0.1, -math.PI + 0.1, 0.5), -math.PI, 1e-9, 0.0), "lerpAngle does not go the long way");
-    check(math.isClose(1.0, 1.0000001, 1e-3, 0.0) && !math.isClose(1.0, 1.1, 1e-3, 0.0) && math.isClose(1000000.0, 1000001.0, 0.0, 1e-5), "isClose with absolute and relative tolerance");
-    check(math.isClose(math.inf(1), math.inf(1), 0.0, 0.0) && !math.isClose(math.inf(1), math.inf(-1), 1.0, 1.0) && !math.isClose(math.nan(), math.nan(), 1.0, 1.0), "isClose with infinities and NaN");
-    check(math.isClose(float32(0.1), float32(0.1) + 1e-9, 1e-6, 0.0), "isClose on float32");
-    check(math.expDecay(10.0, 0.0, 1.0, 0.0) == 10.0 && math.expDecay(10.0, 0.0, 0.0, 5.0) == 10.0, "expDecay without time or decay stays");
-    check(math.isClose(math.expDecay(10.0, 0.0, 1.0, 1.0), 10.0 * math.exp(-1.0), 1e-12, 0.0), "expDecay goes toward the target");
-    check(math.isClose(math.expDecay(math.expDecay(8.0, 2.0, 0.7, 1.0), 2.0, 0.7, 1.0), math.expDecay(8.0, 2.0, 0.7, 2.0), 1e-12, 0.0), "expDecay does not depend on the frame rate");
-    check(math.expDecay(float32(1.0), float32(3.0), float32(0.0), float32(1.0)) == float32(1.0), "expDecay on float32");
+    check(370.0.wrap(0.0, 360.0) == 10.0 && (-10.0).wrap(0.0, 360.0) == 350.0 && 360.0.wrap(0.0, 360.0) == 0.0, "wrap of floats");
+    check(5.5.wrap(-1.0, 1.0) == -0.5 && single.wrap(0.0, 1.0) == 0.75, "wrap of floats in another range and float32");
+    check(13.wrap(10, 20) == 13 && 23.wrap(10, 20) == 13 && 7.wrap(10, 20) == 17, "wrap of integers");
+    check(1.5.pingPong(1.0) == 0.5 && 0.25.pingPong(1.0) == 0.25 && 2.0.pingPong(1.0) == 0.0 && (-0.5).pingPong(1.0) == 0.5, "pingPong");
+    check(0.0.moveTowards(10.0, 3.0) == 3.0 && 9.0.moveTowards(10.0, 3.0) == 10.0 && 5.0.moveTowards(0.0, 2.0) == 3.0 && 1.0.moveTowards(1.0, 2.0) == 1.0, "moveTowards");
+    check(180.0.radians() == math.PI && math.PI.degrees() == 180.0 && 90.0.radians().degrees() == 90.0, "radians and degrees");
+    check((3 * math.PI).wrapAngle().isClose(-math.PI, 1e-9, 0.0) || (3 * math.PI).wrapAngle().isClose(math.PI, 1e-9, 0.0), "wrapAngle at the seam");
+    check(0.5.wrapAngle().isClose(0.5, 1e-12, 0.0) && (-0.5 - 2 * math.PI).wrapAngle().isClose(-0.5, 1e-9, 0.0), "wrapAngle inside the range");
+    check(0.1.angleDelta(2 * math.PI - 0.1).isClose(-0.2, 1e-9, 0.0) && (2 * math.PI - 0.1).angleDelta(0.1).isClose(0.2, 1e-9, 0.0), "angleDelta takes the short way round");
+    check((math.PI - 0.1).lerpAngle(-math.PI + 0.1, 0.5).isClose(math.PI, 1e-9, 0.0) || (math.PI - 0.1).lerpAngle(-math.PI + 0.1, 0.5).isClose(-math.PI, 1e-9, 0.0), "lerpAngle does not go the long way");
+    check(1.0.isClose(1.0000001, 1e-3, 0.0) && !1.0.isClose(1.1, 1e-3, 0.0) && 1000000.0.isClose(1000001.0, 0.0, 1e-5), "isClose with absolute and relative tolerance");
+    check(math.inf(1).isClose(math.inf(1), 0.0, 0.0) && !math.inf(1).isClose(math.inf(-1), 1.0, 1.0) && !math.nan().isClose(math.nan(), 1.0, 1.0), "isClose with infinities and NaN");
+    check(float32(0.1).isClose(float32(0.1) + 1e-9, 1e-6, 0.0), "isClose on float32");
+    check(10.0.expDecay(0.0, 1.0, 0.0) == 10.0 && 10.0.expDecay(0.0, 0.0, 5.0) == 10.0, "expDecay without time or decay stays");
+    check(10.0.expDecay(0.0, 1.0, 1.0).isClose(10.0 * (-1.0).exp(), 1e-12, 0.0), "expDecay goes toward the target");
+    check(8.0.expDecay(2.0, 0.7, 1.0).expDecay(2.0, 0.7, 1.0).isClose(8.0.expDecay(2.0, 0.7, 2.0), 1e-12, 0.0), "expDecay does not depend on the frame rate");
+    check(float32(1.0).expDecay(float32(3.0), float32(0.0), float32(1.0)) == float32(1.0), "expDecay on float32");
 }
 `, expected: []string{"fract is never negative", "step", "smoothstep ends and middle", "smoothstep inside a range", "floorDiv rounds down", "floorDiv on narrow and unsigned types", "floorDiv goes with mod", "wrap of floats", "wrap of floats in another range and float32", "wrap of integers", "pingPong", "moveTowards", "radians and degrees", "wrapAngle at the seam", "wrapAngle inside the range", "angleDelta takes the short way round", "lerpAngle does not go the long way", "isClose with absolute and relative tolerance", "isClose with infinities and NaN", "isClose on float32", "expDecay without time or decay stays", "expDecay goes toward the target", "expDecay does not depend on the frame rate", "expDecay on float32"}},
 

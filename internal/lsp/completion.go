@@ -928,7 +928,7 @@ func memberItems(path, base string, scope *analyser.Scope, suffix string) []prot
 	if !ok {
 		return nil
 	}
-	return symbolMembers(path, sym, suffix)
+	return symbolMembers(path, sym, suffix, scope)
 }
 
 func typedMembers(path string, info *analyser.Info, pos protocol.Position, suffix string) ([]protocol.CompletionItem, bool) {
@@ -959,7 +959,7 @@ func typedMembers(path string, info *analyser.Info, pos protocol.Position, suffi
 		if mt, isModule := tp.(*analyser.ModuleType); isModule {
 			sym.Type = mt
 		}
-		items := symbolMembers(path, sym, suffix)
+		items := symbolMembers(path, sym, suffix, scopeAt(info, line, col))
 		if items == nil {
 			return nil, false
 		}
@@ -997,7 +997,7 @@ func commonItems(lists [][]protocol.CompletionItem) []protocol.CompletionItem {
 	return common
 }
 
-func symbolMembers(path string, sym *analyser.Symbol, suffix string) []protocol.CompletionItem {
+func symbolMembers(path string, sym *analyser.Symbol, suffix string, scope *analyser.Scope) []protocol.CompletionItem {
 	var items []protocol.CompletionItem
 
 	switch t := sym.Type.(type) {
@@ -1044,7 +1044,37 @@ func symbolMembers(path string, sym *analyser.Symbol, suffix string) []protocol.
 	for _, name := range names {
 		items = append(items, callable(item(name, protocol.CompletionItemKindMethod, analyser.FuncSignature(name, methods[name], nil)), len(methods[name].Params), suffix))
 	}
+	if scope != nil && t != nil {
+		items = append(items, extensionItems(path, scope, t, methods, suffix)...)
+	}
 	return items
+}
+
+func extensionItems(path string, scope *analyser.Scope, t analyser.Type, own map[string]*analyser.FuncType, suffix string) []protocol.CompletionItem {
+	var items []protocol.CompletionItem
+	taken := map[string]bool{}
+	for name := range own {
+		taken[name] = true
+	}
+	if st, ok := t.(*analyser.StructType); ok {
+		for name := range st.Fields {
+			taken[name] = true
+		}
+	}
+	members := analyser.ExtensionsFor(scope, path, t)
+	sort.Slice(members, func(i, j int) bool { return members[i].Name < members[j].Name })
+	for _, m := range members {
+		if taken[m.Name] || m.Symbol.Generic == nil || m.Symbol.Generic.Func == nil {
+			continue
+		}
+		fd := m.Symbol.Generic.Func
+		it := item(m.Name, protocol.CompletionItemKindMethod, "extension  "+analyser.ExtensionText(fd))
+		it = callable(it, len(fd.Params)-1, suffix)
+		it.SortText = new("1" + m.Name)
+		items = append(items, it)
+		taken[m.Name] = true
+	}
+	return append(items, unimportedExtensions(path, scope, t, taken, suffix)...)
 }
 
 func symbolItem(sym *analyser.Symbol, suffix string) protocol.CompletionItem {

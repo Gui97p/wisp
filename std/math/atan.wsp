@@ -40,7 +40,7 @@ const {
 
 /// Returns the arc tangent of `x` in radians, in the range -pi/2 to pi/2. NaN
 /// returns NaN and infinities return plus or minus pi/2.
-public inline func atan<Float T>(T x) T => T(atanCore(float(x)));
+public inline func (T x) atan<Float T>() T => T(atanCore(float(x)));
 
 func atanCore(float x) float {
 	uint uhx = highWord(x);
@@ -158,7 +158,7 @@ func atan2Core(float y, float x) float {
 
 /// Returns the arc sine of `x` in radians, in the range -pi/2 to pi/2. It is NaN
 /// when `x` is outside -1 to 1 and when `x` is NaN.
-public inline func asin<Float T>(T x) T => T(asinCore(float(x)));
+public inline func (T x) asin<Float T>() T => T(asinCore(float(x)));
 
 func asinCore(float x) float {
 	uint uhx = highWord(x);
@@ -202,7 +202,7 @@ func asinCore(float x) float {
 
 /// Returns the arc cosine of `x` in radians, in the range 0 to pi. It is NaN when
 /// `x` is outside -1 to 1 and when `x` is NaN.
-public inline func acos<Float T>(T x) T => T(acosCore(float(x)));
+public inline func (T x) acos<Float T>() T => T(acosCore(float(x)));
 
 func acosCore(float x) float {
 	uint uhx = highWord(x);

@@ -99,20 +99,20 @@ func saturating() {
 // fit. They are optionals, so `??` and `if x |v|` take them from there.
 
 func checking() {
-	?int fits = math.checkedAdd(math.MAX_INT - 1, 1);
-	?int overflows = math.checkedAdd(math.MAX_INT, 1);
+	?int fits = (math.MAX_INT - 1).checkedAdd(1);
+	?int overflows = math.MAX_INT.checkedAdd(1);
 	bool fitsFits = fits != null;  // true
 	bool overflowsFits = overflows != null;  // false
 
-	int orMinusOne = math.checkedAdd(math.MAX_INT, 1) ?? -1;  // -1
+	int orMinusOne = math.MAX_INT.checkedAdd(1) ?? -1;  // -1
 
 	int result = 0;
-	if math.checkedMul(1 << 40, 1 << 20) |product| {
+	if (1 << 40).checkedMul(1 << 20) |product| {
 		result = product;  // 1152921504606846976
 	}
 
 	int unchanged = 0;
-	if math.checkedMul(1 << 40, 1 << 30) |product| {
+	if (1 << 40).checkedMul(1 << 30) |product| {
 		unchanged = product;
 	} else {
 		unchanged = -1;  // -1

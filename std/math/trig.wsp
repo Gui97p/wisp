@@ -123,7 +123,7 @@ func kernelTan(float x, float y, int iy) float {
 
 /// Returns the sine of `x`, given in radians. It is NaN for infinities and NaN,
 /// and the sign of zero is kept.
-public inline func sin<Float T>(T x) T => T(sinCore(float(x)));
+public inline func (T x) sin<Float T>() T => T(sinCore(float(x)));
 
 func sinCore(float x) float {
 	int ix = int(highWord(x) & 0x7fffffff);
@@ -139,7 +139,7 @@ func sinCore(float x) float {
 }
 
 /// Returns the cosine of `x`, given in radians. It is NaN for infinities and NaN.
-public inline func cos<Float T>(T x) T => T(cosCore(float(x)));
+public inline func (T x) cos<Float T>() T => T(cosCore(float(x)));
 
 func cosCore(float x) float {
 	int ix = int(highWord(x) & 0x7fffffff);
@@ -157,7 +157,7 @@ func cosCore(float x) float {
 /// Returns the tangent of `x`, given in radians. It is NaN for infinities and NaN,
 /// and the sign of zero is kept. Near odd multiples of pi/2 the result is very
 /// large rather than infinite, because pi/2 is not exactly representable.
-public inline func tan<Float T>(T x) T => T(tanCore(float(x)));
+public inline func (T x) tan<Float T>() T => T(tanCore(float(x)));
 
 func tanCore(float x) float {
 	int ix = int(highWord(x) & 0x7fffffff);

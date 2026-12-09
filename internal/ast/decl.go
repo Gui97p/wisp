@@ -85,33 +85,35 @@ func (c *VarDecl) Tree(indent string) string {
 
 type FuncDecl struct {
 	Tagged
-	Doc         string
-	Name        string
-	Emit        string
-	Receiver    *Param
-	TypeParams  []TypeParam
-	Params      []Param
-	Body        *BlockStmt
-	ReturnTypes []TypeRef
-	ResultName  string
-	ResultAt    Position
-	Fallible    bool
-	Exported    bool
-	Reach       int
-	Extern      bool
-	ExternName  string
-	CExport     string
-	CVariadic   bool
-	Generated   bool
-	Synthesized bool
-	Instance    string
-	MethodOf    string
-	ProvidedBy  string
-	Inline      bool
-	Native      bool
-	Selector    string
-	SelectorAt  Position
-	NameAt      Position
+	Doc             string
+	Name            string
+	Emit            string
+	Receiver        *Param
+	TypeParams      []TypeParam
+	Params          []Param
+	Body            *BlockStmt
+	ReturnTypes     []TypeRef
+	ResultName      string
+	ResultAt        Position
+	Fallible        bool
+	Exported        bool
+	Reach           int
+	Extern          bool
+	ExternName      string
+	CExport         string
+	CVariadic       bool
+	Generated       bool
+	Synthesized     bool
+	Instance        string
+	MethodOf        string
+	ProvidedBy      string
+	ExtensionOf     string
+	ExtensionParams int
+	Inline          bool
+	Native          bool
+	Selector        string
+	SelectorAt      Position
+	NameAt          Position
 
 	NodePos
 }

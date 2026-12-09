@@ -215,7 +215,7 @@ func (*Decimal dec) shortest(uint mant, int exp, uint hidden, int minExp) {
 }
 
 func (*Decimal dec) setShortest(float x) {
-	let mant, exp = math.decompose(x);
+	let mant, exp = x.decompose();
 	if mant == 0 {
 		dec.n = 0;
 		dec.dp = 0;
@@ -225,7 +225,7 @@ func (*Decimal dec) setShortest(float x) {
 }
 
 func (*Decimal dec) setShortest32(float32 x) {
-	let mant, exp = math.decompose(x);
+	let mant, exp = float(x).decompose();
 	if mant == 0 {
 		dec.n = 0;
 		dec.dp = 0;
@@ -239,7 +239,7 @@ func (*Decimal dec) setShortest32(float32 x) {
 }
 
 func (*Decimal dec) setFixed(float x, int n) {
-	let mant, exp = math.decompose(x);
+	let mant, exp = x.decompose();
 	if mant == 0 {
 		dec.n = 0;
 		dec.dp = 0;
@@ -255,7 +255,7 @@ func (*Decimal dec) setFixed(float x, int n) {
 }
 
 func (*Decimal dec) setSignificant(float x, int nd) {
-	let mant, exp = math.decompose(x);
+	let mant, exp = x.decompose();
 	if mant == 0 {
 		dec.n = 0;
 		dec.dp = 0;
@@ -333,5 +333,5 @@ func (*Decimal dec) toFloat(int mantBits, expBits, bias) !float {
 	}
 	if (mant & uint(1 << mantBits)) == 0 => exp = bias;
 	int biased = exp - bias;
-	return math.ldexp(float(mant), (if biased == 0 => 1 : biased) + bias - mantBits);
+	return float(mant).ldexp((if biased == 0 => 1 : biased) + bias - mantBits);
 }

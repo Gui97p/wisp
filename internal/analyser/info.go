@@ -21,6 +21,7 @@ type Info struct {
 	GenericFuncs       map[*ast.GenericExpr]*Symbol
 	IfaceConversions   map[*ast.CastExpr]*IfaceConversion
 	MethodCalls        map[*ast.CallExpr]*MethodCall
+	Extensions         map[*ast.CallExpr]*Symbol
 	MethodVisible      map[*ast.FuncDecl]bool
 	UntilSeesBody      map[*ast.LoopStmt]bool
 	EnumValues         map[ast.Expression]EnumValue
@@ -107,6 +108,7 @@ func NewInfo() *Info {
 		Idents:           make(map[*ast.IdentLiteral]*Symbol),
 		Members:          make(map[*ast.MemberExpr]*MemberInfo),
 		MethodCalls:      make(map[*ast.CallExpr]*MethodCall),
+		Extensions:       make(map[*ast.CallExpr]*Symbol),
 		MethodVisible:    make(map[*ast.FuncDecl]bool),
 		UntilSeesBody:    make(map[*ast.LoopStmt]bool),
 		EnumValues:       make(map[ast.Expression]EnumValue),

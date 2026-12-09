@@ -411,23 +411,23 @@ func (l *Lexer) NextToken() Token {
 				builder.WriteByte(c)
 			}
 
-			if l.peek() == '.' && l.peekNext() != '.' {
+			if l.peek() == '.' && isNumeric(l.peekNext()) {
 				builder.WriteByte(l.advance())
-				if isNumeric(l.peek()) {
-					for isNumeric(l.peek()) || l.peek() == '_' {
-						c := l.advance()
-						if c == '_' {
-							continue
-						}
-						builder.WriteByte(c)
+				for isNumeric(l.peek()) || l.peek() == '_' {
+					c := l.advance()
+					if c == '_' {
+						continue
 					}
-					l.exponent(&builder)
-					t = l.token(TOKEN_FLOAT_LITERAL, builder.String())
-					l.advance()
-					return t
-				} else {
-					return l.token(TOKEN_ILLEGAL, "invalid float definition")
+					builder.WriteByte(c)
 				}
+				l.exponent(&builder)
+				t = l.token(TOKEN_FLOAT_LITERAL, builder.String())
+				l.advance()
+				return t
+			}
+			if l.peek() == '.' && l.peekNext() != '.' && !isAlpha(l.peekNext()) {
+				l.advance()
+				return l.token(TOKEN_ILLEGAL, "invalid float definition")
 			}
 			if l.exponent(&builder) {
 				t = l.token(TOKEN_FLOAT_LITERAL, builder.String())

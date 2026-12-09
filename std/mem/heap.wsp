@@ -22,7 +22,7 @@ inline func state(*void p) uint => (*uint)((*byte)(p) - 8)@;
 inline func setState(*void p, uint v) => (*uint)((*byte)(p) - 8)@ = v;
 
 inline func classOf(int total) int {
-	int width = int(64 - bits.leadingZeros(uint(total - 1)));
+	int width = int(64 - uint(total - 1).leadingZeros());
 	return (if width > 5 => width : 5) - 5;
 }
 

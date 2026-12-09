@@ -46,33 +46,33 @@ public enum Category int8 {
 }
 
 /// Returns the category of `c`, from the Unicode data of the version in `tables`. A number with no character is `Cn`.
-public inline func category(char c) Category {
+public inline func (char c) category() Category {
 	let run = categoryRun(int(c)) ?? return .Cn;
 	return Category(categoryTable[run].cat);
 }
 
 /// Reports whether `c` is a letter of any script: `Lu`, `Ll`, `Lt`, `Lm` or `Lo`.
-public inline func isLetter(char c) bool => category(c) in (.Lu, .Ll, .Lt, .Lm, .Lo);
+public inline func (char c) isLetter() bool => c.category() in (.Lu, .Ll, .Lt, .Lm, .Lo);
 /// Reports whether `c` is an uppercase letter, `Lu`. A title case letter such as `ǅ` is not.
-public inline func isUpper(char c) bool => category(c) == .Lu;
+public inline func (char c) isUpper() bool => c.category() == .Lu;
 /// Reports whether `c` is a lowercase letter, `Ll`.
-public inline func isLower(char c) bool => category(c) == .Ll;
+public inline func (char c) isLower() bool => c.category() == .Ll;
 /// Reports whether `c` is a decimal digit, `Nd`, which includes the digits of other scripts such as `٣`. `½` is a number and not a digit; `isNumber` accepts it.
-public inline func isDigit(char c) bool => category(c) == .Nd;
+public inline func (char c) isDigit() bool => c.category() == .Nd;
 /// Reports whether `c` is any kind of number: `Nd`, `Nl` or `No`.
-public inline func isNumber(char c) bool => category(c) in (.Nd, .Nl, .No);
+public inline func (char c) isNumber() bool => c.category() in (.Nd, .Nl, .No);
 /// Reports whether `c` is a mark, one of `Mn`, `Mc` or `Me`: a character that is put over or next to another, such as an accent.
-public inline func isMark(char c) bool => category(c) in (.Mn, .Mc, .Me);
+public inline func (char c) isMark() bool => c.category() in (.Mn, .Mc, .Me);
 /// Reports whether `c` is punctuation, any `P` category.
-public inline func isPunct(char c) bool => category(c) in (.Pc, .Pd, .Ps, .Pe, .Pi, .Pf, .Po);
+public inline func (char c) isPunct() bool => c.category() in (.Pc, .Pd, .Ps, .Pe, .Pi, .Pf, .Po);
 /// Reports whether `c` is a symbol, any `S` category: mathematical, currency, modifier and others, including emoji.
-public inline func isSymbol(char c) bool => category(c) in (.Sm, .Sc, .Sk, .So);
+public inline func (char c) isSymbol() bool => c.category() in (.Sm, .Sc, .Sk, .So);
 /// Reports whether `c` is a control character, `Cc`: 0 to 0x1F and 0x7F to 0x9F.
-public inline func isControl(char c) bool => category(c) == .Cc;
+public inline func (char c) isControl() bool => c.category() == .Cc;
 /// Reports whether `c` can be shown: a letter, mark, number, punctuation, symbol or the space, U+0020. Other spaces, controls and unassigned numbers are not.
-public inline func isPrint(char c) bool => isLetter(c) || isMark(c) || isNumber(c) || isPunct(c) || isSymbol(c) || c == '\u{20}';
+public inline func (char c) isPrint() bool => c.isLetter() || c.isMark() || c.isNumber() || c.isPunct() || c.isSymbol() || c == '\u{20}';
 /// Reports whether `c` is white space as Unicode defines it, the property `White_Space`: the ASCII spaces and line breaks, U+0085, U+00A0, U+1680, U+2000 to U+200A, U+2028, U+2029, U+202F, U+205F and U+3000.
-public func isSpace(char c) bool {
+public func (char c) isSpace() bool {
 	int high = len(spaceTable);
 	int low, middle; loop low < high {
 		middle = (low + high) / 2;
@@ -105,7 +105,7 @@ public func fold(char c) char {
 
 /// Reports whether `a` and `b` are the same text apart from case, comparing the `fold` of one character at a time, so `Été` and `éTÉ` are equal and `Straße` and `strasse` are not. A byte that is not part of a character counts as `REPLACEMENT`, so any two such bytes are equal here. Nothing is allocated.
 public func equalFold(string a, b) bool {
-	let x, y = utf8.chars(a), utf8.chars(b);
+	let x, y = a.chars(), b.chars();
 	loop {
 		let p, q = x.next(), y.next();
 		if null in (p, q) => return p == null && q == null;
@@ -118,7 +118,7 @@ func convert(mem.Allocator a, string s, (char) => char f) !string {
 	let b = strings.builder(a);
 	defer! b.release();
 	b.reserve(len(s))!;
-	for item in utf8.charIndices(s) => if utf8.invalid(item.c, item.size) => b.write([]byte(s[item.at..item.at + item.size]))! : b.writeChar(f(item.c))!;
+	for item in s.charIndices() => if utf8.invalid(item.c, item.size) => b.write([]byte(s[item.at..item.at + item.size]))! : b.writeChar(f(item.c))!;
 	return b.take();
 }
 

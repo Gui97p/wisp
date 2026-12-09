@@ -5,7 +5,8 @@
 // `...name` with no type before it takes any number of arguments of any type.
 // There is no type to write for what comes in, so a value of that kind lives
 // only inside the function: `args` is a sequence you can measure with `len`,
-// index, and loop over, and its elements are inspected with a `match`.
+// index, and loop over, and its elements are inspected with a `match`, or taken
+// out with a cast.
 // Arguments that cannot be held, such as a struct (pass a pointer), are an
 // error at the call.
 //
@@ -40,17 +41,11 @@ enum Color {
 
 // A `Color` adds 100, an integer adds itself, a string adds its length and a
 // bool adds 1 or 0. Anything else adds nothing.
-func describe(...args) int {
-	int total = 0;
-	for _, arg in args {
-		match type arg {
-			Color => total += 100;
-			signed |v| => total += v;
-			string |v| => total += len(v);
-			bool |v| => total += if v => 1 : 0;
-		}
-	}
-	return total;
+func describe(...args) int total => for arg in args => match type arg {
+	Color => total += 100;
+	signed |v| => total += v;
+	string |v| => total += len(v);
+	bool |v| => total += if v => 1 : 0;
 }
 
 func dispatching() {
@@ -71,24 +66,35 @@ func dispatching() {
 // it is the same `any` that arrived, not wrapped a second time. `describe(args[i])`
 // and `describe(100, args[1], "ab")` both work, and so does the `arg` of a `for`.
 
-func twice(...args) int {
-	return describe(args...) * 2;
-}
-
-func eachOne(...args) int {
-	int total = 0;
-	for i in 0..len(args) {
-		total = total * 10 + describe(args[i]);
-	}
-	return total;
-}
+func twice(...args) int => describe(args...) * 2;
+func eachOne(...args) int total => for i in 0..len(args) => total = total * 10 + describe(args[i]);
 
 func passing() {
 	int doubled = twice(1, "ab");  // 6
 	int digits = eachOne(1, "ab", true);  // 121
 }
 
+// ---------------------------------------------------------------------------
+// 3. Casting
+// ---------------------------------------------------------------------------
+//
+// When the type is already known, a cast takes the value out without a `match`.
+// `(?int)(args[0])` is an `?int`: the value when the argument is an `int`, and
+// null when it is anything else, so it goes with `|n|`, `??` or `?`. `(int)(args[0])`
+// is the same with the check built in: an `int`, or a panic when the argument is
+// another type. As in a `match`, the type must be exactly the one that was passed.
+
+func firstInt(...args) int => (?int)(args[0]) ?? -1;
+func mustInt(...args) int => (int)(args[0]);
+
+func casting() {
+	int found = firstInt(5);  // 5
+	int other = firstInt("x");  // -1
+	int sure = mustInt(7);  // 7
+}
+
 public func demo() {
 	dispatching();
 	passing();
+	casting();
 }

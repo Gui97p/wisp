@@ -710,7 +710,7 @@
             ]
         },
         "function-signature": {
-            "begin": "\\b(func)\\s+(?:(\\()\\s*(\\*+)?\\s*([A-Za-z_][A-Za-z0-9_]*)(<[^()]*>)?(?:\\s+([A-Za-z_][A-Za-z0-9_]*))?\\s*(\\))\\s+)?([A-Za-z_][A-Za-z0-9_]*)\\s*(<[^()]*>)?\\s*(\\()",
+            "begin": "\\b(func)\\s+(?:(\\()\\s*((?:\\[[^\\]]*\\]\\s*|[*?]\\s*)*)([A-Za-z_][A-Za-z0-9_.]*)(<[^()]*>)?(?:\\s+([A-Za-z_][A-Za-z0-9_]*))?\\s*(\\))\\s+)?([A-Za-z_][A-Za-z0-9_]*)\\s*(<[^()]*>)?\\s*(\\()",
             "beginCaptures": {
                 "1": {
                     "name": "storage.type.function.wisp"
@@ -719,10 +719,30 @@
                     "name": "punctuation.bracket.wisp"
                 },
                 "3": {
-                    "name": "keyword.operator.address.wisp"
+                    "patterns": [
+                        {
+                            "include": "#delimiters"
+                        },
+                        {
+                            "include": "#numbers"
+                        },
+                        {
+                            "name": "keyword.operator.address.wisp",
+                            "match": "[*?]"
+                        }
+                    ]
                 },
                 "4": {
-                    "name": "entity.name.type.wisp"
+                    "patterns": [
+                        {
+                            "name": "storage.type.primitive.wisp",
+                            "match": "^(?:u?int(?:8|16|32|64)?|float(?:32|64)?|bool|byte|char|string|void)$"
+                        },
+                        {
+                            "name": "entity.name.type.wisp",
+                            "match": "[A-Za-z_][A-Za-z0-9_.]*"
+                        }
+                    ]
                 },
                 "5": {
                     "patterns": [

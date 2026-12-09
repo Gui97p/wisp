@@ -1,0 +1,118 @@
+#standalone
+#allow unused_variables, dead_code
+// Tour - Extensions: methods that a type did not ask for.
+//
+// A method written outside the folder of its type is an extension. It is
+// declared like any method, with a receiver, and it is called like one, `n.half()`;
+// the difference is where it is declared: anywhere, for a type that is not yours,
+// such as `int`, a slice, or a type of the standard library. This is how `std/iter`
+// gives every iterator `map`, `filter` and `sum` (see iterators). The comment at
+// the end of a line shows the value that line gives.
+
+import "std/math";
+
+// ---------------------------------------------------------------------------
+// 1. A method for a type that is not yours
+// ---------------------------------------------------------------------------
+//
+// The receiver says what is extended. It can be a type that already exists
+// (`int`, `string`, a struct of another module), a slice or an optional of any
+// element, written with a type parameter that the receiver itself declares: `T`
+// in `[]T` is whatever the slice holds.
+
+func (int n) half() int => n / 2;
+
+func (string s) isBlank() bool => len(s) == 0;
+
+func ([]T items) head() ?T => if len(items) > 0 => items[0] : null;
+
+func (?int maybe) orZero() int => maybe ?? 0;
+
+func basics() {
+	int h = (9).half();  // 4
+	bool blank = "".isBlank();  // true
+	[3]int numbers = .{7, 8, 9};
+	?int first = numbers.head();  // 7
+	?int none;
+	int zero = none.orZero();  // 0
+}
+
+// ---------------------------------------------------------------------------
+// 2. A family of types
+// ---------------------------------------------------------------------------
+//
+// The receiver can be limited by an interface, and then the method exists for
+// every type that keeps it. `(T x)` with `<math.Number T>` is every number type, and
+// the result can name `T`, so `twice` of an `int` is an `int` and of a `float` a
+// `float`. An interface as the receiver, `(Shape s)`, works on the types that
+// implement it and on a `Shape` value. A bare `T` with no limit is an error, because it
+// would be a method of every value there is.
+
+func (T x) twice<math.Number T>() T => x + x;
+
+interface Shape {
+	func area() int;
+}
+
+struct Square implements Shape {
+	int side;
+}
+
+func (Square s) area() int => s.side * s.side;
+
+func (Shape s) doubled() int => s.area() * 2;
+
+func families() {
+	int i = (4).twice();  // 8
+	float f = (1.5).twice();  // 3.0
+	Square square = Square{side: 3};
+	int concrete = square.doubled();  // 18
+	Shape shape = &square;
+	int dynamic = shape.doubled();  // 18
+}
+
+// ---------------------------------------------------------------------------
+// 3. What an extension does not do
+// ---------------------------------------------------------------------------
+//
+// It cannot read the private fields of the type, only what the file that declares it
+// could read anyway. It does not make the type keep an interface, so `implements`
+// still has to be written by the type. It adds no field. And it never replaces a
+// method: when the type has a method or a field with the same name, that one is
+// called, and the extension gets a `shadowed_extension` warning where it is declared.
+//
+// An extension is a function with the value as its first argument, so a pointer
+// receiver, `(*Counter c)`, changes the original, and a value receiver works on a
+// copy, like every other method. The same goes for a type parameter as the receiver:
+// call it on the address, `(&it).first()`, to work on the original (see iterators).
+
+struct Counter {
+	int n;
+}
+
+func (*Counter c) bump() => c.n += 1;
+
+func (Counter c) peek() int => c.n;
+
+func pointers() {
+	Counter counter = Counter{n: 1};
+	counter.bump();
+	int seen = counter.peek();  // 2
+}
+
+// ---------------------------------------------------------------------------
+// 4. Where it is visible
+// ---------------------------------------------------------------------------
+//
+// An extension from another module is there when the file imports that module:
+// `import "std/iter"` is what turns `it.map(f)` on. Two imported modules that give the same
+// name to the same type make a call ambiguous, and the error says which modules. Write
+// the one you want as a function, with the value first: `iter.map(it, f)`, `ext.half(n)`.
+// A `public` extension is visible to everyone, `internal` to the project, and one with
+// neither only to its own file.
+
+public func demo() {
+	basics();
+	families();
+	pointers();
+}

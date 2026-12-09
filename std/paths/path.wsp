@@ -108,10 +108,10 @@ public func dir(string p) string {
 public func ext(string p) string {
 	p = base(p);
 
-	int idx = strings.lastIndexOfByte(p, '.') ?? return "";
+	int idx = p.lastIndexOfByte('.') ?? return "";
 	return if idx == 0 || idx == len(p) - 1 => "" : p[idx..];
 }
 
 /// Returns the last element of `p` without its extension.
 #must_use
-public inline func stem(string p) string => strings.trimSuffix(base(p), ext(p));
+public inline func stem(string p) string => base(p).trimSuffix(ext(p));

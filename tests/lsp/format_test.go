@@ -211,7 +211,7 @@ func TestCompletionInsideAFormatString(t *testing.T) {
 	t.Run("a module member", func(t *testing.T) {
 		src := "import \"std/fmt\";\nimport \"std/math\";\n\nfunc main() {\n  fmt.println(\"pi {math.¦}\");\n}\n"
 		got := c.open(map[string]string{"main.wsp": src}).completion()
-		if !has(got, "max", "PI") {
+		if !has(got, "float64bits", "PI") {
 			t.Errorf("completion: %v", got)
 		}
 	})

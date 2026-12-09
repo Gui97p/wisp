@@ -34,6 +34,7 @@
 //   literals      `T{...}`, `.{...}`, `[_]`: how every value is written
 //   generics      `<T>` on functions, structs and methods, value parameters, `match type` on `T`
 //   interfaces    `interface`, `implements`, interface values, `<Shape S>`, type sets, `Comparable`
+//   extensions    methods for types that are not yours: `func (int n) half()`, `(T x)` with a limit, `(Shape s)`
 //   collections   arrays, slices, strings
 //   containers    `Vec`, `Map`, `Set`, `std/slices`, `std/cmp`, your own keys with `std/hash`
 //   iterators     `std/iter`: adapters (`map`, `filter`, `zip`...) and terminals (`sum`, `find`, `collect`...)
@@ -83,6 +84,7 @@ import "containers";
 import "embedding";
 import "encoding";
 import "errors";
+import "extensions";
 import "files";
 import "floats";
 import "functions";
@@ -154,6 +156,7 @@ func main() !int {
 	literals.demo();
 	generics.demo();
 	interfaces.demo();
+	extensions.demo();
 	collections.demo();
 	containers.demo()!;
 	iterators.demo()!;

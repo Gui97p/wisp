@@ -35,7 +35,7 @@ const {
 
 /// Returns the natural logarithm of `x`. It is -infinity for 0 (of either sign),
 /// NaN for negative `x` and for NaN, and +infinity for +infinity.
-public inline func log<Float T>(T x) T => T(logCore(float(x)));
+public inline func (T x) log<Float T>() T => T(logCore(float(x)));
 
 func logCore(float x) float {
 	uint hx = highWord(x);
@@ -88,8 +88,8 @@ func logCore(float x) float {
 }
 
 /// Returns the natural logarithm of 1 plus `x`. It is accurate for small `x`,
-/// where `log(1 + x)` loses precision. It is -infinity for -1 and NaN below -1.
-public inline func log1p<Float T>(T x) T => T(log1pCore(float(x)));
+/// where `(1 + x).log()` loses precision. It is -infinity for -1 and NaN below -1.
+public inline func (T x) log1p<Float T>() T => T(log1pCore(float(x)));
 
 func log1pCore(float x) float {
 	uint hxu = highWord(x);
@@ -168,7 +168,7 @@ func log1pCore(float x) float {
 
 /// Returns the base 10 logarithm of `x`. It is -infinity for 0, NaN for negative
 /// `x` and for NaN, and +infinity for +infinity.
-public inline func log10<Float T>(T x) T => T(log10Core(float(x)));
+public inline func (T x) log10<Float T>() T => T(log10Core(float(x)));
 
 func log10Core(float x) float {
 	uint hx = highWord(x);
@@ -196,7 +196,7 @@ func log10Core(float x) float {
 
 /// Returns the base 2 logarithm of `x`. It is -infinity for 0, NaN for negative
 /// `x` and for NaN, and +infinity for +infinity.
-public inline func log2<Float T>(T x) T => T(log2Core(float(x)));
+public inline func (T x) log2<Float T>() T => T(log2Core(float(x)));
 
 func log2Core(float x) float {
 	if isNaNCore(x) || x < 0.0 => return nan();

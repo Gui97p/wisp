@@ -324,7 +324,7 @@ struct Vec {
 interface Positioned {
 	Vec position;
 
-	func (Positioned p) right(int dx) Vec => .{ x:p.position.x + dx, y:p.position.y };
+	func (Positioned p) right(int dx) Vec => .{x: p.position.x + dx, y: p.position.y};
 }
 
 struct Ship implements Positioned {

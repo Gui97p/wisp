@@ -29,6 +29,7 @@ type Analyser struct {
 	rangeHint        Type
 	resultHint       Type
 	callHint         Type
+	extHint          Type
 	constraintAsTest bool
 	deferredFree     map[*Symbol]*ast.DeferStmt
 	loopFrames       []loopFrame
@@ -71,6 +72,9 @@ type Analyser struct {
 	moduleFiles       map[string]bool
 	collisions        map[string]bool
 	mangled           map[string]string
+	ownNames          map[string]bool
+	ownMethods        map[string]bool
+	reuse             map[ast.Expression]Type
 	genericMethodSyms map[*ast.FuncDecl]*Symbol
 
 	declFiles   map[ast.Declaration]string
@@ -187,6 +191,7 @@ func AnalyzeGroup(group []*Analyser) {
 	}
 	publish(group, false)
 	for _, a := range group {
+		a.liftExtensions()
 		a.registerMethods()
 		a.registerStructFields()
 		a.checkInfiniteTypes()
@@ -201,6 +206,7 @@ func AnalyzeGroup(group []*Analyser) {
 	}
 	publish(group, true)
 	for _, a := range group {
+		a.warnShadowedExtensions()
 		a.checkFuncBodies()
 		a.warnUnusedGlobals()
 		a.warnUnusedFuncs()

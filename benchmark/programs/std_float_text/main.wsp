@@ -14,7 +14,7 @@ func main() {
 		line.reset();
 		conv.writeFloat(&line, x)!!;
 		width += line.len();
-		float y = conv.parseFloat(line.text())!!;
+		float y = line.text().parseFloat()!!;
 		back += int(y * 100.0 + 0.5);
 		line.reset();
 		fixed += conv.writeFixed(&line, x, 3)!!;

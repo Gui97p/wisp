@@ -235,7 +235,7 @@ func (a *Analyser) representatives(g *GenericDecl) ([][]representative, bool) {
 			for _, m := range members {
 				note := ""
 				if len(members) > 1 {
-					note = fmt.Sprintf("%s = %s, one of the types of %s", param.Name, m, expr)
+					note = fmt.Sprintf("%s = %s, one of the types of %s", paramLabel(param.Name), m, expr)
 				}
 				reps[i] = append(reps[i], representative{value: TypeValue{Type: m}, note: note})
 			}

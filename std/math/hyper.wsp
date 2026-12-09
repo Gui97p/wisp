@@ -20,7 +20,7 @@ const {
 
 /// Returns the hyperbolic sine of `x`. It overflows to an infinity of the sign of
 /// `x` for large magnitudes, and NaN returns NaN.
-public inline func sinh<Float T>(T x) T => T(sinhCore(float(x)));
+public inline func (T x) sinh<Float T>() T => T(sinhCore(float(x)));
 
 func sinhCore(float x) float {
 	uint ujx = highWord(x);
@@ -51,7 +51,7 @@ func sinhCore(float x) float {
 
 /// Returns the hyperbolic cosine of `x`, always at least 1. It overflows to
 /// +infinity for large magnitudes, and NaN returns NaN.
-public inline func cosh<Float T>(T x) T => T(coshCore(float(x)));
+public inline func (T x) cosh<Float T>() T => T(coshCore(float(x)));
 
 func coshCore(float x) float {
 	int ix = int(highWord(x) & 0x7fffffff);
@@ -80,7 +80,7 @@ func coshCore(float x) float {
 
 /// Returns the hyperbolic tangent of `x`, in the range -1 to 1. It is exactly 1 or
 /// -1 for large magnitudes and infinities, and NaN returns NaN.
-public inline func tanh<Float T>(T x) T => T(tanhCore(float(x)));
+public inline func (T x) tanh<Float T>() T => T(tanhCore(float(x)));
 
 func tanhCore(float x) float {
 	uint ujx = highWord(x);

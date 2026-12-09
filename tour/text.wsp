@@ -27,12 +27,12 @@ import "std/utf8";
 func counting() {
 	string s = "Olá, mundo";
 	int bytes = len(s);  // 11
-	int characters = utf8.count(s);  // 10
-	bool ok = utf8.valid(s);  // true
-	bool broken = utf8.valid("\xff");  // false
+	int characters = s.count();  // 10
+	bool ok = s.valid();  // true
+	bool broken = "\xff".valid();  // false
 
 	// at 0 size 1 'a', at 1 size 2 'é', at 3 size 3 '€'
-	for item in utf8.charIndices("aé€") {
+	for item in "aé€".charIndices() {
 		int at = item.at;
 		int size = item.size;
 		char c = item.c;
@@ -40,7 +40,7 @@ func counting() {
 
 	char e = 'é';
 	int code = int(e);  // 233
-	int width = utf8.width(e);  // 2, the bytes it takes in UTF-8
+	int width = e.width();  // 2, the bytes it takes in UTF-8
 	char euro = char(0x20AC);  // '€'
 }
 
@@ -53,15 +53,15 @@ func counting() {
 // bytes. `category` gives the two-letter general category and `name()` says it.
 
 func classes() {
-	bool letter = unicode.isLetter('é');  // true
-	bool upper = unicode.isUpper('É');  // true
-	bool digit = unicode.isDigit('٣');  // true, an Arabic-Indic three
-	bool number = unicode.isNumber('½');  // true
-	bool notDigit = unicode.isDigit('½');  // false
-	bool space = unicode.isSpace('\u{3000}');  // true, an ideographic space
+	bool letter = 'é'.isLetter();  // true
+	bool upper = 'É'.isUpper();  // true
+	bool digit = '٣'.isDigit();  // true, an Arabic-Indic three
+	bool number = '½'.isNumber();  // true
+	bool notDigit = '½'.isDigit();  // false
+	bool space = '\u{3000}'.isSpace();  // true, an ideographic space
 
-	unicode.Category kind = unicode.category('€');  // Sc, a currency symbol
-	unicode.Category lower = unicode.category('é');  // Ll
+	unicode.Category kind = '€'.category();  // Sc, a currency symbol
+	unicode.Category lower = 'é'.category();  // Ll
 }
 
 // ---------------------------------------------------------------------------
@@ -84,7 +84,7 @@ func cases() ! {
 
 	string big = unicode.upper(mem.heap, "olá, ação")!;  // "OLÁ, AÇÃO"
 	defer mem.free(mem.heap, big);
-	string ascii = strings.upper(mem.heap, "olá abc")!;  // "OLá ABC"
+	string ascii = "olá abc".upper(mem.heap)!;  // "OLá ABC"
 	defer mem.free(mem.heap, ascii);
 }
 
@@ -94,21 +94,21 @@ func cases() ! {
 //
 // These work on bytes, which is safe for UTF-8: a valid sequence never appears
 // in the middle of another. Slicing at a position inside a character is yours to
-// avoid; `utf8.isBoundary(s, i)` tells whether `i` is a good place to cut.
+// avoid; `s.isBoundary(i)` tells whether `i` is a good place to cut.
 
 func searching() {
-	string trimmed = strings.trimSpace("  hi  ");  // "hi"
-	bool starts = strings.startsWith("hello", "he");  // true
-	?int at = strings.indexOf("hello", "ll");  // 2
-	?int none = strings.indexOf("hello", "z");  // null
-	int times = strings.count("banana", "an");  // 2
+	string trimmed = "  hi  ".trimSpace();  // "hi"
+	bool starts = "hello".startsWith("he");  // true
+	?int at = "hello".indexOf("ll");  // 2
+	?int none = "hello".indexOf("z");  // null
+	int times = "banana".count("an");  // 2
 
 	// "a", "b", "", "c": a separator next to another gives an empty piece
-	for part in strings.splitter("a,b,,c", ",") {}
+	for part in "a,b,,c".splitter(",") {}
 	// "a", "b", "c": `tokens` skips the empty pieces
-	for part in strings.tokens("a,b,,c", ",") {}
+	for part in "a,b,,c".tokens(",") {}
 
-	?strings.Cut pair = strings.cut("key=value", "=");  // before "key", after "value"
+	?strings.Cut pair = "key=value".cut("=");  // before "key", after "value"
 }
 
 // ---------------------------------------------------------------------------
@@ -125,13 +125,13 @@ func searching() {
 
 func building() ! {
 	string joined = strings.concat(mem.heap, "a", "b", "c")!;  // "abc"
-	[]string parts = strings.split(mem.heap, "x,y,z", ",")!;  // "x", "y", "z"
-	string dashed = strings.join(mem.heap, parts, "-")!;  // "x-y-z"
+	[]string parts = "x,y,z".split(mem.heap, ",")!;  // "x", "y", "z"
+	string dashed = parts.join(mem.heap, "-")!;  // "x-y-z"
 	defer mem.free(mem.heap, joined, parts, dashed);
 
-	string repeated = strings.rep(mem.heap, "ab", 3)!;  // "ababab"
-	string all = strings.replace(mem.heap, "a-b-a", "a", "X", -1)!;  // "X-b-X"
-	string first = strings.replace(mem.heap, "a-b-a", "a", "X", 1)!;  // "X-b-a"
+	string repeated = "ab".rep(mem.heap, 3)!;  // "ababab"
+	string all = "a-b-a".replace(mem.heap, "a", "X", -1)!;  // "X-b-X"
+	string first = "a-b-a".replace(mem.heap, "a", "X", 1)!;  // "X-b-a"
 	defer mem.free(mem.heap, repeated, all, first);
 
 	strings.Builder b;

@@ -23,8 +23,6 @@ public struct Rect {
 	private int cachedArea;
 }
 
-public func newRect(int width, height) Rect {
-	return Rect{width: width, height: height, cachedArea: width * height};
-}
+public inline func newRect(int width, height) Rect => .{width, height, cachedArea: width * height};
 
-public func (*Rect r) area() int => r.cachedArea;
+public inline func (*Rect r) area() int => r.cachedArea;

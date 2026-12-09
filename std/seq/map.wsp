@@ -41,7 +41,7 @@ inline func (*Map<K, V> m) source() mem.Allocator => m.parent ?? mem.heap;
 func (*Map<K, V> m) grow() ! {
 	int cap = math.max(len(m.index), 8);
 	let entries, index = m.source().makeDirty<Entry<K, V>>(cap)!, m.source().makeDirty<int32>(cap * 2)!;
-	slices.fill(index, -1);
+	index.fill(-1);
 
 	[]Entry<K, V> old = m.entries;
 	[]int32 oldIndex = m.index;
@@ -130,7 +130,7 @@ public func (*Map<K, V> m) reserve(int n) ! => loop len(m.index) / 2 < len(m.ent
 /// Removes every key. The memory stays with the map, ready for new keys.
 public func (*Map<K, V> m) clear() {
 	m.live = 0;
-	slices.fill(m.index, -1);
+	m.index.fill(-1);
 	m.entries = m.entries[..0];
 }
 /// Gives the memory back to the allocator and leaves the map empty, ready to be
@@ -151,8 +151,8 @@ public func (*Map<K, V> m) clone() !Map<K, V> cm {
 	if len(m.index) == 0 => return;
 	cm.entries = m.source().makeDirty<Entry<K, V>>(len(m.index) / 2)!;
 	defer! mem.free(m.source(), cm.entries);
-	cm.index = slices.clone(m.source(), m.index)!;
-	slices.copy(cm.entries, m.entries);
+	cm.index = m.index.clone(m.source())!;
+	cm.entries.copy(m.entries);
 	cm.entries = cm.entries[..len(m.entries)];
 }
 

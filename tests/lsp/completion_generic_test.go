@@ -13,11 +13,11 @@ import (
 func TestCompletionOfGenericFunctionsHasSignatureAndParens(t *testing.T) {
 	c := start(t)
 	cases := map[string]string{
-		"std":   "import \"std/math\";\nfunc main() {\n\tmath.ab¦\n}\n",
+		"std":   "import \"std/hash\";\nfunc main() {\n\thash.o¦\n}\n",
 		"local": "func pick<T>(T a, T b) T {\n\treturn a;\n}\nfunc main() {\n\tpi¦\n}\n",
 	}
 	for name, src := range cases {
-		label := map[string]string{"std": "abs", "local": "pick"}[name]
+		label := map[string]string{"std": "of", "local": "pick"}[name]
 		found := false
 		for _, it := range c.open(map[string]string{"main.wsp": src}).completionItems() {
 			if it.Label != label {
@@ -191,10 +191,6 @@ func TestDotCompletionAfterAGenericCall(t *testing.T) {
 	rest := c.open(map[string]string{"main.wsp": pre + "func main() {\n\tmatch compare(5, 2) {\n\t\t.Greater => return;\n\t\t.¦\n\t}\n}\n"}).completion()
 	if strings.Join(rest, ",") != "Less,Equal" {
 		t.Errorf("an arm that is already there is not offered again, gave %v", rest)
-	}
-	std := "import \"std/cmp\";\nfunc main() {\n\tmatch cmp.compare(5, 2) {\n\t\t.¦\n\t}\n}\n"
-	if got := c.open(map[string]string{"main.wsp": std}).completion(); strings.Join(got, ",") != "Less,Equal,Greater" {
-		t.Errorf("a generic function of another module gave %v", got)
 	}
 }
 

@@ -412,16 +412,16 @@ func TestAutoImportCompletion(t *testing.T) {
 		}
 	})
 	t.Run("a member of a module brings its import", func(t *testing.T) {
-		p := c.open(map[string]string{"main.wsp": "func main() {\n  int n = max¦;\n}\n"})
+		p := c.open(map[string]string{"main.wsp": "func main() {\n  int n = float64bits¦;\n}\n"})
 		for _, it := range p.completionItems() {
-			if it.Label == "math.max" {
+			if it.Label == "math.float64bits" {
 				if len(it.AdditionalTextEdits) != 1 || !strings.Contains(it.AdditionalTextEdits[0].NewText, `import "std/math";`) {
 					t.Errorf("the item does not carry the import: %+v", it.AdditionalTextEdits)
 				}
 				return
 			}
 		}
-		t.Error("math.max is not offered")
+		t.Error("math.float64bits is not offered")
 	})
 	t.Run("an imported module is not offered again", func(t *testing.T) {
 		p := c.open(map[string]string{"main.wsp": "import \"std/math\";\n\nfunc main() {\n  int n = mat¦;\n}\n"})
@@ -1494,13 +1494,13 @@ func TestCompletionInsideGenericInlineMethods(t *testing.T) {
 
 func TestGenericFunctionsHelpWhileTyping(t *testing.T) {
 	c := start(t)
-	head := "import \"std/math\";\n\nfunc twice<T>(T v, int n) T { return v; }\n\nfunc main() ! {\n\tint xs = 4;\n"
+	head := "import \"std/json\";\nimport \"std/mem\";\n\nfunc twice<T>(T v, int n) T { return v; }\n\nfunc main() ! {\n\tint xs = 4;\n"
 	cases := []struct {
 		name, src, label string
 		active           int
 	}{
-		{"a module function, first argument", head + "\txs = math.clamp(¦\n}\n", "clamp<Orderable T>(T x, T low, T high) T", 0},
-		{"a module function, third argument", head + "\txs = math.clamp(xs, 0, ¦\n}\n", "clamp<Orderable T>(T x, T low, T high) T", 2},
+		{"a module function, first argument", head + "\tstring s = json.encodeString(¦\n}\n", "encodeString<T>(mem.Allocator a, T v, Options opt) !string", 0},
+		{"a module function, third argument", head + "\tstring s = json.encodeString(mem.heap, xs, ¦\n}\n", "encodeString<T>(mem.Allocator a, T v, Options opt) !string", 2},
 		{"a function of the module", head + "\tint k = twice(3, ¦\n}\n", "twice<T>(T v, int n) T", 1},
 		{"with the types written", head + "\tint k = twice<int>(3, ¦\n}\n", "twice<T>(T v, int n) T", 1},
 	}
@@ -1517,7 +1517,7 @@ func TestGenericFunctionsHelpWhileTyping(t *testing.T) {
 func TestHoverOfACallThatIsStillBeingTyped(t *testing.T) {
 	c := start(t)
 	cases := []struct{ name, src, want string }{
-		{"a generic of a module", "import \"std/math\";\n\nfunc main() ! {\n\tint xs = 4;\n\txs = math.cla¦mp(xs, \n}\n", "clamp<Orderable T>(T x, T low, T high) T"},
+		{"a generic of a module", "import \"std/json\";\nimport \"std/mem\";\n\nfunc main() ! {\n\tint xs = 4;\n\tstring s = json.encodeSt¦ring(mem.heap, xs, \n}\n", "encodeString<T>(mem.Allocator a, T v, Options opt) !string"},
 		{"a generic of the module", "func twice<T>(T v, int n) T { return v; }\n\nfunc main() {\n\tint k = twi¦ce(3, \n}\n", "func twice<T>(T v, int n) T"},
 	}
 	for _, tc := range cases {
@@ -2456,13 +2456,13 @@ func TestCompletionIgnoresTheScopesOfOtherFiles(t *testing.T) {
 
 func TestCompletionRanksWhatYouUseFirst(t *testing.T) {
 	c := start(t)
-	src := "import \"std/strings\";\n\npublic struct Reader {\n\tint start;\n}\n\nfunc startOver() int {\n\treturn 1;\n}\n\npublic func (*Reader r) read(int stack) int {\n\tint state = 1;\n\tsta¦\n}\n"
+	src := "import \"std/os\";\n\npublic struct Reader {\n\tint start;\n}\n\nfunc startOver() int {\n\treturn 1;\n}\n\npublic func (*Reader r) read(int stack) int {\n\tint state = 1;\n\tsta¦\n}\n"
 	items := c.open(map[string]string{"main.wsp": src}).completionItems()
 	rank := map[string]string{}
 	for _, it := range items {
 		rank[it.Label] = it.SortText
 	}
-	order := []string{"state", "r.start", "startOver", "strings.startsWith", "static", "staticAssert"}
+	order := []string{"state", "r.start", "startOver", "os.stat", "static", "staticAssert"}
 	for i := 0; i+1 < len(order); i++ {
 		a, b := rank[order[i]], rank[order[i+1]]
 		if a == "" || b == "" || a >= b {
@@ -3311,4 +3311,309 @@ func TestADroppedValueIsAnError(t *testing.T) {
 	if count != 3 {
 		t.Errorf("want 3 dropped values, got %d", count)
 	}
+}
+
+func TestExtensionsInLSP(t *testing.T) {
+	c := start(t)
+	files := func(main string) map[string]string {
+		return map[string]string{
+			"main.wsp":        main,
+			"ext/ext.wsp":     "public func (int n) isEven() bool => n % 2 == 0;\n\npublic func ([]T s) head() ?T => if len(s) > 0 => s[0] : null;\n\npublic func (T x) twice<math.Number T>() T => x + x;\n\nimport \"std/math\";\n",
+			"other/other.wsp": "public func (int n) isEven() bool => n % 3 == 0;\n",
+		}
+	}
+	errorsOf := func(p *project) string {
+		var texts []string
+		for _, d := range p.diagnostics() {
+			if d.Severity == 1 {
+				texts = append(texts, d.Message)
+			}
+		}
+		return strings.Join(texts, "\n")
+	}
+
+	t.Run("a method from an imported module", func(t *testing.T) {
+		p := c.open(files("import \"ext\";\n\nfunc main() {\n\tint n = 4;\n\tbool even = n.isEven();\n\t[]int items = [3]int{1, 2, 3}[..];\n\t?int first = items.head();\n\tint twice = n.twice();\n\tif even && first != null => n = twice;\n}\n"))
+		if got := errorsOf(p); got != "" {
+			t.Errorf("unexpected errors: %s", got)
+		}
+		for _, d := range p.diagnostics() {
+			if strings.Contains(d.Message, "unused") {
+				t.Errorf("the import is used by the extensions: %s", d.Message)
+			}
+		}
+	})
+
+	t.Run("without the import there is no method", func(t *testing.T) {
+		p := c.open(files("func main() {\n\tint n = 4;\n\tbool even = n.isEven();\n\tif even => n = 1;\n}\n"))
+		if got := errorsOf(p); !strings.Contains(got, "isEven") {
+			t.Errorf("expected an error for the missing method, got %q", got)
+		}
+	})
+
+	t.Run("two modules give the same name", func(t *testing.T) {
+		p := c.open(files("import \"ext\";\nimport \"other\";\n\nfunc main() {\n\tint n = 4;\n\tbool even = n.isEven();\n\tbool other = other.isEven(n);\n\tif even && other => n = 1;\n}\n"))
+		got := errorsOf(p)
+		if !strings.Contains(got, "cannot tell which one to use") {
+			t.Errorf("expected an ambiguity error, got %q", got)
+		}
+		if strings.Count(got, "cannot tell") != 1 {
+			t.Errorf("the qualified form should resolve it: %q", got)
+		}
+	})
+
+	t.Run("the dot offers the extensions", func(t *testing.T) {
+		p := c.open(files("import \"ext\";\n\nfunc main() {\n\tint n = 4;\n\tn.¦\n}\n"))
+		got := p.completion()
+		if !slices.Contains(got, "isEven") || !slices.Contains(got, "twice") {
+			t.Errorf("the extensions of int are not offered: %v", got)
+		}
+		if slices.Contains(got, "head") {
+			t.Errorf("head belongs to slices: %v", got)
+		}
+	})
+
+	t.Run("the dot offers a module that is not imported yet", func(t *testing.T) {
+		p := c.open(files("func main() {\n\tint n = 4;\n\tn.isE¦\n}\n"))
+		for _, it := range p.completionItems() {
+			if it.Label == "isEven" {
+				if len(it.AdditionalTextEdits) != 1 || !strings.Contains(it.AdditionalTextEdits[0].NewText, `import "ext";`) {
+					t.Errorf("the item does not carry the import: %+v", it.AdditionalTextEdits)
+				}
+				return
+			}
+		}
+		t.Error("isEven is not offered with an auto import")
+	})
+
+	t.Run("hover shows the extension", func(t *testing.T) {
+		p := c.open(files("import \"ext\";\n\nfunc main() {\n\tint n = 4;\n\tbool even = n.isE¦ven();\n\tif even => n = 1;\n}\n"))
+		if got := p.hover(); !strings.Contains(got, "isEven") || !strings.Contains(got, "int") {
+			t.Errorf("hover = %q", got)
+		}
+	})
+
+	t.Run("the iterator methods of std/iter", func(t *testing.T) {
+		p := c.open(map[string]string{"main.wsp": "import \"std/iter\";\n\nfunc main() {\n\tint total = (1..=4).iter().map((int x) => x * 2).sum();\n\tint other = total;\n\tother = total;\n}\n"})
+		if got := errorsOf(p); got != "" {
+			t.Errorf("unexpected errors: %s", got)
+		}
+		q := c.open(map[string]string{"main.wsp": "import \"std/iter\";\n\nfunc main() {\n\tlet it = (1..=4).iter();\n\tit.¦\n}\n"})
+		if got := q.completion(); !slices.Contains(got, "map") || !slices.Contains(got, "filter") || !slices.Contains(got, "sum") {
+			t.Errorf("the iterator methods are not offered: %v", got)
+		}
+	})
+}
+
+func TestExtensionDefinitionAndHover(t *testing.T) {
+	c := start(t)
+	files := map[string]string{
+		"ext/ext.wsp": "public func (int n) half() int => n / 2;\n",
+		"main.wsp":    "import \"ext\";\n\nfunc main() {\n\tint n = 4;\n\tint h = n.ha¦lf();\n\tn = h;\n}\n",
+	}
+	p := c.open(files)
+	if got := p.hover(); !strings.Contains(got, "func (int n) half() int") {
+		t.Errorf("hover = %q", got)
+	}
+	defs := p.definition()
+	if len(defs) != 1 || !strings.HasSuffix(defs[0].URI, "ext/ext.wsp") {
+		t.Errorf("definition = %+v", defs)
+	}
+	q := c.open(map[string]string{
+		"ext/ext.wsp": "public func (int n) ha¦lf() int => n / 2;\n",
+		"main.wsp":    "import \"ext\";\n\nfunc main() {\n\tint n = 4;\n\tint h = n.half();\n\tn = h;\n}\n",
+	})
+	used := false
+	for _, ref := range q.references() {
+		used = used || strings.HasSuffix(ref.URI, "main.wsp")
+	}
+	if !used {
+		t.Errorf("the call in main.wsp is not a reference of the extension")
+	}
+}
+
+func TestExtensionRulesInLSP(t *testing.T) {
+	c := start(t)
+	messages := func(files map[string]string, severity int) string {
+		var texts []string
+		for _, d := range c.open(files).diagnostics() {
+			if d.Severity == severity {
+				texts = append(texts, d.Message)
+			}
+		}
+		return strings.Join(texts, "\n")
+	}
+	main := "func main() {}\n"
+
+	if got := messages(map[string]string{"main.wsp": "func (T x) show() int => 1;\n" + main}, 1); !strings.Contains(got, "has to say what it extends") {
+		t.Errorf("a bare type parameter: %q", got)
+	}
+	if got := messages(map[string]string{"main.wsp": "func (Missing x) show() int => 1;\n" + main}, 1); !strings.Contains(got, "is not a known type") {
+		t.Errorf("an unknown type: %q", got)
+	}
+	if got := messages(map[string]string{"main.wsp": "func (int n) show() int => 1;\nfunc (int n) show() int => 2;\n" + main}, 1); !strings.Contains(got, "already extended") {
+		t.Errorf("the same extension twice: %q", got)
+	}
+	if got := messages(map[string]string{"main.wsp": "func (int n) show() int => 1;\nfunc (string s) show() int => 2;\n" + main}, 1); got != "" {
+		t.Errorf("the same name for two types is fine: %q", got)
+	}
+	files := map[string]string{
+		"main.wsp":        "import \"types\";\n\nfunc (*types.Counter c) size() int => 0;\n" + main,
+		"types/types.wsp": "public struct Counter {\n\tpublic int n;\n}\n\npublic func (*Counter c) size() int => c.n;\n",
+	}
+	if got := messages(files, 2); !strings.Contains(got, "already has size") {
+		t.Errorf("an extension shadowed by the method of the type: %q", got)
+	}
+	files["main.wsp"] = "#allow shadowed_extension\nimport \"types\";\n\nfunc (*types.Counter c) size() int => 0;\n" + main
+	if got := messages(files, 2); strings.Contains(got, "already has size") {
+		t.Errorf("#allow shadowed_extension does not silence it: %q", got)
+	}
+}
+
+func TestMissingExtensionImport(t *testing.T) {
+	c := start(t)
+	src := "func main() {\n  int n = (1..=3).iter().sum();\n  n++;\n}\n"
+	p := c.open(map[string]string{"main.wsp": src})
+
+	var hint string
+	for _, d := range p.diagnostics() {
+		if d.Severity == 1 {
+			hint += d.Message
+		}
+	}
+	if !strings.Contains(hint, `add import "std/iter"`) {
+		t.Errorf("the error does not point at the import: %q", hint)
+	}
+
+	found := false
+	for _, a := range p.codeActions() {
+		if a.Title == `Add import "std/iter"` {
+			found = true
+			want := "import \"std/iter\";\n\nfunc main() {\n  int n = (1..=3).iter().sum();\n  n++;\n}\n"
+			if got := a.apply(p, src); got != want {
+				t.Errorf("got:\n%s\nwant:\n%s", got, want)
+			}
+		}
+	}
+	if !found {
+		t.Errorf("no quick fix to add the import")
+	}
+
+	organize := p.codeActions("source.organizeImports")
+	if len(organize) != 1 {
+		t.Fatalf("organize: %+v", organize)
+	}
+	if got := organize[0].apply(p, src); !strings.HasPrefix(got, "import \"std/iter\";") {
+		t.Errorf("organize did not add the import:\n%s", got)
+	}
+
+	fixed := "import \"std/iter\";\n\nfunc main() {\n  int n = (1..=3).iter().sum();\n  n++;\n}\n"
+	q := c.open(map[string]string{"main.wsp": fixed})
+	for _, d := range q.diagnostics() {
+		if d.Severity == 1 {
+			t.Errorf("still an error: %s", d.Message)
+		}
+	}
+}
+
+func TestCompletionAfterAnExtensionCall(t *testing.T) {
+	c := start(t)
+	src := "import \"std/iter\";\n\nfunc double(int n) int => n * 2;\n\nfunc main() {\n\tlet it = (1..=3).iter().map(double).¦\n}\n"
+	got := c.open(map[string]string{"main.wsp": src}).completion()
+	for _, want := range []string{"filter", "sum", "take"} {
+		if !slices.Contains(got, want) {
+			t.Errorf("%s is not offered after an extension call: %v", want, got)
+		}
+	}
+}
+
+func TestAutoImportOfExtensionsByType(t *testing.T) {
+	c := start(t)
+	src := "func main() {\n\tlet f = -17 / 5;\n\tf.¦\n}\n"
+	got := c.open(map[string]string{"main.wsp": src}).completion()
+	for _, want := range []string{"abs", "clamp", "sqrt", "checkedPow", "sign"} {
+		if !slices.Contains(got, want) {
+			t.Errorf("%s is not offered on an int: %v", want, got)
+		}
+	}
+	for _, not := range []string{"floor", "min", "trim"} {
+		if slices.Contains(got, not) {
+			t.Errorf("%s is offered on an int", not)
+		}
+	}
+	bare := "func main() {\n\tsqr¦\n}\n"
+	for _, label := range c.open(map[string]string{"main.wsp": bare}).completion() {
+		if strings.HasSuffix(label, "sqrt") {
+			t.Errorf("an extension is offered as a module function: %s", label)
+		}
+	}
+	floats := "func main() {\n\tlet x = 2.5;\n\tx.¦\n}\n"
+	if got := c.open(map[string]string{"main.wsp": floats}).completion(); !slices.Contains(got, "sqrt") || !slices.Contains(got, "floor") {
+		t.Errorf("a float lacks sqrt and floor: %v", got)
+	}
+}
+
+func TestEnumCompletionAfterAnExtensionCall(t *testing.T) {
+	c := start(t)
+	head := "import \"std/cmp\";\n\n"
+	cases := []struct{ name, body string }{
+		{"a match on a literal", "func main() {\n\tmatch (5).compare(2) {\n\t\t.¦\n\t}\n}\n"},
+		{"a match on a variable", "func main() {\n\tint n = 5;\n\tmatch n.compare(2) {\n\t\t.¦\n\t}\n}\n"},
+		{"a comparison", "func main() {\n\tint n = 5;\n\tif n.compare(2) == .¦\n}\n"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := c.open(map[string]string{"main.wsp": head + tc.body}).completion()
+			if strings.Join(got, ",") != "Less,Equal,Greater" {
+				t.Errorf("gave %v", got)
+			}
+		})
+	}
+}
+
+func TestExtensionReviewFixes(t *testing.T) {
+	c := start(t)
+	messages := func(files map[string]string) []string {
+		var texts []string
+		for _, d := range c.open(files).diagnostics() {
+			if d.Severity == 1 {
+				texts = append(texts, d.Message)
+			}
+		}
+		return texts
+	}
+	if got := strings.Join(messages(map[string]string{"main.wsp": "func (T v) show<T>() int => 1;\nfunc main() {}\n"}), "\n"); !strings.Contains(got, "has no limit") {
+		t.Errorf("a declared type parameter is called unknown: %q", got)
+	}
+	if got := strings.Join(messages(map[string]string{"main.wsp": "func (int n) e5() int => n;\nfunc main() {\n\tint a = 1.e5();\n\tfloat b = 1.5e3;\n\tfloat c = 1e3;\n\ta++;\n\tb++;\n\tc++;\n}\n"}), "\n"); got != "" {
+		t.Errorf("a dot after a number: %q", got)
+	}
+	if got := strings.Join(messages(map[string]string{"main.wsp": "func main() {\n\tfloat d = 1.;\n}\n"}), "\n"); !strings.Contains(got, "invalid float definition") {
+		t.Errorf("1. lost its message: %q", got)
+	}
+
+	files := map[string]string{
+		"main.wsp":    "import \"ext\";\n\nfunc main() {\n\tint n = ext.pick(missing(), 1);\n\tn++;\n}\n",
+		"ext/ext.wsp": "public func (int n) pick(int k) int => n + k;\n\npublic func (string s) pick(int k) int => len(s) + k;\n",
+	}
+	count := 0
+	for _, m := range messages(files) {
+		if strings.Contains(m, "missing") {
+			count++
+		}
+	}
+	if count != 1 {
+		t.Errorf("an argument of the qualified form is checked %d times", count)
+	}
+
+	slice := map[string]string{
+		"main.wsp":    "func main() {\n\t[2]int xs = .{1, 2};\n\tint n = xs.total();\n\tn++;\n}\n",
+		"ext/ext.wsp": "public func ([]int xs) total() int => xs[0];\n",
+	}
+	for _, m := range messages(slice) {
+		if strings.Contains(m, "total") && strings.Contains(m, "ext") {
+			return
+		}
+	}
+	t.Errorf("no import hint for an extension of a slice: %v", messages(slice))
 }

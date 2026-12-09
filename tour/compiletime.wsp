@@ -98,13 +98,7 @@ staticAssert(offsetof(Header, kind) == 0, "kind comes first");
 // type used as a value: the compiler says so where it happens. A loop that never
 // ends is stopped after a few million steps.
 
-inline func triangle(int n) int {
-	int total = 0;
-	for i in 1..=n {
-		total += i;
-	}
-	return total;
-}
+inline func triangle(int n) int total => for i in 1..=n => total += i;
 
 const TRIANGLE_10 = static { yield triangle(10); };
 
@@ -117,9 +111,7 @@ const FIRST_BIG_SQUARE = static {
 };
 
 func fib(int n) int {
-	if n < 2 {
-		return n;
-	}
+	if n < 2 => return n;
 	return fib(n - 1) + fib(n - 2);
 }
 
@@ -133,7 +125,7 @@ func computing() {
 	// A static block can also sit in the middle of a function. Here it looks for
 	// a factor of 91.
 	int factor = static {
-		int found = 0;
+		int found;
 		#search for i in 2..=50 {
 			for j in 2..=50 {
 				if i * j == 91 {

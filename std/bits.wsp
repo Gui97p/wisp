@@ -1,22 +1,55 @@
 #standalone
 
+import "std/math";
+
 /// Bits of unsigned integers: counting them (`popCount`, `leadingZeros`,
 /// `trailingZeros`, `length`), moving them (`rotateLeft`, `rotateRight`,
-/// `reverse`) and swapping the bytes of a number (`byteSwap`). The functions work
-/// on a `uint`; those that end in 32 or 16 work on that many bits, for the types
-/// of that size.
+/// `reverse`) and swapping the bytes of a number (`byteSwap`). Every function
+/// works on the size of the type it is called on: `leadingZeros` of a `uint8`
+/// counts from bit 8, and `rotateLeft` of a `uint32` turns its 32 bits.
 
 /// Returns the number of bits set in `x`.
-public func popCount(uint x) uint {
+public inline func (T x) popCount<math.Unsigned T>() uint => popCount64(uint(x));
+
+/// Returns the number of zero bits above the highest set bit of `x`, or the size
+/// of its type in bits when `x` is 0.
+public inline func (T x) leadingZeros<math.Unsigned T>() uint => leadingZeros64(uint(x)) - (64 - size<T>());
+
+/// Returns the number of zero bits below the lowest set bit of `x`, or the size of
+/// its type in bits when `x` is 0.
+public inline func (T x) trailingZeros<math.Unsigned T>() uint => if x == 0 => size<T>() : popCount64((uint(x) & (~uint(x) + 1)) - 1);
+
+/// Returns the number of bits needed to write `x`: 0 for 0, 1 for 1, 8 for 255.
+public inline func (T x) length<math.Unsigned T>() uint => size<T>() - x.leadingZeros();
+
+/// Returns `x` with its bits moved `k` places to the left, the ones that leave
+/// coming back on the right. A negative `k` moves them to the right.
+public inline func (T x) rotateLeft<math.Unsigned T>(int k) T {
+	uint s = uint(k & int(size<T>() - 1));
+	return if s == 0 => x : truncate(T, (uint(x) << s) | (uint(x) >> (size<T>() - s)));
+}
+
+/// Returns `x` with its bits moved `k` places to the right, the ones that leave
+/// coming back on the left.
+public inline func (T x) rotateRight<math.Unsigned T>(int k) T => x.rotateLeft(-k);
+
+/// Returns the bits of `x` in the opposite order: the lowest becomes the highest.
+public inline func (T x) reverse<math.Unsigned T>() T => truncate(T, reverse64(uint(x)) >> (64 - size<T>()));
+
+/// Returns the bytes of `x` in the opposite order, to change between little and
+/// big endian. A `uint8` has one byte and does not change.
+public inline func (T x) byteSwap<math.Unsigned T>() T => truncate(T, byteSwap64(uint(x)) >> (64 - size<T>()));
+
+inline func size<T>() uint => uint(sizeof(T)) * 8;
+
+func popCount64(uint x) uint {
 	x = x - ((x >> 1) & 0x5555555555555555);
 	x = (x & 0x3333333333333333) + ((x >> 2) & 0x3333333333333333);
 	x = (x + (x >> 4)) & 0x0F0F0F0F0F0F0F0F;
 	return (x *% 0x0101010101010101) >> 56;
 }
 
-/// Returns the number of zero bits above the highest set bit of `x`, or 64 when
-/// `x` is 0.
-public func leadingZeros(uint x) uint n {
+func leadingZeros64(uint x) uint n {
 	if x == 0 => return 64;
 
 	each {
@@ -44,45 +77,15 @@ public func leadingZeros(uint x) uint n {
 	}
 }
 
-/// Returns the number of zero bits below the lowest set bit of `x`, or 64 when `x`
-/// is 0.
-public inline func trailingZeros(uint x) uint => if x == 0 => 64 : popCount((x & (~x + 1)) - 1);
-
-/// Returns the number of bits needed to write `x`: 0 for 0, 1 for 1, 8 for 255.
-public inline func length(uint x) uint => 64 - leadingZeros(x);
-
-/// Returns `x` with its bits moved `k` places to the left, the ones that leave
-/// coming back on the right. A negative `k` moves them to the right.
-public inline func rotateLeft(uint x, int k) uint s = uint(k & 63) => if s == 0 => x : (x << s) | (x >> (64 - s));
-
-/// Returns `x` with its bits moved `k` places to the right, the ones that leave
-/// coming back on the left.
-public inline func rotateRight(uint x, int k) uint => rotateLeft(x, -k);
-
-/// Like `rotateLeft`, for the 32 bits of a `uint32`.
-public inline func rotateLeft32(uint32 x, int k) uint32 s = uint32(k & 31) => if s == 0 => x : (x << s) | (x >> (32 - s));
-
-/// Like `rotateRight`, for the 32 bits of a `uint32`.
-public inline func rotateRight32(uint32 x, int k) uint32 => rotateLeft32(x, -k);
-
-/// Returns the bits of `x` in the opposite order: the lowest becomes the highest.
-public func reverse(uint x) uint {
+func reverse64(uint x) uint {
 	x = ((x >> 1) & 0x5555555555555555) | ((x & 0x5555555555555555) << 1);
 	x = ((x >> 2) & 0x3333333333333333) | ((x & 0x3333333333333333) << 2);
 	x = ((x >> 4) & 0x0F0F0F0F0F0F0F0F) | ((x & 0x0F0F0F0F0F0F0F0F) << 4);
-	return byteSwap(x);
+	return byteSwap64(x);
 }
 
-/// Returns `x` with its 8 bytes in the opposite order, to change between little
-/// and big endian.
-public func byteSwap(uint x) uint {
+func byteSwap64(uint x) uint {
 	x = ((x >> 8) & 0x00FF00FF00FF00FF) | ((x & 0x00FF00FF00FF00FF) << 8);
 	x = ((x >> 16) & 0x0000FFFF0000FFFF) | ((x & 0x0000FFFF0000FFFF) << 16);
 	return (x >> 32) | (x << 32);
 }
-
-/// Like `byteSwap`, for the 4 bytes of a `uint32`.
-public inline func byteSwap32(uint32 x) uint32 => uint32(byteSwap(uint(x)) >> 32);
-
-/// Like `byteSwap`, for the 2 bytes of a `uint16`.
-public inline func byteSwap16(uint16 x) uint16 => uint16(byteSwap(uint(x)) >> 48);

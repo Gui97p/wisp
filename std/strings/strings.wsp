@@ -3,11 +3,11 @@ const spaceCharset = " \t\n\r\v\f";
 /// Returns `s` without the leading and trailing bytes that are in `charset`. The
 /// result is a slice of `s`, nothing is copied.
 #must_use
-public inline func trim(string s, charset) string => trimLeft(trimRight(s, charset), charset);
+public inline func (string s) trim(string charset) string => s.trimRight(charset).trimLeft(charset);
 /// Returns `s` without the leading bytes that are in `charset`. The result is a
 /// slice of `s`, nothing is copied.
 #must_use
-public func trimLeft(string s, charset) string {
+public func (string s) trimLeft(string charset) string {
 	if s == "" => return "";
 	loop s != "" && s[0] in charset => s = s[1..];
 	return s;
@@ -15,7 +15,7 @@ public func trimLeft(string s, charset) string {
 /// Returns `s` without the trailing bytes that are in `charset`. The result is a
 /// slice of `s`, nothing is copied.
 #must_use
-public func trimRight(string s, charset) string {
+public func (string s) trimRight(string charset) string {
 	if s == "" => return "";
 	loop s != "" && s[len(s) - 1] in charset => s = s[..len(s) - 1];
 	return s;
@@ -24,27 +24,27 @@ public func trimRight(string s, charset) string {
 /// newline, carriage return, vertical tab and form feed). The result is a slice of
 /// `s`, nothing is copied.
 #must_use
-public inline func trimSpace(string s) string {
+public inline func (string s) trimSpace() string {
 	if s == "" => return "";
-	return trim(s, spaceCharset);
+	return s.trim(spaceCharset);
 }
 /// Returns `s` without the leading `prefix`, or `s` itself when it does not start
 /// with it. Only one copy of `prefix` is removed. The result is a slice of `s`.
 #must_use
-public inline func trimPrefix(string s, prefix) string => if startsWith(s, prefix) => s[len(prefix)..] : s;
+public inline func (string s) trimPrefix(string prefix) string => if s.startsWith(prefix) => s[len(prefix)..] : s;
 
 /// Returns `s` without the trailing `suffix`, or `s` itself when it does not end
 /// with it. Only one copy of `suffix` is removed. The result is a slice of `s`.
 #must_use
-public inline func trimSuffix(string s, suffix) string => if endsWith(s, suffix) => s[..^len(suffix)] : s;
+public inline func (string s) trimSuffix(string suffix) string => if s.endsWith(suffix) => s[..^len(suffix)] : s;
 
 /// Splits `s` around the first occurrence of `sep`. Returns null when `sep` is not
 /// found. Both parts are slices of `s`, nothing is copied, and `sep` is in neither
 /// of them. An empty `sep` matches at the start, so `before` is empty and `after`
 /// is `s`.
 #must_use
-public func cut(string s, sep) ?Cut {
-	int idx = indexOf(s, sep) ?? return null;
+public func (string s) cut(string sep) ?Cut {
+	int idx = s.indexOf(sep) ?? return null;
 
 	return Cut{before: s[..idx], after: s[idx + len(sep)..]};
 }
@@ -77,7 +77,7 @@ func (*Splitter s) nextStep() ?string {
 		return r;
 	}
 
-	if cut(s.s, s.sep) |c| {
+	if s.s.cut(s.sep) |c| {
 		s.s = c.after;
 		return c.before;
 	}
@@ -104,8 +104,8 @@ public inline func (*Splitter s) rest() string => s.s;
 /// Returns a `Splitter` over `s` that yields the pieces between occurrences of
 /// `sep`, empty pieces included. An empty `sep` yields one byte at a time. An empty
 /// `s` yields a single empty piece, or none when `sep` is empty.
-public inline func splitter(string s, sep) Splitter => Splitter { s, sep };
+public inline func (string s) splitter(string sep) Splitter => Splitter { s, sep };
 
 /// Returns a `Splitter` over `s` like `splitter`, except that empty pieces are
 /// skipped, so runs of separators count as one.
-public inline func tokens(string s, sep) Splitter => Splitter { s, sep, skipEmpty:true };
+public inline func (string s) tokens(string sep) Splitter => Splitter { s, sep, skipEmpty:true };

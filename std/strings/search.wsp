@@ -3,7 +3,7 @@ import "std/math";
 /// Returns the byte index of the first occurrence of `sub` in `s`, or null when
 /// there is none. An empty `sub` is found at index 0.
 #must_use
-public func indexOf(string s, sub) ?int _ {
+public func (string s) indexOf(string sub) ?int _ {
 	if sub == "" => return 0;
 	if len(sub) > len(s) => return;
 
@@ -16,7 +16,7 @@ public func indexOf(string s, sub) ?int _ {
 /// Returns the byte index of the last occurrence of `sub` in `s`, or null when
 /// there is none. An empty `sub` is found at `len(s)`.
 #must_use
-public func lastIndexOf(string s, sub) ?int last {
+public func (string s) lastIndexOf(string sub) ?int last {
 	if sub == "" => return len(s);
 	if len(sub) > len(s) => return;
 
@@ -29,20 +29,20 @@ public func lastIndexOf(string s, sub) ?int last {
 /// Returns the index of the first byte equal to `c` in `s`, or null when there is
 /// none.
 #must_use
-public func indexOfByte(string s, byte c) ?int _ => for i, ch in s => if c == ch => return i;
+public func (string s) indexOfByte(byte c) ?int _ => for i, ch in s => if c == ch => return i;
 /// Returns the index of the last byte equal to `c` in `s`, or null when there is
 /// none.
 #must_use
-public func lastIndexOfByte(string s, byte c) ?int last => for i, ch in s => if c == ch => last = i;
+public func (string s) lastIndexOfByte(byte c) ?int last => for i, ch in s => if c == ch => last = i;
 
 /// Returns the number of non-overlapping occurrences of `sub` in `s`, counted from
 /// the left. An empty `sub` counts `len(s) + 1`.
 #must_use
-public func count(string s, sub) int total {
+public func (string s) count(string sub) int total {
 	if sub == "" => return len(s) + 1;
 
 	loop {
-		int idx = indexOf(s, sub) ?? break;
+		int idx = s.indexOf(sub) ?? break;
 
 		total++;
 		int nIdx = idx + len(sub);
@@ -54,13 +54,13 @@ public func count(string s, sub) int total {
 
 /// Reports whether `s` begins with `prefix`. An empty `prefix` always matches.
 #must_use
-public inline func startsWith(string s, prefix) bool {
+public inline func (string s) startsWith(string prefix) bool {
 	if len(prefix) > len(s) => return false;
 	return s[..len(prefix)] == prefix;
 }
 /// Reports whether `s` ends with `suffix`. An empty `suffix` always matches.
 #must_use
-public inline func endsWith(string s, suffix) bool {
+public inline func (string s) endsWith(string suffix) bool {
 	if len(suffix) > len(s) => return false;
 	return s[len(s) - len(suffix)..] == suffix;
 }
@@ -69,7 +69,7 @@ public inline func endsWith(string s, suffix) bool {
 /// equal to or greater than `b`. A string that is a prefix of another is the
 /// smaller one.
 #must_use
-public func compare(string a, b) int _ {
+public func (string a) compare(string b) int _ {
 	int lenA = len(a);
 	int lenB = len(b);
 	int n = math.min(lenA, lenB);
@@ -85,8 +85,8 @@ public func compare(string a, b) int _ {
 
 /// Reports whether `a` and `b` are equal when ASCII letters are compared without
 /// regard to case. Bytes above 127 must match exactly.
-public func equalFold(string a, b) bool {
+public func (string a) equalFold(string b) bool {
 	if len(a) != len(b) => return false;
-	for i, c in a => if lowerByte(c) != lowerByte(b[i]) => return false;
+	for i, c in a => if c.lowerByte() != b[i].lowerByte() => return false;
 	return true;
 }

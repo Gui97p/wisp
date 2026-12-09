@@ -67,7 +67,7 @@ public func (*BufReader r) readLine() !?string {
 	int scanned;
 	loop {
 		int from = r.start + scanned;
-		if slices.indexOf(r.buf[from..r.end], '\n') |i| {
+		if r.buf[from..r.end].indexOf('\n') |i| {
 			[]byte line = r.buf[r.start..from + i];
 			if len(line) > 0 && line[len(line) - 1] == '\r' => line = line[..len(line) - 1];
 			defer r.start = from + i + 1;

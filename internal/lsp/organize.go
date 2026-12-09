@@ -72,14 +72,17 @@ func organizeImportsAction(uri protocol.DocumentUri) *protocol.CodeAction {
 			}
 			continue
 		}
-		alias, isMissing := missingAlias(diagnosticText(d))
-		if !isMissing {
-			continue
+		var wanted []string
+		if alias, isMissing := missingAlias(diagnosticText(d)); isMissing {
+			for _, c := range importCandidatesFor(path, alias) {
+				wanted = append(wanted, c.Path)
+			}
+		} else {
+			wanted = extensionPathsFor(path, d)
 		}
-		candidates := importCandidatesFor(path, alias)
-		if len(candidates) == 1 && !seen[candidates[0].Path] {
-			seen[candidates[0].Path] = true
-			missing = append(missing, candidates[0].Path)
+		if len(wanted) == 1 && !seen[wanted[0]] {
+			seen[wanted[0]] = true
+			missing = append(missing, wanted[0])
 		}
 	}
 

@@ -7,9 +7,9 @@ func main() {
 	int acc, big;
 	for i in 1..=ROUNDS {
 		int v = i * 37 % 2001 - 1000;
-		acc += math.abs(v) + math.clamp(v, -100, 100);
+		acc += v.abs() + v.clamp(-100, 100);
 		float x = float(i) * 0.5 - 1000.0;
-		if !math.isNaN(x) && math.abs(x) > 10.0 {
+		if !x.isNaN() && x.abs() > 10.0 {
 			big++;
 		}
 	}

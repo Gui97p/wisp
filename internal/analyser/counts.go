@@ -34,7 +34,9 @@ func (a *Analyser) nonStructMember(expr *ast.MemberExpr, objType Type) {
 		kind = "enum "
 	}
 	if a.callee == expr {
-		a.suggest(a.errorf(expr, "%s%s has no method %s", kind, objType.String(), expr.Field), expr.Field, names)
+		d := a.errorf(expr, "%s%s has no method %s", kind, objType.String(), expr.Field)
+		a.suggest(d, expr.Field, names)
+		a.importHint(d, expr.Field, objType)
 		return
 	}
 	if kind != "" {

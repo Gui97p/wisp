@@ -150,6 +150,8 @@ type exportEntry struct {
 	params   int
 
 	internalDir string
+
+	extension *ast.FuncDecl
 }
 
 type exportCacheEntry struct {
@@ -191,7 +193,7 @@ func unimportedMembers(path string, scope *analyser.Scope, word, suffix string, 
 			if !matchesWord(e.name, word) || (e.internalDir != "" && !module.InsideFolder(path, e.internalDir)) {
 				continue
 			}
-			if only != nil && !only(e) {
+			if e.extension != nil || (only != nil && !only(e)) {
 				continue
 			}
 			it := item(alias+"."+e.name, e.kind, "auto import "+c.Path+"  "+e.detail)
@@ -330,10 +332,24 @@ func moduleExports(file string, byPath map[string]string, seen map[string]bool, 
 		}
 	}
 
+	own := map[string]bool{}
+	for _, d := range program.Declarations {
+		switch decl := d.(type) {
+		case *ast.StructDecl:
+			own[decl.Name] = true
+		case *ast.TypeDecl:
+			own[decl.Name] = true
+		}
+	}
+
 	seenFuncs := map[string]bool{}
 	for _, d := range program.Declarations {
 		switch decl := d.(type) {
 		case *ast.FuncDecl:
+			if decl.Exported && analyser.IsExtensionDecl(decl, own) {
+				entries = append(entries, exportEntry{name: decl.Name, kind: protocol.CompletionItemKindMethod, extension: decl, internalDir: reachFolder(decl.Reach, file)})
+				continue
+			}
 			if decl.Exported && decl.Receiver == nil && !seenFuncs[decl.Name] {
 				seenFuncs[decl.Name] = true
 				entries = append(entries, exportEntry{name: decl.Name, kind: protocol.CompletionItemKindFunction, detail: funcDeclText(decl), callable: true, params: len(decl.Params), internalDir: reachFolder(decl.Reach, file)})
@@ -515,4 +531,85 @@ func unimportedTypeItems(path string, scope *analyser.Scope, word string) []prot
 	}
 	items := unimportedMembers(path, scope, word, "", isTypeEntry)
 	return append(items, unimportedModules(path, scope, word)...)
+}
+
+type extensionImport struct {
+	candidate module.ImportCandidate
+	symbol    *analyser.Symbol
+}
+
+func extensionImports(path string, scope *analyser.Scope, t analyser.Type, name string) []extensionImport {
+	root := module.FindProjectRoot(filepath.Dir(path))
+	imported := importedPaths(path)
+
+	byPath := map[string]string{}
+	candidates := module.ImportablePaths(root)
+	for _, c := range candidates {
+		byPath[c.Path] = c.File
+	}
+
+	var found []extensionImport
+	for _, c := range candidates {
+		alias := moduleAlias(c.Path)
+		if c.Contains(path) || imported[c.Path] || alias == "" {
+			continue
+		}
+		if scope != nil {
+			if _, clash := scope.Resolve(alias); clash {
+				continue
+			}
+		}
+		declares := false
+		for _, e := range candidateExports(c, byPath) {
+			if e.extension != nil && (name == "" || e.name == name) {
+				declares = true
+				break
+			}
+		}
+		if !declares {
+			continue
+		}
+		for _, sym := range analyser.FitExtensions(candidateExtensions(c), path, t) {
+			if name == "" || sym.Ext.Name == name {
+				found = append(found, extensionImport{candidate: c, symbol: sym})
+			}
+		}
+	}
+	return found
+}
+
+func missingMethodPaths(file string, scope *analyser.Scope, t analyser.Type, name string) []string {
+	var paths []string
+	seen := map[string]bool{}
+	for _, found := range extensionImports(file, scope, t, name) {
+		if !seen[found.candidate.Path] {
+			seen[found.candidate.Path] = true
+			paths = append(paths, found.candidate.Path)
+		}
+	}
+	return paths
+}
+
+func init() {
+	analyser.MissingMethodHint = missingMethodPaths
+}
+
+func unimportedExtensions(path string, scope *analyser.Scope, t analyser.Type, taken map[string]bool, suffix string) []protocol.CompletionItem {
+	var items []protocol.CompletionItem
+	for _, found := range extensionImports(path, scope, t, "") {
+		name := found.symbol.Ext.Name
+		if taken[name] {
+			continue
+		}
+		edit, ok := importEdit(path, found.candidate.Path)
+		if !ok {
+			continue
+		}
+		fd := found.symbol.Generic.Func
+		it := item(name, protocol.CompletionItemKindMethod, "auto import "+found.candidate.Path+"  extension  "+analyser.ExtensionText(fd))
+		it.SortText = ptr("2" + name)
+		it.AdditionalTextEdits = []protocol.TextEdit{edit}
+		items = append(items, callable(it, len(fd.Params)-1, suffix))
+	}
+	return items
 }

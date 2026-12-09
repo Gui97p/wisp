@@ -276,6 +276,13 @@ func typeFromText(scope *analyser.Scope, text string) analyser.Type {
 }
 
 func exprType(scope *analyser.Scope, text string) analyser.Type {
+	if tp := exprTypeText(scope, text); tp != nil {
+		return tp
+	}
+	return analyser.TypeOfText(scope, text)
+}
+
+func exprTypeText(scope *analyser.Scope, text string) analyser.Type {
 	text = strings.TrimSpace(text)
 	if base, found := strings.CutSuffix(text, "@"); found {
 		if pointer, isPointer := exprType(scope, base).(analyser.PointerType); isPointer {

@@ -4,5 +4,5 @@ import "core";
 
 func main() {
 	string greeting = os.env("GREETING") ?? "no greeting";
-	fmt.println("{} (core {})", greeting, core.version());
+	fmt.println("{greeting} (core {core.version()})");
 }

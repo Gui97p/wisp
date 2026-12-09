@@ -15,6 +15,10 @@ func isDerefTarget(expr ast.Expression) bool {
 }
 
 func (a *Analyser) checkExpr(expr ast.Expression) Type {
+	if t, again := a.reuse[expr]; again {
+		delete(a.reuse, expr)
+		return t
+	}
 	var t Type
 
 	switch e := expr.(type) {
@@ -455,6 +459,10 @@ func (a *Analyser) checkCallExprValue(expr *ast.CallExpr) Type {
 }
 
 func (a *Analyser) checkCallExpr(expr *ast.CallExpr) []Type {
+	if expr.Generic != nil && expr.Plain != nil {
+		expr.Name, expr.Generic = expr.Generic, nil
+		expr.Args, expr.Plain = expr.Plain, nil
+	}
 	a.unwrapSpreads(expr.Args)
 	expected := a.resultHint
 	a.resultHint = nil
@@ -563,15 +571,31 @@ func (a *Analyser) checkCallTypes(expr *ast.CallExpr) []Type {
 			a.evalArgTypes(expr)
 			return []Type{InvalidType{}}
 		}
+		a.keepChecked(member.Object, objType)
+		defer delete(a.reuse, member.Object)
+		if mod, isModule := objType.(*ModuleType); isModule && len(expr.Args) > 0 {
+			if _, exported := mod.Exports[member.Field]; !exported {
+				if extensions := mod.extensions(member.Field); len(extensions) > 1 {
+					if returns, handled := a.extensionOf(expr, member, mod, extensions, expected); handled {
+						return returns
+					}
+				}
+			}
+		}
 		if it, isInterface := objType.(*InterfaceType); isInterface {
 			methods := MethodsOf(it)
 			if _, found := methods[member.Field]; !found {
+				if returns, handled := a.extension(expr, member, objType, nil, expected); handled {
+					return returns
+				}
 				names := make([]string, 0, len(methods))
 				for name := range methods {
 					names = append(names, name)
 				}
 				sort.Strings(names)
-				a.suggest(a.errorf(member, "interface %s has no method %s", it.Name, member.Field), member.Field, names)
+				d := a.errorf(member, "interface %s has no method %s", it.Name, member.Field)
+				a.suggest(d, member.Field, names)
+				a.importHint(d, member.Field, objType)
 				a.evalArgTypes(expr)
 				return []Type{InvalidType{}}
 			}
@@ -621,6 +645,9 @@ func (a *Analyser) checkCallTypes(expr *ast.CallExpr) []Type {
 				return callResults(ft)
 			}
 		}
+		if returns, handled := a.extension(expr, member, objType, nil, expected); handled {
+			return returns
+		}
 	}
 
 	if generic, ok := expr.Name.(*ast.GenericExpr); ok {
@@ -630,6 +657,9 @@ func (a *Analyser) checkCallTypes(expr *ast.CallExpr) []Type {
 				if ft, found := methods[member.Field]; found && ft.GenericMethod != nil {
 					return a.callGenericMethod(expr, member, objType, ft, generic.Args)
 				}
+			}
+			if returns, handled := a.extension(expr, member, objType, generic.Args, expected); handled {
+				return returns
 			}
 		}
 		a.callee = generic.Base
@@ -983,6 +1013,16 @@ func (a *Analyser) checkMemberExpr(expr *ast.MemberExpr) Type {
 	if mod, ok := objType.(*ModuleType); ok {
 		sym, ok := mod.Exports[expr.Field]
 		if !ok {
+			if extensions := mod.extensions(expr.Field); len(extensions) > 0 {
+				if len(extensions) > 1 {
+					a.errorf(expr, "%s names %d extensions of this module, for different types: call it as a method, so the type of the value picks one", expr.Field, len(extensions))
+					return InvalidType{}
+				}
+				sym, ok = extensions[0], true
+				a.nameExtension(sym)
+			}
+		}
+		if !ok {
 			if folder, hidden := mod.Hidden[expr.Field]; hidden {
 				a.errorf(expr, "%s is internal to the project %q", expr.Field, folder).WithHelp("only the files of %s can use it: make it public to share it with the projects that depend on it", folder)
 				return InvalidType{}
@@ -1042,7 +1082,9 @@ func (a *Analyser) checkMemberExpr(expr *ast.MemberExpr) Type {
 			a.rejectOptionalUse(expr, objType, "a field access")
 			return InvalidType{}
 		}
-		a.suggest(a.errorf(expr, "invalid field %s in struct %s", expr.Field, st.Name), expr.Field, st.Order)
+		d := a.errorf(expr, "invalid field %s in struct %s", expr.Field, st.Name)
+		a.suggest(d, expr.Field, st.Order)
+		a.importHint(d, expr.Field, objType)
 		return InvalidType{}
 	}
 

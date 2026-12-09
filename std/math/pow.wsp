@@ -47,7 +47,7 @@ const {
 /// `y` is NaN, and an odd integer `y` keeps the sign of `x`. Overflow gives an
 /// infinity, underflow gives a pow_zero, and any other NaN input returns NaN. For
 /// integers use `pow`.
-public inline func pow<Float T>(T x, T y) T => T(powCore(float(x), float(y)));
+public inline func (T x) pow<Float T>(T y) T => T(powCore(float(x), float(y)));
 
 func powCore(float x, float y) float {
 	uint uhx = highWord(x);

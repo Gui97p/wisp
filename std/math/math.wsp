@@ -24,7 +24,7 @@ public interface Number {
 
 /// Returns `a + b`, or null when the sum does not fit in `T`.
 #must_use
-public func checkedAdd<Integer T>(T a, b) ?T {
+public func (T a) checkedAdd<Integer T>(T b) ?T {
 	T r = a +% b;
 	match type a {
 		signed => if ((a ^ r) & (b ^ r)) < 0 => return null;
@@ -36,7 +36,7 @@ public func checkedAdd<Integer T>(T a, b) ?T {
 /// Returns `a - b`, or null when the difference does not fit in `T`. For an
 /// unsigned type that is when `b` is greater than `a`.
 #must_use
-public func checkedSub<Integer T>(T a, b) ?T {
+public func (T a) checkedSub<Integer T>(T b) ?T {
 	T r = a -% b;
 	match type a {
 		signed => if ((a ^ b) & (a ^ r)) < 0 => return null;
@@ -47,7 +47,7 @@ public func checkedSub<Integer T>(T a, b) ?T {
 
 /// Returns `a * b`, or null when the product does not fit in `T`.
 #must_use
-public func checkedMul<Integer T>(T a, b) ?T {
+public func (T a) checkedMul<Integer T>(T b) ?T {
 	if a == 0 || b == 0 => return 0;
 	match type a {
 		signed => {
@@ -72,7 +72,7 @@ public func checkedMul<Integer T>(T a, b) ?T {
 /// Returns the absolute value of `x`, or null for the lowest value of `T`, whose
 /// absolute value does not fit in `T`.
 #must_use
-public func checkedAbs<Signed T>(T x) ?T {
+public func (T x) checkedAbs<Signed T>() ?T {
 	if x >= 0 => return x;
 	T n = 0 -% x;
 	if n < 0 => return null;
@@ -80,10 +80,10 @@ public func checkedAbs<Signed T>(T x) ?T {
 }
 
 /// Returns the absolute value of `x`. For a float it clears the sign bit, so
-/// `abs(-0.0)` is 0 and the sign of NaN is cleared too. The absolute value of the
+/// `(-0.0).abs()` is 0 and the sign of NaN is cleared too. The absolute value of the
 /// lowest integer of a type does not fit in it, and is a runtime error; use
 /// `checkedAbs` to detect that case.
-public func abs<SignedNumber T>(T x) T {
+public func (T x) abs<SignedNumber T>() T {
 	match type x {
 		float, float32, float64 => return T(absCore(float(x)));
 		_ => return if x < 0 => -x : x;
@@ -118,7 +118,7 @@ public func max<Orderable T>(T first, T ...rest) T {
 /// is below it and `high` when `x` is above it; when `low` is greater than `high`
 /// the result is `high` for every `x` that is not below `low`. For floats it is
 /// NaN when any argument is NaN.
-public func clamp<Orderable T>(T x, low, high) T {
+public func (T x) clamp<Orderable T>(T low, T high) T {
 	match type x {
 		float, float32, float64 => return T(minCore(maxCore(float(x), float(low)), float(high)));
 		_ => return if x < low => low : (if x > high => high : x);
@@ -126,10 +126,10 @@ public func clamp<Orderable T>(T x, low, high) T {
 }
 
 /// Returns `x` limited to the range 0 to 1.
-public inline func clamp01<Number T>(T x) T => clamp<T>(x, 0, 1);
+public inline func (T x) clamp01<Number T>() T => x.clamp<T>(0, 1);
 
 /// Returns the remainder of `a` divided by `b`, always in the range 0 up to but not
-/// including `abs(b)`, unlike `%`, which takes the sign of `a`. `mod(-1, 5)` is 4.
+/// including `b.abs()`, unlike `%`, which takes the sign of `a`. `mod(-1, 5)` is 4.
 /// Dividing by zero is a runtime error, as with `%`. For floats use `rem`.
 public func mod<Integer T>(T a, b) T {
 	T r = a % b;
@@ -146,71 +146,71 @@ public func mod<Integer T>(T a, b) T {
 }
 
 /// Returns the greatest common divisor of `a` and `b`, never negative. `gcd(a, 0)`
-/// is `abs(a)` and `gcd(0, 0)` is 0.
+/// is `a.abs()` and `gcd(0, 0)` is 0.
 public func gcd<Signed T>(T a, b) T {
 	loop b != 0 => a, b = b, a % b;
-	return abs(a);
+	return a.abs();
 }
 
 /// Returns the least common multiple of `a` and `b`, never negative. It is 0 when
 /// either is 0, and null when the result does not fit in `T`.
 public func lcm<Signed T>(T a, b) ?T {
 	if a == 0 || b == 0 => return 0;
-	return abs(checkedMul(a / gcd(a, b), b) ?? return null);
+	return ((a / gcd(a, b)).checkedMul(b) ?? return null).abs();
 }
 
 /// Returns `base` raised to the integer power `exp`, or null when an intermediate
-/// or the final product overflows `int`. Anything to the power 0 is 1, including 0.
+/// or the final product overflows `T`. Anything to the power 0 is 1, including 0.
 /// For floating point use `pow`.
 #must_use
-public func checkedPow(int base, uint exp) ?int {
+public func (T base) checkedPow<Integer T>(uint exp) ?T {
 	if exp == 0 => return 1;
 
-	int r = 1;
+	T r = 1;
 	loop exp > 0 {
-		if (exp & 1) == 1 => r = checkedMul(r, base) ?? return null;
+		if (exp & 1) == 1 => r = r.checkedMul(base) ?? return null;
 		exp >>= 1;
-		if exp > 0 => base = checkedMul(base, base) ?? return null;
+		if exp > 0 => base = base.checkedMul(base) ?? return null;
 	}
 
 	return r;
 }
 
-/// Returns the integer square root of `n`, rounded down. Values of `n` below 1
-/// return 0. For floating point use `sqrt`.
-public func isqrt(int n) int {
-	if n <= 1 => return max(0, n);
+/// Returns the square root of an integer, rounded down. Values below 1 give 0.
+/// For a float, `sqrt` gives the float root.
+public func (T n) sqrt<Integer T>() T {
+	if n < 1 => return 0;
 
-	int lo, hi = 0, min(n, 3037000499);
-	for hi {
-		int mid = (lo + hi + 1) / 2;
-		if mid * mid <= n {
+	T lo = 1;
+	T hi = n;
+	loop lo < hi {
+		T mid = lo + (hi - lo + 1) / 2;
+		if mid <= n / mid {
 			lo = mid;
 		} else {
 			hi = mid - 1;
 		}
-		if hi == lo => return hi;
 	}
-	return 0;
+	return lo;
 }
 
-public inline func lerp<Number T>(T a, b, t) T => a + (b - a) * t;
-public inline func inverseLerp<Number T>(T a, b, v) T => (v - a) / (b - a);
-public inline func remap<Number T>(T v, inLow, inHigh, outLow, outHigh) T => lerp(outLow, outHigh, inverseLerp(inLow, inHigh, v));
-public inline func sign<SignedNumber T>(T x) int => if x < 0 => -1 : if x > 0 => 1 : 0;
+public inline func (T a) lerp<Number T>(T b, T t) T => a + (b - a) * t;
+public inline func (T a) inverseLerp<Number T>(T b, T v) T => (v - a) / (b - a);
+public inline func (T v) remap<Number T>(T inLow, T inHigh, T outLow, T outHigh) T => outLow.lerp(outHigh, inLow.inverseLerp(inHigh, v));
+public inline func (T x) sign<SignedNumber T>() int => if x < 0 => -1 : if x > 0 => 1 : 0;
 
-/// Returns the part of `x` after the point, `x - floor(x)`. It is from 0 up to but
-/// not including 1 for every `x`, so `fract(-1.25)` is 0.75.
-public inline func fract<Float T>(T x) T => x - floor(x);
+/// Returns the part of `x` after the point, `x - x.floor()`. It is from 0 up to but
+/// not including 1 for every `x`, so `(-1.25).fract()` is 0.75.
+public inline func (T x) fract<Float T>() T => x - x.floor();
 
 /// Returns 0 when `x` is below `edge` and 1 otherwise.
-public inline func step<Float T>(T edge, x) T => if x < edge => 0 : 1;
+public inline func (T x) step<Float T>(T edge) T => if x < edge => 0 : 1;
 
 /// Returns 0 when `x` is at or below `edge0`, 1 when it is at or above `edge1`,
 /// and a smooth curve between them (`3t^2 - 2t^3` of the position of `x` in the
 /// range), whose slope is 0 at both ends.
-public func smoothstep<Float T>(T edge0, edge1, x) T {
-	T t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+public func (T x) smoothstep<Float T>(T edge0, T edge1) T {
+	T t = ((x - edge0) / (edge1 - edge0)).clamp(0, 1);
 	return t * t * (3 - 2 * t);
 }
 
@@ -228,65 +228,65 @@ public func floorDiv<Integer T>(T a, b) T {
 
 /// Brings `x` into the range from `lo` up to but not including `hi` by adding or
 /// removing whole sizes of the range, as an angle goes round a circle: `wrap(370,
-/// 0, 360)` is 10 and `wrap(-10, 0, 360)` is 350. Unlike `rem` and `%`, the result
+/// 0, 360)` is 10 and `(-10).wrap(0, 360)` is 350. Unlike `rem` and `%`, the result
 /// never takes the sign of `x`.
-public func wrap<Number T>(T x, lo, hi) T {
+public func (T x) wrap<Number T>(T lo, T hi) T {
 	match type x {
 		float, float32, float64 => {
 			T span = hi - lo;
 			T d = x - lo;
-			return lo + (d - floor(d / span) * span);
+			return lo + (d - (d / span).floor() * span);
 		}
 		_ => return lo + mod(x - lo, hi - lo);
 	}
 }
 
 /// Returns a value that goes up from 0 to `length` and back down as `t` grows, over
-/// and over: `pingPong(1.5, 1.0)` is 0.5.
-public func pingPong<Float T>(T t, length) T {
-	T m = wrap(t, 0, length * 2);
-	return length - abs(m - length);
+/// and over: `1.5.pingPong(1.0)` is 0.5.
+public func (T t) pingPong<Float T>(T length) T {
+	T m = t.wrap(0, length * 2);
+	return length - (m - length).abs();
 }
 
 /// Returns `current` moved toward `target` by at most `maxDelta`, and `target`
 /// itself when it is within `maxDelta`. It does not go past `target`, for a speed
 /// times the time of a frame.
-public func moveTowards<Float T>(T current, target, maxDelta) T {
+public func (T current) moveTowards<Float T>(T target, T maxDelta) T {
 	T delta = target - current;
-	if abs(delta) <= maxDelta => return target;
+	if delta.abs() <= maxDelta => return target;
 	return if delta > 0 => current + maxDelta : current - maxDelta;
 }
 
 /// Converts an angle from degrees to radians.
-public inline func radians<Float T>(T deg) T => T(float(deg) * DEG_TO_RAD);
+public inline func (T deg) radians<Float T>() T => T(float(deg) * DEG_TO_RAD);
 
 /// Converts an angle from radians to degrees.
-public inline func degrees<Float T>(T rad) T => T(float(rad) * RAD_TO_DEG);
+public inline func (T rad) degrees<Float T>() T => T(float(rad) * RAD_TO_DEG);
 
 /// Brings the angle `a`, in radians, into the range from `-PI` up to but not
 /// including `PI`.
-public inline func wrapAngle<Float T>(T a) T => wrap(a, T(-PI), T(PI));
+public inline func (T a) wrapAngle<Float T>() T => a.wrap(T(-PI), T(PI));
 
 /// Returns the shortest way round from the angle `a` to the angle `b`, in radians
 /// and with a sign: positive when `b` is counterclockwise from `a`.
-public inline func angleDelta<Float T>(T a, b) T => wrapAngle(b - a);
+public inline func (T a) angleDelta<Float T>(T b) T => (b - a).wrapAngle();
 
 /// Returns the angle that is `t` of the way from `a` to `b` by the shortest way
 /// round, so it does not go the long way past `PI`.
-public inline func lerpAngle<Float T>(T a, b, t) T => a + angleDelta(a, b) * t;
+public inline func (T a) lerpAngle<Float T>(T b, T t) T => a + a.angleDelta(b) * t;
 
 /// Reports whether `a` and `b` are close: their difference is at most `absTol`, or
 /// at most `relTol` times the larger of their sizes. Equal values, infinities of the
 /// same sign included, are always close, and NaN is never close to anything.
-public func isClose<Float T>(T a, b, absTol, relTol) bool {
+public func (T a) isClose<Float T>(T b, T absTol, T relTol) bool {
 	if a == b => return true;
-	if isInf(a, 0) || isInf(b, 0) => return false;
-	return abs(a - b) <= max(absTol, relTol * max(abs(a), abs(b)));
+	if a.isInf(0) || b.isInf(0) => return false;
+	return (a - b).abs() <= max(absTol, relTol * max(a.abs(), b.abs()));
 }
 
 /// Moves `a` toward `b` the way something that slows down as it arrives does, over
 /// `dt` of time: after a time of `1 / decay` it has gone about two thirds of the
 /// way. Unlike a `lerp` with a fixed `t`, the result does not depend on the frame
-/// rate: `expDecay(expDecay(a, b, d, 1), b, d, 1)` equals `expDecay(a, b, d, 2)`.
+/// rate: `a.expDecay(b, d, 1).expDecay(b, d, 1)` equals `a.expDecay(b, d, 2)`.
 /// With a `decay` of 0 or a `dt` of 0 it gives `a`.
-public inline func expDecay<Float T>(T a, b, decay, dt) T => b + (a - b) * exp(-decay * dt);
+public inline func (T a) expDecay<Float T>(T b, T decay, T dt) T => b + (a - b) * (-decay * dt).exp();

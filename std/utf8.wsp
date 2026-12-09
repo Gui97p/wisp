@@ -21,11 +21,11 @@ public const {
 
 /// Reports whether `b` can be the first byte of a character: every byte except
 /// the ones that continue one (`10xxxxxx`).
-public inline func isStart(byte b) bool => (b & 0xC0) != 0x80;
+public inline func (byte b) isStart() bool => (b & 0xC0) != 0x80;
 /// Reports whether `i` is between two characters of `s`, where it can be cut
 /// without breaking one. 0 and `len(s)` are boundaries. `i` must be from 0 to
 /// `len(s)`.
-public inline func isBoundary(string s, int i) bool => i in (0, len(s)) || isStart(s[i]);
+public inline func (string s) isBoundary(int i) bool => i in (0, len(s)) || s[i].isStart();
 /// Reports whether `n` is the number of a character: from 0 to 0x10FFFF and not
 /// from 0xD800 to 0xDFFF, which Unicode keeps for something else.
 public inline func validChar(int n) bool => n in 0..=0x10FFFF && n !in 0xD800..=0xDFFF;
@@ -34,9 +34,9 @@ public inline func validChar(int n) bool => n in 0..=0x10FFFF && n !in 0xD800..=
 public inline func fromInt(int n) ?char => if validChar(n) => char(n) : null;
 /// Gives the value of `c` when it is a digit from `'0'` to `'9'`, and null for
 /// anything else.
-public inline func digit(char c) ?int => if int(c) in '0'..='9' => int(c) - '0' : null;
+public inline func (char c) digit() ?int => if int(c) in '0'..='9' => int(c) - '0' : null;
 /// Returns how many bytes `c` takes in UTF-8, from 1 to 4.
-public inline func width(char c) int => match int(c) {
+public inline func (char c) width() int => match int(c) {
 	..0x80 => 1;
 	..0x800 => 2;
 	..0x10000 => 3;
@@ -54,7 +54,7 @@ public inline func invalid(char c, int size) bool => c == REPLACEMENT && size ==
 /// a real U+FFFD has a size of 3. Past the end it gives `REPLACEMENT` with a size
 /// of 0. Sequences that are too long for the number they hold, the surrogates and
 /// numbers above 0x10FFFF are not valid.
-public func decode(string s, int i) (char c = REPLACEMENT, int size = 1) {
+public func (string s) decode(int i) (char c = REPLACEMENT, int size = 1) {
 	if i >= len(s) => return _, 0;
 	byte b = s[i];
 	if b < 0x80 => return char(b), _;
@@ -74,7 +74,7 @@ public func decode(string s, int i) (char c = REPLACEMENT, int size = 1) {
 		v = v << 6 | (b & 0x3F);
 	}
 
-	if !validChar(v) || width(char(v)) != n => return;
+	if !validChar(v) || char(v).width() != n => return;
 	return char(v), n;
 }
 
@@ -82,18 +82,18 @@ public func decode(string s, int i) (char c = REPLACEMENT, int size = 1) {
 /// bytes it takes, so it starts at `i - size`. A byte that does not end a valid
 /// character gives `REPLACEMENT` with a size of 1. At 0 it gives `REPLACEMENT`
 /// with a size of 0.
-public func decodeLast(string s, int i) (char c = REPLACEMENT, int size) {
+public func (string s) decodeLast(int i) (char c = REPLACEMENT, int size) {
 	if i <= 0 => return;
 	int k = i - 1;
-	loop k > 0 && !isStart(s[k]) && i - k - 1 < 3 => k--;
-	c, size = decode(s, k);
+	loop k > 0 && !s[k].isStart() && i - k - 1 < 3 => k--;
+	c, size = s.decode(k);
 	if k + size != i => return REPLACEMENT, 1;
 }
 
 /// Writes `c` as UTF-8 at the start of `dst` and returns how many bytes it took,
-/// which is `width(c)`. Fails with `NoSpace` when `dst` is too short. A `c` that
+/// which is `c.width()`. Fails with `NoSpace` when `dst` is too short. A `c` that
 /// is not a character, made by `char(n)` with a bad `n`, stops the program.
-public func encode([]byte dst, char c) !int w = width(c) {
+public func ([]byte dst) encode(char c) !int w = c.width() {
 	if !validChar(int(c)) => panic("invalid char");
 	if len(dst) < w => fail error(errors.Kind.NoSpace, "output buffer too small");
 	if w == 1 {
@@ -112,12 +112,12 @@ public func encode([]byte dst, char c) !int w = width(c) {
 }
 
 /// Reports whether all of `s` is valid UTF-8.
-public inline func valid(string s) bool => validPrefix(s) == len(s);
+public inline func (string s) valid() bool => s.validPrefix() == len(s);
 /// Returns how many bytes at the start of `s` are valid UTF-8: the offset of the
 /// first byte that is not part of a character, or `len(s)` when there is none.
-public func validPrefix(string s) int i {
+public func (string s) validPrefix() int i {
 	loop i < len(s) {
-		let c, size = decode(s, i);
+		let c, size = s.decode(i);
 		if invalid(c, size) => return;
 		i += size;
 	}
@@ -125,15 +125,15 @@ public func validPrefix(string s) int i {
 
 /// Returns how many characters `s` has, counting each byte that is not part of a
 /// character as one, as `chars` gives it.
-public func count(string s) int n {
+public func (string s) count() int n {
 	int i; loop i < len(s) {
-		let c, size = decode(s, i);
+		let _, size = s.decode(i);
 		n++;
 		i += size;
 	}
 }
 
-/// The characters of a string, one at a time. `for c in utf8.chars(s)` walks them.
+/// The characters of a string, one at a time. `for c in s.chars()` walks them.
 public struct Chars implements Iterator<char> {
 	string s;
 	int at;
@@ -143,13 +143,13 @@ public struct Chars implements Iterator<char> {
 /// character gives `REPLACEMENT`.
 public func (*Chars c) next() ?char {
 	if c.at >= len(c.s) => return null;
-	let ch, size = decode(c.s, c.at);
+	let ch, size = c.s.decode(c.at);
 	c.at += size;
 	return ch;
 }
 
 /// The characters of a string with the offset where each one starts.
-/// `for item in utf8.charIndices(s)` walks them.
+/// `for item in s.charIndices()` walks them.
 public struct CharIndices implements Iterator<Item> {
 	string s;
 	int at;
@@ -167,12 +167,12 @@ public struct Item {
 /// Gives the next character and where it starts, or null after the last.
 public func (*CharIndices c) next() ?Item {
 	if c.at >= len(c.s) => return null;
-	let ch, size = decode(c.s, c.at);
+	let ch, size = c.s.decode(c.at);
 	defer c.at += size;
 	return .{at: c.at, c: ch, size};
 }
 
 /// The characters of `s`. It does not copy anything.
-public inline func chars(string s) Chars => .{s};
+public inline func (string s) chars() Chars => .{s};
 /// The characters of `s` with the offset where each one starts.
-public inline func charIndices(string s) CharIndices => .{s};
+public inline func (string s) charIndices() CharIndices => .{s};

@@ -20,9 +20,9 @@ const {
 	G = 3.57142857142857150787e-01;
 }
 
-/// Returns the cube root of `x`. Unlike `pow(x, 1.0 / 3.0)` it accepts negative
+/// Returns the cube root of `x`. Unlike `x.pow(1.0 / 3.0)` it accepts negative
 /// `x` and keeps its sign. Zero, infinities and NaN are returned unchanged.
-public inline func cbrt<Float T>(T x) T => T(cbrtCore(float(x)));
+public inline func (T x) cbrt<Float T>() T => T(cbrtCore(float(x)));
 
 func cbrtCore(float x) float {
 	uint uhx = highWord(x);

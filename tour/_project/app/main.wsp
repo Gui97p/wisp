@@ -2,5 +2,5 @@ import "std/fmt";
 import "core";
 
 func main() {
-	fmt.println("app {} on {}", core.version(), core.platform());
+	fmt.println("app {core.version()} on {core.platform()}");
 }

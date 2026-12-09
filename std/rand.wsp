@@ -36,14 +36,14 @@ public func (*Generator r) seed(uint seed) {
 /// Returns the next 64 random bits. Every method below is made from this one.
 public func (*Generator r) next() uint {
 	if !r.ready => r.seed(uint(time.now()) ^ (uint(time.ticks()) *% 0x9E3779B97F4A7C15) ^ uint(r));
-	uint result = bits.rotateLeft(r.state[1] *% 5, 7) *% 9;
+	uint result = (r.state[1] *% 5).rotateLeft(7) *% 9;
 	uint t = r.state[1] << 17;
 	r.state[2] = r.state[2] ^ r.state[0];
 	r.state[3] = r.state[3] ^ r.state[1];
 	r.state[1] = r.state[1] ^ r.state[2];
 	r.state[0] = r.state[0] ^ r.state[3];
 	r.state[2] = r.state[2] ^ t;
-	r.state[3] = bits.rotateLeft(r.state[3], 45);
+	r.state[3] = r.state[3].rotateLeft(45);
 	return result;
 }
 

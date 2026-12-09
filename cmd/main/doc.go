@@ -9,6 +9,7 @@ import (
 	"github.com/Gui97p/wisp/internal/analyser"
 	"github.com/Gui97p/wisp/internal/ast"
 	"github.com/Gui97p/wisp/internal/lsp"
+	"github.com/Gui97p/wisp/internal/modanalysis"
 	"github.com/Gui97p/wisp/internal/module"
 	"github.com/spf13/cobra"
 )
@@ -53,47 +54,18 @@ func runDoc(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	var program *ast.Program
-	var exports map[string]*analyser.Symbol
-	moduleDoc := ""
-	known := map[string]*analyser.ModuleInfo{}
-
-	for _, mod := range modules {
-		if len(mod.Parts) > 0 {
-			analyser.LinkPackage(known, mod.Path, mod.Parts)
-		}
+	analysed, err := modanalysis.Analyse(modules)
+	if err != nil {
+		return err
 	}
-
-	for _, group := range module.Groups(modules) {
-		paths := make([]string, len(group))
-		analysers := make([]*analyser.Analyser, len(group))
-		merges := make([]*ast.Program, len(group))
-		for i, mod := range group {
-			if mod.ParseError != nil {
-				return fmt.Errorf("%s has syntax errors: run `wisp check`", mod.ParseError.Path)
-			}
-			paths[i] = mod.Path
-		}
-		analyser.PendingExports(known, paths)
-
-		for i, mod := range group {
-			merged, declFiles := mod.Merge()
-			a := analyser.NewAnalyser(merged, known, declFiles, mod.Path)
-			a.SetImportErrors(mod.ImportErrors)
-			a.SetPackageParts(mod.Parts)
-			analysers[i], merges[i] = a, merged
-		}
-		analyser.AnalyzeGroup(analysers)
-
-		for i, mod := range group {
-			analyser.SetExports(known, mod.Path, analysers[i].Exports())
-			for _, f := range mod.FilePaths {
-				if f == files[0] {
-					program, exports = merges[i], known[mod.Path].Exports
-					moduleDoc = mod.Doc()
-				}
-			}
-		}
+	var program *ast.Program
+	var exports, extensions map[string]*analyser.Symbol
+	moduleDoc := ""
+	if mod, found := analysed.Of(files[0]); found {
+		program = analysed.Programs[mod.Path]
+		exports = analysed.Info[mod.Path].Exports
+		extensions = analysed.Info[mod.Path].Extensions
+		moduleDoc = mod.Doc()
 	}
 
 	if exports == nil {
@@ -109,7 +81,15 @@ func runDoc(cmd *cobra.Command, args []string) error {
 	if len(args) == 2 {
 		sym, ok := exports[args[1]]
 		if !ok {
-			return fmt.Errorf("module %q does not make %q public", args[0], args[1])
+			shown := false
+			for _, ext := range extensions {
+				shown = shown || ext.Ext.Name == args[1]
+			}
+			if !shown {
+				return fmt.Errorf("module %q does not make %q public", args[0], args[1])
+			}
+			printExtensions(extensions, args[1])
+			return nil
 		}
 		printSymbol(args[1], sym, program)
 		return nil
@@ -125,7 +105,28 @@ func runDoc(cmd *cobra.Command, args []string) error {
 		}
 		printSymbol(name, exports[name], program)
 	}
+	printExtensions(extensions, "")
 	return nil
+}
+
+func printExtensions(extensions map[string]*analyser.Symbol, only string) {
+	list := make([]*analyser.Symbol, 0, len(extensions))
+	for _, sym := range extensions {
+		if sym.Generic != nil && sym.Generic.Func != nil && (only == "" || sym.Ext.Name == only) {
+			list = append(list, sym)
+		}
+	}
+	sort.Slice(list, func(i, j int) bool {
+		if list[i].Ext.Name != list[j].Ext.Name {
+			return list[i].Ext.Name < list[j].Ext.Name
+		}
+		return list[i].Ext.Receiver < list[j].Ext.Receiver
+	})
+	for _, sym := range list {
+		fmt.Println()
+		fmt.Println(analyser.ExtensionText(sym.Generic.Func))
+		printDoc(sym.Doc, "    ")
+	}
 }
 
 func printSymbol(name string, sym *analyser.Symbol, program *ast.Program) {

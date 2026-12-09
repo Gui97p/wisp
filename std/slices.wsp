@@ -10,10 +10,10 @@ import "std/mem";
 /// The elements are compared with ==: numbers, strings, enums, pointers, and
 /// structs that have an eq method.
 #must_use
-public func indexOf<Comparable T>([]T items, T want) ?int _ => for i, item in items => if item == want => return i;
+public func ([]T items) indexOf<Comparable T>(T want) ?int _ => for i, item in items => if item == want => return i;
 
 /// Whether some element is equal to `want`.
-public inline func contains<Comparable T>([]T items, T want) bool => (indexOf(items, want) ?? -1) >= 0;
+public inline func ([]T items) contains<Comparable T>(T want) bool => (items.indexOf(want) ?? -1) >= 0;
 
 func siftDown<Orderable T>([]T items, int start, int end) {
 	int root = start;
@@ -30,7 +30,7 @@ func siftDown<Orderable T>([]T items, int start, int end) {
 /// Puts the elements in ascending order, in place. The elements are compared
 /// with <: numbers, strings, and structs that have a less method. Equal elements
 /// can end up in any order, and the time is n log n whatever the input.
-public func sort<Orderable T>([]T items) {
+public func ([]T items) sort<Orderable T>() {
 	int n = len(items);
 	if n < 2 => return;
 
@@ -42,7 +42,7 @@ public func sort<Orderable T>([]T items) {
 }
 
 /// Reverses the order of the elements, in place.
-public func reverse<T>([]T items) {
+public func ([]T items) reverse<T>() {
 	int n = len(items);
 	if n < 2 => return;
 	for i in 0..n / 2 {
@@ -51,11 +51,11 @@ public func reverse<T>([]T items) {
 }
 
 /// Sets every element to `item`.
-public func fill<T>([]T items, T item) => for k in &items => k@ = item;
+public func ([]T items) fill<T>(T item) => for k in &items => k@ = item;
 
 /// Copies elements from `src` into `dst` and gives how many were copied: the
 /// smaller of the two lengths. The slices should not overlap.
-public func copy<T>([]T dst, src) int {
+public func ([]T dst) copy<T>([]T src) int {
 	if len(dst) == 0 || len(src) == 0 => return 0;
 	int count = math.min(len(dst), len(src));
 	for i in 0..count => dst[i] = src[i];
@@ -64,11 +64,11 @@ public func copy<T>([]T dst, src) int {
 
 /// Returns a copy of `src` in a new slice made with `a`. The caller owns it and
 /// gives it back with `mem.free(a, copy)`. Fails with the error of `a`.
-public func clone<mem.Allocator A, T>(A a, []T src) ![]T dst = a.makeDirty<T>(len(src)) ! { copy(dst, src); }
+public func ([]T src) clone<mem.Allocator A, T>(A a) ![]T dst = a.makeDirty<T>(len(src)) ! { dst.copy(src); }
 
 /// Whether the two slices have the same length and equal elements, compared
 /// with ==.
-public func equal<Comparable T>([]T a, b) bool _ = true {
+public func ([]T a) equal<Comparable T>([]T b) bool _ = true {
 	if len(a) != len(b) => return false;
 	for i in 0..len(a) => if a[i] != b[i] => return false;
 }
@@ -76,7 +76,7 @@ public func equal<Comparable T>([]T a, b) bool _ = true {
 /// The position of an element equal to `want` in a slice that is already in
 /// ascending order (see `sort`), or null when there is none. With several equal
 /// elements it can be any of them. The elements are compared with <.
-public func binarySearch<Orderable T>([]T sorted, T want) ?int _ {
+public func ([]T sorted) binarySearch<Orderable T>(T want) ?int _ {
 	int low = 0;
 	int high = len(sorted) - 1;
 	loop low <= high {
@@ -91,7 +91,7 @@ public func binarySearch<Orderable T>([]T sorted, T want) ?int _ {
 
 /// The smallest element, or null when the slice is empty. The elements are
 /// compared with <.
-public func min<Orderable T>([]T items) ?T {
+public func ([]T items) min<Orderable T>() ?T {
 	if len(items) == 0 => return null;
 	T m = items[0];
 	for v in items[1..] => if v < m => m = v;
@@ -100,7 +100,7 @@ public func min<Orderable T>([]T items) ?T {
 
 /// The largest element, or null when the slice is empty. The elements are
 /// compared with <.
-public func max<Orderable T>([]T items) ?T {
+public func ([]T items) max<Orderable T>() ?T {
 	if len(items) == 0 => return null;
 	T m = items[0];
 	for v in items[1..] => if v > m => m = v;
@@ -109,6 +109,6 @@ public func max<Orderable T>([]T items) ?T {
 
 /// Reports whether the items are in ascending order, that is, no item is less
 /// than the one before it. An empty slice and a slice of one item are sorted.
-public func isSorted<Orderable T>([]T items) bool _ = true {
+public func ([]T items) isSorted<Orderable T>() bool _ = true {
 	for i in 1..len(items) => if items[i - 1] > items[i] => return false;
 }

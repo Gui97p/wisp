@@ -14,7 +14,7 @@ func main() {
 		items[i] = int(x >> 44);
 	}
 
-	slices.sort(items);
+	items.sort();
 
 	int ordered = 0;
 	int checksum = 0;
@@ -26,7 +26,7 @@ func main() {
 	}
 	int found = 0;
 	for i in 0..COUNT / 10 {
-		if (slices.binarySearch(items, items[i * 10]) ?? -1) >= 0 {
+		if (items.binarySearch(items[i * 10]) ?? -1) >= 0 {
 			found++;
 		}
 	}

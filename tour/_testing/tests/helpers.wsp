@@ -28,7 +28,7 @@ func equal() ! {
 
 #test("expectEqualStrings and expectEqualSlices compare what they hold")
 func contents() ! {
-	testing.expectEqualStrings("wisp", strings.trimSpace("  wisp "))!;
+	testing.expectEqualStrings("wisp", "  wisp ".trimSpace())!;
 	[3]int want = [3]int{1, 2, 3};
 	[3]int got = [3]int{1, 2, 3};
 	testing.expectEqualSlices([]int(want), []int(got))!;
@@ -67,7 +67,7 @@ func errorsSeen() ! {
 
 #test("the allocator of a test reports memory that was not freed")
 func allocation() ! {
-	[]int items = mem.make<int>(testing.allocator(), 8)!;
+	[]int items = testing.allocator().make<int>(8)!;
 	items[0] = 1;
 	testing.expectEqual(1, items[0])!;
 	mem.free(testing.allocator(), items);

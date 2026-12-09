@@ -1,3 +1,3 @@
 #target linux
 
-internal func name() string => "linux";
+internal inline func name() string => "linux";

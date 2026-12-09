@@ -46,7 +46,7 @@ const string HEX = "0123456789abcdef";
 func hex4(string s, int at) ?int v = 0 {
 	if at + 4 > len(s) => return null;
 	for k in 0..4 {
-		int d = strings.digitValue(s[at + k], 16) ?? return null;
+		int d = s[at + k].digitValue(16) ?? return null;
 		v = v? * 16 + d;
 	}
 }
@@ -101,7 +101,7 @@ public func unescape(io.Writer w, string raw) ! {
 }
 
 func escape(io.Writer w, string s) ! {
-	if !utf8.valid(s) => fail error(Kind.Encoding, "invalid UTF-8 in string");
+	if !s.valid() => fail error(Kind.Encoding, "invalid UTF-8 in string");
 	int start;
 	for i in 0..len(s) {
 		byte c = s[i];

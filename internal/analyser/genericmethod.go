@@ -149,7 +149,10 @@ func (a *Analyser) callGenericMethod(expr *ast.CallExpr, member *ast.MemberExpr,
 		expr.Plain = append([]ast.Expression{}, expr.Args...)
 	}
 	expr.Args = append([]ast.Expression{receiver}, expr.Args...)
-	return a.callGeneric(expr, ft.GenericMethod.Type, explicit)
+	a.keepChecked(member.Object, objType)
+	returns := a.callGeneric(expr, ft.GenericMethod.Type, explicit)
+	delete(a.reuse, member.Object)
+	return returns
 }
 
 func argumentCount(fixed int, variadic bool) string {

@@ -34,7 +34,7 @@ public inline func scanner(string src, Options opt) Scanner s = .{
 	src,
 	opt,
 	line: 1,
-	valid: utf8.valid(src),
+	valid: src.valid(),
 } {
 	s.idx = if s.hasBOM() => 2 : -1;
 	s.advance();
@@ -74,7 +74,7 @@ func (*Scanner s) read<T>(*T out, mem.Allocator a, int depth) ! => {
 			return;
 		} else if (?Token.String)(t) |str| {
 			if s.quoted {
-				out@ = conv.parseInt<T>(str.raw, 10)!;
+				out@ = str.raw.parseInt<T>(10)!;
 				return;
 			}
 		}
@@ -90,7 +90,7 @@ func (*Scanner s) read<T>(*T out, mem.Allocator a, int depth) ! => {
 			return;
 		} else if (?Token.String)(t) |str| {
 			if s.quoted {
-				out@ = conv.parseInt<T>(str.raw, 10)!;
+				out@ = str.raw.parseInt<T>(10)!;
 				return;
 			}
 		}
@@ -105,7 +105,7 @@ func (*Scanner s) read<T>(*T out, mem.Allocator a, int depth) ! => {
 			return;
 		} else if (?Token.String)(t) |str| {
 			if s.quoted {
-				out@ = conv.parseFloat<T>(str.raw)!;
+				out@ = str.raw.parseFloat<T>()!;
 				return;
 			}
 		}
@@ -272,7 +272,7 @@ public func (*Scanner s) next() !Token t {
 	if !s.valid => fail error(Kind.Encoding, "invalid json source");
 	defer! |e| e = errors.annotate(e, "{s.line}:{s.col}: {e.message}");
 	s.commas = 0;
-	loop strings.isSpace(s.ch) || s.ch == ',' {
+	loop s.ch.isSpace() || s.ch == ',' {
 		if s.ch == ',' => s.commas++;
 		s.advance();
 	}
@@ -293,7 +293,7 @@ public func (*Scanner s) next() !Token t {
 					if s.ch == 'u' {
 						for 4 {
 							s.advance();
-							if !strings.isHex(s.ch) => fail error(Kind.Encoding, "invalid \\u escape");
+							if !s.ch.isHex() => fail error(Kind.Encoding, "invalid \\u escape");
 						}
 					} else if s.ch !in ('"', '\\', '/', 'b', 'f', 'n', 'r', 't') => fail error(Kind.Encoding, "invalid escape character");
 				}
@@ -302,7 +302,7 @@ public func (*Scanner s) next() !Token t {
 			}
 			string raw = s.src[start..s.idx];
 			int off = 1;
-			loop strings.isSpace(s.index(off)) => off++;
+			loop s.index(off).isSpace() => off++;
 			if s.index(off) == ':' {
 				for off => s.advance();
 				yield .Key{raw};
@@ -310,9 +310,9 @@ public func (*Scanner s) next() !Token t {
 			yield .String{raw};
 		};
 		_ => match {
-			strings.isAlpha(s.ch) => {
+			s.ch.isAlpha() => {
 				int start = s.idx;
-				loop strings.isAlphaNumeric(s.advance()) {}
+				loop s.advance().isAlphaNumeric() {}
 				string value = s.src[start..s.idx];
 				return match value {
 					"true", "false" => .Bool{b: value == "true"};
@@ -320,30 +320,30 @@ public func (*Scanner s) next() !Token t {
 					_ => fail errors.kindf(Kind.Encoding, "invalid literal '{value}'");
 				};
 			};
-			strings.isDigit(s.ch), s.ch == '-' => {
+			s.ch.isDigit(), s.ch == '-' => {
 				int start = s.idx;
-				loop strings.isDigit(s.advance()) {}
+				loop s.advance().isDigit() {}
 				bool isFloat;
 				each {
 					s.ch == '.' => {
 						s.advance();
 						isFloat = true;
-						if !strings.isDigit(s.ch) => fail error(Kind.Syntax, "number has no digits after the point");
-						loop strings.isDigit(s.ch) => s.advance();
+						if !s.ch.isDigit() => fail error(Kind.Syntax, "number has no digits after the point");
+						loop s.ch.isDigit() => s.advance();
 					}
 					s.ch in ('e', 'E') => {
 						isFloat = true;
 						s.advance();
 						if s.ch in ('+', '-') => s.advance();
-						if !strings.isDigit(s.ch) => fail error(Kind.Syntax, "exponent has no digits");
-						loop strings.isDigit(s.ch) => s.advance();
+						if !s.ch.isDigit() => fail error(Kind.Syntax, "exponent has no digits");
+						loop s.ch.isDigit() => s.advance();
 					}
 				}
 				string value = s.src[start..s.idx];
-				if isFloat => return .Float{f: conv.parseFloat<float>(value) ?? fail error(Kind.Encoding, "invalid number")};
-				let n, e = conv.atoi(value);
+				if isFloat => return .Float{f: value.parseFloat<float>() ?? fail error(Kind.Encoding, "invalid number")};
+				let n, e = value.atoi();
 				if e == null => return .Int{i: n};
-				return .Uint{u: conv.parseInt<uint>(value, 10)!};
+				return .Uint{u: value.parseInt<uint>(10)!};
 			};
 			_ => fail errors.kindf(Kind.Encoding, "unexpected character '{s.ch:c}'");
 		};

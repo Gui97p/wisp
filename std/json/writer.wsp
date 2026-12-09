@@ -127,7 +127,7 @@ public inline func (*Writer w) integer<math.Integer T>(T i) ! {
 	if w.quoted => w.w.writeByte('"')!;
 }
 public inline func (*Writer w) number(float f) ! {
-	if math.isNaN(f) || math.isInf(f, 0) => fail error(Kind.Range, "invalid float value");
+	if f.isNaN() || f.isInf(0) => fail error(Kind.Range, "invalid float value");
 	w.begin()!;
 	if w.quoted => w.w.writeByte('"')!;
 	conv.writeFloat(w.w, f)!;

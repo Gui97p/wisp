@@ -18,20 +18,20 @@ import "std/strings";
 //
 // Reading takes a `string`. `parseInt` takes a base from 2 to 36, and it reads
 // any integer type: the type comes from the variable that receives the number,
-// as in `int8 small = conv.parseInt("100", 10)!!;`, and a value that does not fit
+// as in `int8 small = "100".parseInt(10)!!;`, and a value that does not fit
 // the type is `Overflow`. Where nothing says the type, write it:
-// `conv.parseInt<uint>(text, 10)`. `atoi` is the base 10 form for an `int`.
+// `text.parseInt<uint>(10)`. `atoi` is the base 10 form for an `int`.
 
 func integers() {
-	int plain = conv.atoi("1234")!!;  // 1234
-	int hex = conv.parseInt("ff", 16)!!;  // 255
-	int binary = conv.parseInt("-101", 2)!!;  // -5
-	int8 small = conv.parseInt("-100", 10)!!;  // -100
-	let _, wide = conv.parseInt<int8>("300", 10);
+	int plain = "1234".atoi()!!;  // 1234
+	int hex = "ff".parseInt(16)!!;  // 255
+	int binary = "-101".parseInt(2)!!;  // -5
+	int8 small = "-100".parseInt(10)!!;  // -100
+	let _, wide = "300".parseInt<int8>(10);
 	bool doesNotFit = wide == errors.Kind.Overflow;  // true
 
-	let _, notNumber = conv.atoi("12x");
-	let _, tooBig = conv.atoi("99999999999999999999");
+	let _, notNumber = "12x".atoi();
+	let _, tooBig = "99999999999999999999".atoi();
 	bool invalid = notNumber == errors.Kind.Invalid;  // true
 	bool overflow = tooBig == errors.Kind.Overflow;  // true
 }
@@ -43,19 +43,19 @@ func integers() {
 // `parseFloat` reads a decimal number with a point and an exponent, or `inf` and
 // `nan`. The result is the float nearest to the text, so what a float prints as
 // reads back as the same number. Like `parseInt`, it takes its type from the
-// variable (`float32 f = conv.parseFloat(text)!!;`), or from a default after
+// variable (`float32 f = text.parseFloat()!!;`), or from a default after
 // `??`, or from `<float>` when nothing else says it.
 
 func floats() {
-	float tenth = conv.parseFloat("0.1")!!;  // 0.1
-	float thousands = conv.parseFloat("-2.5e3")!!;  // -2500
-	float tiny = conv.parseFloat("1e-7")!!;  // 1e-07
-	float infinite = conv.parseFloat("inf")!!;  // inf
-	float32 single = conv.parseFloat("0.1")!!;  // 0.1
-	float fallback = conv.parseFloat("oops") ?? 1.5;  // 1.5
+	float tenth = "0.1".parseFloat()!!;  // 0.1
+	float thousands = "-2.5e3".parseFloat()!!;  // -2500
+	float tiny = "1e-7".parseFloat()!!;  // 1e-07
+	float infinite = "inf".parseFloat()!!;  // inf
+	float32 single = "0.1".parseFloat()!!;  // 0.1
+	float fallback = "oops".parseFloat() ?? 1.5;  // 1.5
 
-	let _, hexFloat = conv.parseFloat<float>("0x10");
-	let _, huge = conv.parseFloat<float>("1e309");
+	let _, hexFloat = "0x10".parseFloat<float>();
+	let _, huge = "1e309".parseFloat<float>();
 	bool notAFloat = hexFloat == errors.Kind.Invalid;  // true
 	bool tooLarge = huge == errors.Kind.Overflow;  // true
 }
@@ -73,11 +73,11 @@ func text() {
 	mem.Arena arena;
 	defer arena.release();
 
-	string negative = conv.itoa(&arena, -42)!!;  // "-42"
-	string hex = conv.formatIntUpper(&arena, 255, 16)!!;  // "FF"
-	string binary = conv.formatInt(&arena, 10, 2)!!;  // "1010"
-	string fixed = conv.formatFixed(&arena, 3.14159, 2)!!;  // "3.14"
-	string scientific = conv.formatExp(&arena, 1500.0, 1, false)!!;  // "1.5e+03"
+	string negative = (-42).itoa(&arena)!!;  // "-42"
+	string hex = 255.formatIntUpper(&arena, 16)!!;  // "FF"
+	string binary = 10.formatInt(&arena, 2)!!;  // "1010"
+	string fixed = 3.14159.formatFixed(&arena, 2)!!;  // "3.14"
+	string scientific = 1500.0.formatExp(&arena, 1, false)!!;  // "1.5e+03"
 }
 
 // ---------------------------------------------------------------------------

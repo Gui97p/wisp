@@ -95,20 +95,20 @@ public func writeIntUpper<math.Integer T>(io.Writer w, T n, int base) !int {
 /// `writeInt` does. The caller owns the string and gives it back with
 /// `mem.free(a, text)`. Fails with `Invalid` when `base` is out of range, and with
 /// the error of `a`.
-public func formatInt<math.Integer T>(mem.Allocator a, T n, int base) !string {
+public func (T n) formatInt<math.Integer T>(mem.Allocator a, int base) !string {
 	[MaxDigits]byte buf;
-	return strings.clone(a, integerText(buf, n, base, false)!)!;
+	return (integerText(buf, n, base, false)!).clone(a)!;
 }
 
 /// Same as `formatInt` but with uppercase letters
-public func formatIntUpper<math.Integer T>(mem.Allocator a, T n, int base) !string {
+public func (T n) formatIntUpper<math.Integer T>(mem.Allocator a, int base) !string {
 	[MaxDigits]byte buf;
-	return strings.clone(a, integerText(buf, n, base, true)!)!;
+	return (integerText(buf, n, base, true)!).clone(a)!;
 }
 
 /// Returns `n` in base 10 as a new string made with `a`. Same as
-/// `formatInt(a, n, 10, false)`.
-public inline func itoa<math.Integer T>(mem.Allocator a, T n) !string => formatInt(a, n, 10)!;
+/// `n.formatInt(a, 10, false)`.
+public inline func (T n) itoa<math.Integer T>(mem.Allocator a) !string => n.formatInt(a, 10)!;
 
 func digitValue(byte c) ?int _ {
 	if c >= '0' && c <= '9' => return c - '0';
@@ -150,17 +150,17 @@ func parseSigned(string s, int base) !int {
 	return int(mag);
 }
 
-/// Parses `s` as a base 10 `int`. Same as `parseInt(s, 10)`.
+/// Parses `s` as a base 10 `int`. Same as `s.parseInt(10)`.
 
 /// Parses `s` as a number of the integer type `T` in `base` (2 to 36), with an
 /// optional leading `+` or `-` for a signed `T`. Letters of either case are digits
 /// above 9. No prefix, underscore or white space is accepted. Fails with `Invalid`
 /// for an empty string, a bad base or a byte that is not a digit of `base`, and
 /// with `Overflow` when the value does not fit in `T`. The type comes from the
-/// variable that receives it, as in `int8 n = parseInt(s, 10)!`, or is written, as
-/// in `parseInt<uint>(s, 10)`.
+/// variable that receives it, as in `int8 n = s.parseInt(10)!`, or is written, as
+/// in `s.parseInt<uint>(10)`.
 #must_use
-public func parseInt<math.Integer T>(string s, int base) !T {
+public func (string s) parseInt<math.Integer T>(int base) !T {
 	match type T {
 		signed => {
 			int v = parseSigned(s, base)!;
@@ -177,4 +177,4 @@ public func parseInt<math.Integer T>(string s, int base) !T {
 	}
 }
 
-public inline func atoi(string s) !int => parseInt(s, 10)!;
+public inline func (string s) atoi() !int => s.parseInt<int>(10)!;

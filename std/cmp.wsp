@@ -13,12 +13,11 @@ public enum Ordering int8 {
 
 /// Compares `a` and `b`, which can be of any `Orderable` type: numbers,
 /// strings, and structs that have a `less` method.
-public inline func compare<Orderable T>(T a, b) Ordering => if a < b => .Less : if a > b => .Greater : .Equal;
+public inline func (T a) compare<Orderable T>(T b) Ordering => if a < b => .Less : if a > b => .Greater : .Equal;
 /// Returns the opposite order: `Less` becomes `Greater`, and `Equal` stays.
 public inline func (Ordering o) reverse() Ordering => Ordering(-int(o));
 /// Returns `o`, or `other` when `o` is `Equal`. It compares by a second key
-/// when the first ties: `cmp.compare(a.age, b.age).then(cmp.compare(a.name,
-/// b.name))`.
+/// when the first ties: `a.age.compare(b.age).then(a.name.compare(/// b.name))`.
 public inline func (Ordering o) then(Ordering other) Ordering => if o == .Equal => other : o;
 
 /// Reports whether `a` is less than `b`, as a function that can be passed
