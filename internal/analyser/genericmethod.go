@@ -13,11 +13,6 @@ func (a *Analyser) registerGenericMethod(fd *ast.FuncDecl) {
 		a.errorAtRef(fd, fd.Receiver.Type, "a method with type parameters is declared on a type of this module")
 		return
 	}
-	if fd.Inline {
-		a.errorf(fd, "an inline method cannot have type parameters yet").WithHelp("drop inline, or write an inline function that takes the value")
-		return
-	}
-
 	params := make([]ast.TypeParam, 0, len(fd.TypeParams)+len(fd.Receiver.Type.Args))
 	params = append(params, fd.TypeParams...)
 	var owner []ast.TypeParam
@@ -48,6 +43,7 @@ func (a *Analyser) registerGenericMethod(fd *ast.FuncDecl) {
 		Params:      append([]ast.Param{receiver}, fd.Params...),
 		ReturnTypes: fd.ReturnTypes,
 		Fallible:    fd.Fallible,
+		Inline:      fd.Inline,
 		Body:        fd.Body,
 		Exported:    fd.Exported,
 		Reach:       fd.Reach,

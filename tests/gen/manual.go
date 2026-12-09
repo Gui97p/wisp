@@ -14849,6 +14849,80 @@ func main() {
     fmt.println("{raw} {i} {first != null} {second == null} {none}");
 }
 `, expected: []string{"key name", "name 42 true true none"}},
+	{dir: "match_type_shapes", src: `import "std/fmt";
+
+struct P {
+    int x;
+}
+
+enum E {
+    A;
+    B{int n;};
+}
+
+func kind<T>(*T v) string {
+    match type v@ {
+        bool => return "bool";
+        signed => return "signed";
+        []byte => return "bytes";
+        []_ => return "slice";
+        [_]_ => return "array";
+        [3]_ => return "three";
+        ?_ => return "optional";
+        *_ => return "pointer";
+        record => return "record";
+        union => return "union";
+        _ => return "other";
+    }
+}
+
+func total<T>(*T v) int {
+    match type v@ {
+        []_ |items| => {
+            int sum;
+            for item in &items => sum += total(item);
+            return sum;
+        }
+        [_]_ |items| => {
+            int sum;
+            for item in &items => sum += total(item);
+            return sum;
+        }
+        ?_ |o| => {
+            if o |inner| => return total(&inner);
+            return 0;
+        }
+        signed |n| => return int(n);
+        _ => return 0;
+    }
+}
+
+func main() {
+    int a; bool d; []byte f; []int g = [_]int{1, 2, 3}; [4]int h; ?int o = 5; P p; E en; ?*int q;
+    fmt.println("{kind(&a)} {kind(&d)} {kind(&f)} {kind(&g)} {kind(&h)} {kind(&o)} {kind(&p)} {kind(&en)} {kind(&q)}");
+    [2]?int mixed = [_]?int{4, null};
+    fmt.println("{total(&g)} {total(&o)} {total(&mixed)}");
+}
+`, expected: []string{"signed bool bytes slice array optional record union optional", "6 5 4"}},
+	{dir: "inline_generic_method", src: `import "std/fmt";
+import "std/math";
+
+struct Sum {
+    int total;
+}
+
+inline func (*Sum s) add<math.Integer T>(T x) ! {
+    s.total += int(x);
+}
+
+func main() ! {
+    Sum s;
+    s.add(5)!;
+    s.add(uint8(7))!;
+    s.add(int16(-2))!;
+    fmt.println("{s.total}");
+}
+`, expected: []string{"10"}},
 	{dir: "encoding_base64", src: `import "std/encoding/base64";
 import "std/fmt";
 import "std/io";

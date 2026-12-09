@@ -76,6 +76,9 @@ func (p *Parser) startsTypeLabel(typed bool) bool {
 	if p.current.Type == lexer.TOKEN_STAR || p.current.Type == lexer.TOKEN_QUESTION_MARK {
 		return true
 	}
+	if typed && p.current.Type == lexer.TOKEN_LBRACKET {
+		return true
+	}
 	if typed && p.current.Type == lexer.TOKEN_IDENT && p.peek.Type == lexer.TOKEN_LT {
 		return true
 	}
@@ -89,7 +92,7 @@ func (p *Parser) startsTypeLabel(typed bool) bool {
 }
 
 func (p *Parser) parseTypeBind(typed bool) (*ast.TypeBind, bool) {
-	if p.peek.Type == lexer.TOKEN_PIPE && p.atCapture() {
+	if p.peek.Type == lexer.TOKEN_PIPE && p.atBindShape() {
 		p.advance()
 		p.advance()
 		name := p.current.Literal
@@ -106,6 +109,18 @@ func (p *Parser) parseTypeBind(typed bool) (*ast.TypeBind, bool) {
 		return nil, false
 	}
 	return nil, true
+}
+
+func (p *Parser) atBindShape() bool {
+	cp := p.checkpoint()
+	defer p.restore(cp)
+
+	p.advance()
+	if p.peek.Type != lexer.TOKEN_IDENT {
+		return false
+	}
+	p.advance()
+	return p.peek.Type == lexer.TOKEN_PIPE
 }
 
 func (p *Parser) atDefaultArm() bool {

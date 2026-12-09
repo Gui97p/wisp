@@ -204,6 +204,11 @@ func completionItems(uri protocol.DocumentUri, pos protocol.Position, trigger st
 		return items
 	}
 
+	if base, dotted := memberBase(prefix); dotted && !strings.ContainsAny(base, ".()[]!") {
+		if kind, found := staticForKind(textBefore(path, int(pos.Line), int(pos.Character)), base); found {
+			return handleItems(kind)
+		}
+	}
 	if endsInMemberDot(prefix) && len(candidates) > 0 {
 		if items, found := typedMembers(path, candidates[0], pos, suffix); found {
 			return items
@@ -227,6 +232,9 @@ func completionItems(uri protocol.DocumentUri, pos protocol.Position, trigger st
 	}
 	if before := textBefore(path, int(pos.Line), int(pos.Character)); typeCaseTyping.MatchString(lastLine(before)) && insideTypeSwitch(before) {
 		items = append(items, typeGroupItems()...)
+	}
+	if staticForSubject.MatchString(lastLine(textBefore(path, int(pos.Line), int(pos.Character)))) {
+		items = append(items, staticForItems()...)
 	}
 
 	if info != nil {

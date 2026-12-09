@@ -347,3 +347,21 @@ func TestMatchOffersOnlyTheVariantsStillMissing(t *testing.T) {
 		}
 	}
 }
+
+func TestMatchTypeAndStaticForCompletion(t *testing.T) {
+	c := start(t)
+	arms := "func f<T>(*T v) {\n\tmatch type v@ {\n\t\t¦\n\t}\n}\n"
+	got := c.open(map[string]string{"main.wsp": arms}).completion()
+	for _, w := range []string{"signed", "unsigned", "record", "union"} {
+		if !slices.Contains(got, w) {
+			t.Errorf("an arm of a match type lacks %s: %v", w, got)
+		}
+	}
+	loop := "func f<T>(*T v) {\n\tstatic for x in ¦\n}\n"
+	got = c.open(map[string]string{"main.wsp": loop}).completion()
+	for _, w := range []string{"fields", "variants"} {
+		if !slices.Contains(got, w) {
+			t.Errorf("a static for lacks %s: %v", w, got)
+		}
+	}
+}

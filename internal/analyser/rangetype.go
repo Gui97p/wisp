@@ -171,7 +171,47 @@ public func (*RangeIter<T> it) next() ?T {
 }
 `
 
+const sampleSource = `
+public struct Record<T> {
+	public T first;
+	public string second;
+	public bool third;
+}
+
+public enum Union<T> {
+	None;
+	One{T value;};
+	Pair{T first; string second;};
+}
+`
+
+const (
+	sampleRecord = "__wisp_sample_record"
+	sampleUnion  = "__wisp_sample_union"
+)
+
+func (a *Analyser) registerSamples() {
+	program := parser.NewParser(lexer.NewLexer([]byte(sampleSource))).ParseProgram()
+	for _, d := range program.Declarations {
+		switch decl := d.(type) {
+		case *ast.StructDecl:
+			decl.Name = sampleRecord
+			g := &GenericDecl{Name: decl.Name, File: rangeFile, Scope: a.universe, Params: decl.TypeParams, Struct: decl, Exported: true}
+			symbol := &Symbol{Name: decl.Name, Kind: STRUCT, Type: GenericType{Decl: g}, File: rangeFile, Generic: g, Used: true}
+			g.Symbol = symbol
+			a.universe.Define(symbol)
+		case *ast.TypeDecl:
+			decl.Name = sampleUnion
+			g := &GenericDecl{Name: decl.Name, File: rangeFile, Scope: a.universe, Params: decl.TypeParams, Sum: decl, Exported: true}
+			symbol := &Symbol{Name: decl.Name, Kind: TYPE, Type: GenericType{Decl: g}, File: rangeFile, Generic: g, Used: true}
+			g.Symbol = symbol
+			a.universe.Define(symbol)
+		}
+	}
+}
+
 func (a *Analyser) registerRange() {
+	a.registerSamples()
 	program := parser.NewParser(lexer.NewLexer([]byte(rangeSource))).ParseProgram()
 
 	define := func(name string, kind SymbolKind, g *GenericDecl, doc string) {

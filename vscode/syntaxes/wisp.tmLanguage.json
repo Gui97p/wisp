@@ -456,7 +456,7 @@
                 },
                 {
                     "name": "storage.type.primitive.wisp",
-                    "match": "\\b(signed|unsigned)\\b(?=\\s*(?:[A-Za-z_]\\w*\\s*)?(?:=>|,))"
+                    "match": "\\b(signed|unsigned|record|union)\\b(?=\\s*(?:\\|\\s*[A-Za-z_]\\w*\\s*\\|\\s*)?(?:=>|,))"
                 },
                 {
                     "name": "keyword.control.loop.wisp",

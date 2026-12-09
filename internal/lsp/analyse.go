@@ -210,6 +210,7 @@ func analyseGroup(group []*module.Module, exports map[string]*analyser.ModuleInf
 		a := analysers[i]
 		merges[i].Declarations = withoutGenerated(merges[i].Declarations)
 		item := moduleAnalysis{mod: mod, merged: merges[i], info: a.Info(), declFiles: declMaps[i]}
+		analyser.MirrorTemplates(merges[i], item.info)
 		if a.HasDiagnostics() {
 			item.diags = a.Errors()
 		}

@@ -192,6 +192,30 @@ func isNaN<T>(T x) bool {
 	return false;
 }
 
+// An arm can also name the shape of a type, with `_` standing for any type:
+// `[]_` is a slice of anything, `[_]_` an array, `[3]_` an array of three, `?_`
+// an optional and `*_` a pointer that is never null. The arm of an exact type,
+// such as `[]byte`, goes before the shape that includes it. `record` stands for
+// a struct and `union` for an enum with data, as `signed` stands for the signed
+// integers. The name between pipes is the value itself, so a loop over it knows
+// the type of the elements.
+
+func sum<T>(*T value) int {
+	match type value@ {
+		[]_ |items| => {
+			int total;
+			for item in &items => total += sum(item);
+			return total;
+		}
+		?_ |maybe| => {
+			if maybe |inner| => return sum(&inner);
+			return 0;
+		}
+		signed |number| => return int(number);
+		_ => return 0;
+	}
+}
+
 func choosing() {
 	bool nan = isNaN(math.nan());  // true
 	bool notNan = isNaN(2.5);  // false
@@ -204,6 +228,9 @@ func choosing() {
 	int byteSize = bytesOf<byte>();  // 1
 	int intSize = bytesOf<int>();  // 8
 	int stringSize = bytesOf<string>();  // 16
+
+	[]int numbers = [_]int{1, 2, 3};
+	int added = sum(&numbers);  // 6
 }
 
 // ---------------------------------------------------------------------------

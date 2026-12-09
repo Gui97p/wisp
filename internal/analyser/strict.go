@@ -205,6 +205,11 @@ func (a *Analyser) representatives(g *GenericDecl) ([][]representative, bool) {
 		}
 		if param.Constraint == nil {
 			reps[i] = []representative{{value: current[i]}}
+			if g.Func != nil && choosesByType(g.Func) {
+				for _, sample := range a.shapeSamples() {
+					reps[i] = append(reps[i], representative{value: TypeValue{Type: sample}, note: fmt.Sprintf("%s = %s", param.Name, describeSample(sample))})
+				}
+			}
 			continue
 		}
 
@@ -478,4 +483,57 @@ func walkConstraintAtoms(e *ConstraintExpr, fn func(*ConstraintExpr)) {
 		walkConstraintAtoms(e.Left, fn)
 		walkConstraintAtoms(e.Right, fn)
 	}
+}
+
+func choosesByType(fn *ast.FuncDecl) bool {
+	found := false
+	ast.Inspect(fn, func(n ast.Node) bool {
+		if test, isBinary := n.(*ast.BinaryExpr); isBinary && test.TypeTest {
+			found = true
+		}
+		return !found
+	})
+	return found
+}
+
+func (a *Analyser) shapeSamples() []Type {
+	integer := PrimitiveType{Name: "int"}
+	samples := []Type{
+		integer,
+		PrimitiveType{Name: "uint"},
+		PrimitiveType{Name: "bool"},
+		PrimitiveType{Name: "float"},
+		PrimitiveType{Name: "string"},
+		SpanType{Element: PrimitiveType{Name: "byte"}},
+		SpanType{Element: integer},
+		ArrayType{Size: 2, Element: integer},
+		PointerType{Element: integer},
+	}
+	if optional, problem := tryOptionalOf(integer); problem == "" {
+		samples = append(samples, optional)
+	}
+	for _, name := range []string{sampleRecord, sampleUnion} {
+		symbol, found := a.universe.Resolve(name)
+		if !found || symbol.Generic == nil {
+			continue
+		}
+		args := []TypeValue{{Type: integer}}
+		if symbol.Generic.Sum != nil {
+			samples = append(samples, a.instantiateSum(symbol.Generic.Sum, symbol.Generic, args))
+		} else {
+			samples = append(samples, a.instantiateStruct(symbol.Generic.Struct, symbol.Generic, args))
+		}
+	}
+	return samples
+}
+
+func describeSample(t Type) string {
+	name := t.String()
+	switch {
+	case strings.HasPrefix(name, sampleRecord):
+		return "a struct of an int, a string and a bool"
+	case strings.HasPrefix(name, sampleUnion):
+		return "an enum with data"
+	}
+	return name
 }

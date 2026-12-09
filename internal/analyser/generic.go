@@ -1268,13 +1268,22 @@ func (a *Analyser) staticTypeMatch(test *ast.BinaryExpr, subject Type) bool {
 		return false
 	}
 
-	if ref.Module == "" && len(ref.Layers) == 0 && len(ref.Args) == 0 && (ref.Name == "signed" || ref.Name == "unsigned") {
+	if ref.Module == "" && len(ref.Layers) == 0 && len(ref.Args) == 0 && (ref.Name == "signed" || ref.Name == "unsigned" || ref.Name == "record" || ref.Name == "union") {
 		if _, own := a.scope.Resolve(ref.Name); !own {
-			if ref.Name == "signed" {
+			switch ref.Name {
+			case "signed":
 				return isSignedInteger(subject)
+			case "unsigned":
+				return isUnsignedInteger(subject)
+			case "record":
+				return isRecord(subject)
 			}
-			return isUnsignedInteger(subject)
+			return isUnion(subject)
 		}
+	}
+
+	if hasWildcard(ref) {
+		return a.shapeMatches(ref, subject)
 	}
 
 	a.constraintAsTest = true
@@ -1363,9 +1372,10 @@ func (a *Analyser) pruneTypeSwitch(stmt *ast.IfStmt) bool {
 
 	line, col := stmt.Position()
 	endLine, endCol := stmt.EndPosition()
+	_, _ = endLine, endCol
 	cond := &ast.BoolLiteral{Value: chosen != nil}
 	cond.SetPos(line, col)
-	cond.SetEndPos(endLine, endCol)
+	cond.SetEndPos(line, col-1)
 
 	body := &ast.BlockStmt{}
 	if chosen != nil {
@@ -1427,10 +1437,30 @@ func (a *Analyser) shadowArm(body *ast.BlockStmt, bind *ast.TypeBind, subject *a
 		block.Statements = append([]ast.Statement{decl}, block.Statements...)
 	}
 
+	loopVars := map[string]bool{}
+	ast.Inspect(block, func(n ast.Node) bool {
+		switch node := n.(type) {
+		case *ast.ForStmt:
+			loopVars[node.Var], loopVars[node.Var2] = true, true
+		case *ast.IfStmt:
+			loopVars[node.Capture] = true
+		}
+		return true
+	})
+
 	before := len(a.errors)
 	a.checkBlock(block)
 	kept := a.errors[:before]
 	for _, d := range a.errors[before:] {
+		declaredByLoop := false
+		for name := range loopVars {
+			if name != "" && strings.HasPrefix(d.Message, "identifier "+name+" not declared") {
+				declaredByLoop = true
+			}
+		}
+		if declaredByLoop {
+			continue
+		}
 		if d.Severity == diag.SeverityError && (strings.Contains(d.Message, "not declared in this scope") || strings.HasPrefix(d.Message, "unknown type")) {
 			kept = append(kept, d)
 		}
