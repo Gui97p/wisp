@@ -126,10 +126,12 @@ func (a *Analyser) fillInterface(it *InterfaceType, decl *ast.InterfaceDecl, sco
 	}
 
 	a.fillProvided(it, decl, scope)
+	a.fillFields(it, decl, scope, file)
 
 	if decl.Constraint != nil {
 		it.Expr = a.resolveConstraint(decl, decl.Constraint, scope, false)
 		a.checkProvidedClash(decl, it)
+		a.checkFieldClash(decl, it)
 	}
 }
 
@@ -329,6 +331,7 @@ func (a *Analyser) verifyImpl(set *ImplSet) {
 	a.attachProvided(set)
 	for _, entry := range set.explicit {
 		problems := a.methodProblems(set.typ, entry.iface)
+		problems = append(problems, a.fieldProblems(set.typ, entry.iface)...)
 		if isBuiltinIterable(entry.iface) {
 			problems = append(problems, iterableProblems(set.typ, entry.iface)...)
 		}
@@ -408,10 +411,10 @@ type instanceContext struct {
 	done  bool
 }
 
-func (a *Analyser) boundGuarantees(recv Type, name string) bool {
+func (a *Analyser) boundsOf(recv Type) []*ConstraintExpr {
 	ctx := a.instanceContext
 	if ctx == nil || ctx.gen == nil || len(ctx.args) != len(ctx.gen.Params) {
-		return false
+		return nil
 	}
 	if !ctx.done {
 		ctx.done = true
@@ -430,16 +433,33 @@ func (a *Analyser) boundGuarantees(recv Type, name string) bool {
 		a.currentFile = savedFile
 		a.errors = a.errors[:savedErrors]
 	}
+	var bounds []*ConstraintExpr
 	for i, expr := range ctx.exprs {
 		if expr == nil || ctx.args[i].Type == nil || typeKey(unwrapPointer(ctx.args[i].Type)) != typeKey(unwrapPointer(recv)) {
 			continue
 		}
+		bounds = append(bounds, expr)
+	}
+	return bounds
+}
+
+func (a *Analyser) boundGuarantees(recv Type, name string) bool {
+	for _, expr := range a.boundsOf(recv) {
 		for _, m := range expr.requiredMethods() {
 			if m.Name == name {
 				return true
 			}
 		}
 		if name == "hash" && hasBuiltinAtom(expr, "hashable") {
+			return true
+		}
+	}
+	return false
+}
+
+func (a *Analyser) boundGuaranteesField(st *StructType, name string) bool {
+	for _, expr := range a.boundsOf(st) {
+		if hasFieldNamed(expr.requiredFields(), name) {
 			return true
 		}
 	}

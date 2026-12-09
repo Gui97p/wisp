@@ -1109,6 +1109,9 @@ func interfaceKindDoc(it *analyser.InterfaceType) string {
 	if it.ConstraintOnly() {
 		return "A constraint: it names types, so it limits a type parameter and is not the type of a value."
 	}
+	if len(it.Fields) > 0 {
+		return "A contract with fields. A type declares it with `implements` and has the fields, with the same names and types; `<" + it.Name + " T>` limits a type parameter to those types, and the code can read and write the fields. It is not the type of a value."
+	}
 	return "A contract. A type declares it with `implements`, a pointer to it becomes a value of the interface (`Writer w = &x;`), and `<" + it.Name + " T>` limits a type parameter to the types that implement it."
 }
 

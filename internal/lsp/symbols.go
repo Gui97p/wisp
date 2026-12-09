@@ -56,6 +56,9 @@ func documentSymbols(uri protocol.DocumentUri) []protocol.DocumentSymbol {
 			for _, m := range d.Methods {
 				s.Children = append(s.Children, symbol(m.Name, protocol.SymbolKindMethod, m.At.Line, m.At.Col, m.At.EndLine, m.At.EndCol))
 			}
+			for _, f := range d.Fields {
+				s.Children = append(s.Children, symbol(f.Name, protocol.SymbolKindField, f.At.Line, f.At.Col, f.At.EndLine, f.At.EndCol))
+			}
 			for _, m := range d.Provided {
 				mLine, mCol := m.Position()
 				mEndLine, mEndCol := m.EndPosition()

@@ -130,3 +130,105 @@ func (a *Analyser) checkProvidedClash(decl *ast.InterfaceDecl, it *InterfaceType
 		}
 	})
 }
+
+func hasFieldNamed(fields []FieldSig, name string) bool {
+	for _, f := range fields {
+		if f.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
+func (i *InterfaceType) allFields() []FieldSig {
+	i.ensure()
+	all := append([]FieldSig(nil), i.Fields...)
+	if i.Expr != nil {
+		walkConstraintAtoms(i.Expr, func(atom *ConstraintExpr) {
+			if atom.Iface == nil || atom.Iface.builtin != "" {
+				return
+			}
+			for _, f := range atom.Iface.allFields() {
+				if !hasFieldNamed(all, f.Name) {
+					all = append(all, f)
+				}
+			}
+		})
+	}
+	return all
+}
+
+func (i *InterfaceType) hasFields() bool {
+	return len(i.allFields()) > 0
+}
+
+func (i *InterfaceType) valueless() bool {
+	return i.ConstraintOnly() || i.hasFields()
+}
+
+func (a *Analyser) fillFields(it *InterfaceType, decl *ast.InterfaceDecl, scope *Scope, file string) {
+	it.File = file
+	for _, f := range decl.Fields {
+		switch {
+		case hasFieldNamed(it.Fields, f.Name):
+			a.errorRange(f.NameAt, "duplicated field %s in interface %s", f.Name, decl.Name)
+			continue
+		case hasMethodNamed(it.Methods, f.Name):
+			a.errorRange(f.NameAt, "%s is a field and a method of interface %s", f.Name, decl.Name)
+			continue
+		}
+		for _, m := range decl.Provided {
+			if m.MethodOf == f.Name {
+				a.errorRange(f.NameAt, "%s is a field and a method of interface %s", f.Name, decl.Name)
+			}
+		}
+		t := a.resolveTypeRef(decl, scope, f.Type)
+		if t == nil {
+			continue
+		}
+		it.Fields = append(it.Fields, FieldSig{Name: f.Name, Type: t, Doc: f.Doc, File: file, Line: f.NameAt.Line, Col: f.NameAt.Col})
+	}
+}
+
+func (a *Analyser) checkFieldClash(decl *ast.InterfaceDecl, it *InterfaceType) {
+	seen := map[string]FieldSig{}
+	for _, f := range it.Fields {
+		seen[f.Name] = f
+	}
+	walkConstraintAtoms(it.Expr, func(atom *ConstraintExpr) {
+		if atom.Iface == nil || atom.Iface.builtin != "" {
+			return
+		}
+		for _, f := range atom.Iface.allFields() {
+			if first, dup := seen[f.Name]; dup && typeKey(first.Type) != typeKey(f.Type) {
+				a.errorf(decl, "the interfaces joined here ask for the field %s with different types: %s and %s", f.Name, first.Type, f.Type)
+				continue
+			}
+			seen[f.Name] = f
+		}
+	})
+}
+
+func (a *Analyser) fieldProblems(t Type, iface *InterfaceType) []string {
+	fields := iface.allFields()
+	if len(fields) == 0 {
+		return nil
+	}
+	st, isStruct := underlyingOf(unwrapPointer(t)).(*StructType)
+	if !isStruct {
+		return []string{elementName(t) + " has no fields, and " + iface.Name + " asks for " + fields[0].Name}
+	}
+	var problems []string
+	for _, f := range fields {
+		have, found := st.Fields[f.Name]
+		switch {
+		case !found:
+			problems = append(problems, "missing field "+f.Type.String()+" "+f.Name)
+		case typeKey(have) != typeKey(f.Type):
+			problems = append(problems, "field "+f.Name+" is "+have.String()+", and "+iface.Name+" asks for "+f.Type.String())
+		case !FieldAccessible(st, f.Name, iface.File):
+			problems = append(problems, "field "+f.Name+" cannot be reached by the code of "+iface.Name+": write public, or internal, in front of it")
+		}
+	}
+	return problems
+}

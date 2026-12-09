@@ -294,6 +294,14 @@ type InterfaceMethod struct {
 	NameAt      Position
 }
 
+type InterfaceField struct {
+	Name   string
+	Doc    string
+	Type   TypeRef
+	At     Position
+	NameAt Position
+}
+
 type InterfaceDecl struct {
 	Tagged
 	Doc        string
@@ -301,6 +309,7 @@ type InterfaceDecl struct {
 	TypeParams []TypeParam
 	Methods    []InterfaceMethod
 	Provided   []*FuncDecl
+	Fields     []InterfaceField
 	Constraint *Constraint
 	Exported   bool
 	Reach      int

@@ -3183,3 +3183,65 @@ func TestCompletionOffersTheMembersOfEveryVariable(t *testing.T) {
 		}
 	}
 }
+
+const fieldsProject = "interface Named {\n\tstring name;\n\tint age;\n\n\tfunc (Named n) label() string => n.name;\n}\n\nstruct Person implements Named {\n\tstring name;\n\tint age;\n}\n\nfunc show<Named N>(*N n) string {\n\treturn n.name;\n}\n\nfunc main() {\n\tPerson p = .{name: \"ana\", age: 3};\n\tstring s = show(&p);\n\tstring l = p.label();\n\tp.name = s;\n\tp.age = len(l);\n}\n"
+
+func TestInterfaceFieldsInLSP(t *testing.T) {
+	c := start(t)
+	p := c.open(map[string]string{"main.wsp": fieldsProject})
+	for _, d := range p.diagnostics() {
+		if d.Severity <= 2 {
+			t.Errorf("unexpected diagnostic: %s", d.Message)
+		}
+	}
+	if text, changed := p.formatted(); changed {
+		t.Errorf("formatting changed an already formatted file:\n%s", text)
+	}
+	if got := p.symbols(); !slices.Contains(got, "Named:11[name,age,label]") {
+		t.Errorf("outline %q lacks the fields of the interface", got)
+	}
+
+	hovers := []struct{ probe, want string }{
+		{"string na¦me;\n\tint age;\n\n", "Field of the interface `Named`"},
+		{"interface Na¦med {", "string name"},
+		{"return n.na¦me;\n}\n\nfunc main", "string name"},
+	}
+	for _, tc := range hovers {
+		plain := strings.Replace(tc.probe, "¦", "", 1)
+		q := c.open(map[string]string{"main.wsp": strings.Replace(fieldsProject, plain, tc.probe, 1)})
+		if got := q.hover(); !strings.Contains(got, tc.want) {
+			t.Errorf("%s: hover %q does not contain %q", tc.probe, got, tc.want)
+		}
+	}
+
+	q := c.open(map[string]string{"main.wsp": strings.Replace(fieldsProject, "return n.name;\n}\n\nfunc main", "return n.¦\n}\n\nfunc main", 1)})
+	if got := q.completion(); !slices.Contains(got, "name") || !slices.Contains(got, "age") || !slices.Contains(got, "label") {
+		t.Errorf("a type parameter bounded by an interface with fields offers %v", got[:min(len(got), 12)])
+	}
+
+	bad := map[string]string{
+		"missing field":    "interface Named { string name; }\nstruct A implements Named { int other; }\nfunc main() {}\n",
+		"wrong type":       "interface Named { string name; }\nstruct A implements Named { int name; }\nfunc main() {}\n",
+		"not a struct":     "interface Named { string name; }\ntype A int implements Named;\nfunc main() {}\n",
+		"a value":          "interface Named { string name; }\nfunc take(Named n) {}\nfunc main() {}\n",
+		"field and method": "interface Named { string name; func name() string; }\nfunc main() {}\n",
+		"joined mismatch":  "interface A { string x; }\ninterface B { int x; }\ninterface C { A & B }\nfunc main() {}\n",
+	}
+	wants := map[string]string{
+		"missing field":    "declares implements Named, but it does not",
+		"wrong type":       "declares implements Named, but it does not",
+		"not a struct":     "declares implements Named, but it does not",
+		"a value":          "asks for fields",
+		"field and method": "is a field and a method",
+		"joined mismatch":  "different types",
+	}
+	for name, src := range bad {
+		found := false
+		for _, d := range c.open(map[string]string{"main.wsp": src}).diagnostics() {
+			found = found || (d.Severity == 1 && strings.Contains(d.Message, wants[name]))
+		}
+		if !found {
+			t.Errorf("%s: no error with %q", name, wants[name])
+		}
+	}
+}

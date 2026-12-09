@@ -357,7 +357,7 @@ func interfaceDeclText(decl *ast.InterfaceDecl) string {
 	if len(decl.TypeParams) > 0 {
 		b.WriteString(typeParamsText(decl.TypeParams))
 	}
-	if len(decl.Methods) == 0 && decl.Constraint != nil {
+	if len(decl.Methods) == 0 && len(decl.Fields) == 0 && len(decl.Provided) == 0 && decl.Constraint != nil {
 		fmt.Fprintf(&b, " { %s }", decl.Constraint.String())
 		return b.String()
 	}
@@ -365,8 +365,14 @@ func interfaceDeclText(decl *ast.InterfaceDecl) string {
 	if decl.Constraint != nil {
 		fmt.Fprintf(&b, "\n  %s", decl.Constraint.String())
 	}
+	for _, f := range decl.Fields {
+		fmt.Fprintf(&b, "\n  %s %s", refText(f.Type), f.Name)
+	}
 	for _, m := range decl.Methods {
 		fmt.Fprintf(&b, "\n  %s", interfaceMethodText(m))
+	}
+	for _, m := range decl.Provided {
+		fmt.Fprintf(&b, "\n  %s", analyser.GenericMethodText(m.MethodOf, m, m.ProvidedBy))
 	}
 	b.WriteString("\n}")
 	return b.String()
@@ -400,6 +406,11 @@ func interfaceMethodDeclHover(program *ast.Program, line, col int) (string, *pro
 		for _, m := range d.Methods {
 			if positionContains(m.NameAt, line, col) {
 				return renderDoc(interfaceMethodText(m), joinDocs(m.Doc, "Method of the interface `"+d.Name+"`.")), positionRange(m.NameAt)
+			}
+		}
+		for _, f := range d.Fields {
+			if positionContains(f.NameAt, line, col) {
+				return renderDoc(refText(f.Type)+" "+f.Name, joinDocs(f.Doc, "Field of the interface `"+d.Name+"`: a type that implements it has a field with this name and type.")), positionRange(f.NameAt)
 			}
 		}
 	}

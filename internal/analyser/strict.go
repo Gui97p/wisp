@@ -476,6 +476,17 @@ func (a *Analyser) opaqueFor(g *GenericDecl, param ast.TypeParam, expr *Constrai
 			}
 		}
 	}
+	if st, isStruct := result.(*StructType); isStruct {
+		for _, d := range impl.declared {
+			for _, f := range d.allFields() {
+				if _, exists := st.Fields[f.Name]; !exists {
+					st.Fields[f.Name] = f.Type
+					st.Order = append(st.Order, f.Name)
+					st.FieldDocs[f.Name] = f.Doc
+				}
+			}
+		}
+	}
 	a.opaqueProvided(impl, methods, PointerType{Element: result}, g.Module)
 	return result
 }

@@ -44,11 +44,22 @@ func (m MethodSig) String() string {
 	return text
 }
 
+type FieldSig struct {
+	Name string
+	Type Type
+	Doc  string
+	File string
+	Line int
+	Col  int
+}
+
 type InterfaceType struct {
 	Name     string
 	Module   string
 	Methods  []MethodSig
 	Provided []ProvidedMethod
+	Fields   []FieldSig
+	File     string
 	Expr     *ConstraintExpr
 	Exported bool
 	Dynamic  bool
@@ -193,6 +204,24 @@ func (e *ConstraintExpr) constraintOnly() bool {
 		return e.Left.constraintOnly() || e.Right.constraintOnly()
 	}
 	return true
+}
+
+func (e *ConstraintExpr) requiredFields() []FieldSig {
+	switch e.Kind {
+	case ast.ConstraintType:
+		if e.Iface != nil {
+			return e.Iface.allFields()
+		}
+	case ast.ConstraintAnd:
+		fields := e.Left.requiredFields()
+		for _, f := range e.Right.requiredFields() {
+			if !hasFieldNamed(fields, f.Name) {
+				fields = append(fields, f)
+			}
+		}
+		return fields
+	}
+	return nil
 }
 
 func (e *ConstraintExpr) requiredMethods() []MethodSig {
@@ -447,7 +476,7 @@ func (a *Analyser) satisfiesInterface(t Type, i *InterfaceType) string {
 	if held, isInterface := t.(*InterfaceType); isInterface {
 		return coverProblem(held, i)
 	}
-	if len(i.Methods) > 0 && !implSetOf(t).Has(i) {
+	if (len(i.Methods) > 0 || len(i.Provided) > 0 || i.hasFields()) && !implSetOf(t).Has(i) {
 		problems := a.methodProblems(t, i)
 		if len(problems) == 0 {
 			return fmt.Sprintf("%s has the methods of %s but does not declare it: add `implements %s` to its declaration", elementName(t), i.Name, i.Name)

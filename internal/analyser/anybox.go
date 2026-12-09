@@ -235,7 +235,7 @@ func (a *Analyser) checkTypeCase(expr *ast.BinaryExpr) Type {
 
 	if it, isInterface := t.(*InterfaceType); isInterface {
 		switch {
-		case it.builtin != "" || it.ConstraintOnly():
+		case it.builtin != "" || it.valueless():
 			a.errorf(expr.Right, "%s is a constraint, so it cannot be used in a case", it.Name)
 			return InvalidType{}
 		case !it.Dynamic:

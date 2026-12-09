@@ -43,7 +43,7 @@ func (a *Analyser) checkOptionalCast(expr *ast.ConvExpr) (Type, bool) {
 	from = defaultType(from)
 
 	if it, isInterface := target.(*InterfaceType); isInterface {
-		if it.builtin != "" || it.ConstraintOnly() {
+		if it.builtin != "" || it.valueless() {
 			return a.familyCast(expr, from, it), true
 		}
 		a.errorf(expr, "a value cannot become a ?%s: an interface keeps its own methods", it.Name).

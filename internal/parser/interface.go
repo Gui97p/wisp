@@ -80,6 +80,13 @@ func (p *Parser) parseInterfaceDeclaration() *ast.InterfaceDecl {
 			continue
 		}
 
+		if p.current.Type != lexer.TOKEN_FUNC {
+			if field, ok := p.tryInterfaceField(doc); ok {
+				decl.Fields = append(decl.Fields, field)
+				continue
+			}
+		}
+
 		if decl.Constraint != nil {
 			p.error("an interface has one type expression: join the parts with & or |")
 			return nil
@@ -311,4 +318,27 @@ func paramNames(params []ast.TypeParam) string {
 		names[i] = param.Name
 	}
 	return strings.Join(names, ", ")
+}
+
+func (p *Parser) tryInterfaceField(doc string) (ast.InterfaceField, bool) {
+	cp := p.checkpoint()
+	start := p.currentPosition()
+	ref := p.parseTypeDefinitionPrefix()
+	if ref == nil || p.peek.Type != lexer.TOKEN_IDENT {
+		p.restore(cp)
+		return ast.InterfaceField{}, false
+	}
+	p.advance()
+	field := ast.InterfaceField{Name: p.current.Literal, Doc: doc, Type: *ref, NameAt: p.currentPosition()}
+	if !p.checkReservedName(field.Name) {
+		return field, true
+	}
+	endLine, endCol := p.currentEnd()
+	field.At = ast.Position{Line: start.Line, Col: start.Col, EndLine: endLine, EndCol: endCol}
+	if p.peek.Type == lexer.TOKEN_RBRACE {
+		p.errorExpected(lexer.TOKEN_SEMICOLON, lexer.TOKEN_RBRACE)
+		return field, true
+	}
+	p.endStatement()
+	return field, true
 }

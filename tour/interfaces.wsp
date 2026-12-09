@@ -300,7 +300,50 @@ func bodies() {
 }
 
 // ---------------------------------------------------------------------------
-// 8. Names from other modules, and what is left out
+// 8. Fields
+// ---------------------------------------------------------------------------
+//
+// An interface can also ask for fields: `Vec position;` means that a type that
+// declares `implements` has a field with that name and that type, stored, not a
+// method that computes it. The code that is limited by the interface reads and
+// writes the field directly, as `p.position`, with no call in between, and a
+// method with a body can use it too.
+//
+// Because the place of a field differs from a type to another, an interface with
+// fields only limits a type parameter, `<Positioned P>`; it is not the type of
+// a value, and a value needs methods instead. A type that implements it, from
+// another module, writes `public` in front of the field, so that the code of the
+// interface can reach it. Joined interfaces ask for all their fields, and one
+// name with two types is an error where they are joined.
+
+struct Vec {
+	int x;
+	int y;
+}
+
+interface Positioned {
+	Vec position;
+
+	func (Positioned p) right(int dx) Vec => .{ x:p.position.x + dx, y:p.position.y };
+}
+
+struct Ship implements Positioned {
+	Vec position;
+	string name;
+}
+
+func nudge<Positioned P>(*P p) {
+	p.position.x += 1;
+}
+
+func fields() {
+	Ship ship = Ship{position: Vec{x: 1, y: 2}, name: "a"};
+	nudge(&ship);  // ship.position.x is 2
+	Vec next = ship.right(10);  // x is 12
+}
+
+// ---------------------------------------------------------------------------
+// 9. Names from other modules, and what is left out
 // ---------------------------------------------------------------------------
 //
 // From another module an interface is written with the module, like every other
@@ -318,4 +361,5 @@ public func demo() {
 	sets();
 	dynamic();
 	bodies();
+	fields();
 }

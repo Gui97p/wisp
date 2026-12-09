@@ -340,6 +340,11 @@ func (a *Analyser) resolveTypeRef(node ast.Node, scope *Scope, ref ast.TypeRef) 
 			}
 			if it, isInterface := result.(*InterfaceType); isInterface {
 				it.ensure()
+				if it.hasFields() && !it.ConstraintOnly() && !a.constraintAsTest {
+					a.errorAtRef(node, ref, "%s asks for fields, so it only limits a type parameter: it cannot be the type of a value", it.Name).
+						WithHelp("write <%s T> and use T, or give %s methods instead of fields", it.Name, it.Name)
+					return InvalidType{}
+				}
 				if it.ConstraintOnly() && !a.constraintAsTest {
 					a.errorAtRef(node, ref, "%s is a constraint, not a contract: it cannot be the type of a value", it.Name).
 						WithHelp("it constrains a type parameter, as in <%s T>", it.Name)

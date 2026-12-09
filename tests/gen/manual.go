@@ -17762,6 +17762,82 @@ func main() {
 }
 `, expected: []string{"a method with a body on a concrete type", "on an interface value, dispatching to the type", "one method with a body calls another", "a method with a body can be generic", "it propagates the error of the method it calls", "through a composed interface, across modules", "a public type of this module", "a generic interface", "a bound"}},
 
+	{dir: "interfaces_fields", files: map[string]string{"geo/geo.wsp": `public struct Vec {
+    public int x;
+    public int y;
+}
+
+public interface Positioned {
+    Vec position;
+
+    func (Positioned p) moved(int dx) Vec => .{x: p.position.x + dx, y: p.position.y};
+}
+
+public interface Moving {
+    Vec velocity;
+}
+
+public interface Body { Positioned & Moving }
+
+public func nudge<Positioned P>(*P p) {
+    p.position.x += 1;
+}
+
+public func step<Body B>(*B b) {
+    b.position.x += b.velocity.x;
+    b.position.y += b.velocity.y;
+}
+
+public interface Slot<T> {
+    T item;
+    int count;
+}
+
+public func bump<T, Slot<T> S>(*S s, T item) {
+    s.item = item;
+    s.count++;
+}
+`}, src: `import "geo";
+
+struct Ship implements geo.Body {
+    public geo.Vec position;
+    public geo.Vec velocity;
+    string name;
+}
+
+struct Rock implements geo.Positioned {
+    public geo.Vec position;
+}
+
+struct Box<T> implements geo.Slot<T> {
+    public T item;
+    public int count;
+}
+
+func shift<geo.Positioned P>(*P p, int by) int {
+    p.position.y += by;
+    return p.moved(10).x;
+}
+
+func main() {
+    Ship s = .{position: .{x: 1, y: 2}, velocity: .{x: 10, y: 20}, name: "a"};
+    geo.nudge(&s);
+    check(s.position.x == 2, "a function of another module writes the field");
+    geo.step(&s);
+    check(s.position.x == 12 && s.position.y == 22, "fields of two joined interfaces");
+    int moved = shift(&s, 5);
+    check(s.position.y == 27 && moved == 22, "a generic function of this module, and a method with a body that reads the field");
+    check(s.moved(1).x == 13, "the method with a body on the type itself");
+    Rock r;
+    geo.nudge(&r);
+    check(r.position.x == 1, "a type with only the fields it needs");
+    Box<string> b;
+    geo.bump(&b, "x");
+    geo.bump(&b, "y");
+    check(b.item == "y" && b.count == 2, "a generic interface with a field of its type parameter");
+}
+`, expected: []string{"a function of another module writes the field", "fields of two joined interfaces", "a generic function of this module, and a method with a body that reads the field", "the method with a body on the type itself", "a type with only the fields it needs", "a generic interface with a field of its type parameter"}},
+
 	{dir: "interfaces_values", files: map[string]string{"shapes/shapes.wsp": `public interface Shape {
     func area() int;
     func label() string;

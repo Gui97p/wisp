@@ -298,7 +298,7 @@ func (a *Analyser) checkFieldReach(node ast.Node, st *StructType, field string) 
 	if member, isMember := node.(*ast.MemberExpr); isMember && member.Handle {
 		return true
 	}
-	if FieldAccessible(st, field, a.currentFile) {
+	if FieldAccessible(st, field, a.currentFile) || a.boundGuaranteesField(st, field) {
 		return true
 	}
 	if st.FieldModuleOnly[field] && len(st.ModuleFiles) > 0 && !st.ModuleFiles[filepath.Clean(a.currentFile)] {

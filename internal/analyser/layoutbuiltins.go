@@ -17,7 +17,7 @@ func (a *Analyser) typeOperand(arg ast.Expression) Type {
 			if sym.Kind == INTERFACE {
 				if it, isInterface := sym.Type.(*InterfaceType); isInterface {
 					it.ensure()
-					if !it.ConstraintOnly() {
+					if !it.valueless() {
 						return it
 					}
 				}
