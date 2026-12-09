@@ -91,6 +91,7 @@ func (a *Analyser) checkStmt(stmt ast.Statement) {
 			a.checkSwitchExpr(e, nil)
 		default:
 			a.checkExpr(s.Expr)
+			a.rejectDiscarded(s)
 		}
 		a.warnMustUse(s)
 	case *ast.ReturnStmt:
@@ -785,4 +786,9 @@ func (a *Analyser) exhaustiveChainTerminates(head *ast.IfStmt) bool {
 		return a.blockTerminates(next)
 	}
 	return false
+}
+
+func (a *Analyser) rejectDiscarded(s *ast.ExpressionStmt) {
+	a.errorf(s.Expr, "this value is computed and then dropped").
+		WithHelp("only a call can stand alone as a statement: to give the value back write return, to keep it assign it")
 }

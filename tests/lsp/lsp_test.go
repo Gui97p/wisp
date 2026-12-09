@@ -3298,3 +3298,17 @@ func TestInterfaceFieldsAndWhoCanReachThem(t *testing.T) {
 		t.Errorf("a private field, in the file of the interface, used by code of another file of the module: %q", sameFile)
 	}
 }
+
+func TestADroppedValueIsAnError(t *testing.T) {
+	c := start(t)
+	src := "func first(...args) int _ = -1 => if (?int)(args[0]) |n| => n;\nfunc main() {\n\tint x = first(1);\n\tx;\n\tx + 1;\n\tprintln(x);\n}\n"
+	count := 0
+	for _, d := range c.open(map[string]string{"main.wsp": src}).diagnostics() {
+		if d.Severity == 1 && strings.Contains(d.Message, "computed and then dropped") {
+			count++
+		}
+	}
+	if count != 3 {
+		t.Errorf("want 3 dropped values, got %d", count)
+	}
+}
