@@ -13,7 +13,7 @@ internal inline func copy([]byte buf, string p) int _ = len(p) {
 public func concat(mem.Allocator a, string ...parts) !string {
 	int total; for part in parts => total += len(part);
 	if total == 0 => return "";
-	[]byte buf = mem.makeDirty<byte>(a, total)!;
+	[]byte buf = a.makeDirty<byte>(total)!;
 	total = 0; for part in parts => total += copy(buf[total..], part);
 	return string(buf);
 }
@@ -30,7 +30,7 @@ public func join(mem.Allocator a, []string parts, string sep) !string {
 		total += len(p);
 	}
 	if total == 0 => return "";
-	[]byte buf = mem.makeDirty<byte>(a, total)!;
+	[]byte buf = a.makeDirty<byte>(total)!;
 	int at = copy(buf, parts[0]);
 	for p in parts[1..] {
 		at += copy(buf[at..], sep);
@@ -45,7 +45,7 @@ public func join(mem.Allocator a, []string parts, string sep) !string {
 /// the allocator.
 public func rep(mem.Allocator a, string s, int n) !string {
 	if n <= 0 => return "";
-	[]byte buf = mem.makeDirty<byte>(a, len(s) * n)!;
+	[]byte buf = a.makeDirty<byte>(len(s) * n)!;
 
 	int total; for n => total += copy(buf[total..], s);
 	return string(buf);
@@ -67,7 +67,7 @@ public func replace(mem.Allocator a, string s, old, new, int n) !string {
 
 	int size = len(s) + found * (len(new) - len(old));
 	if size == 0 => return "";
-	[]byte buf = mem.makeDirty<byte>(a, size)!;
+	[]byte buf = a.makeDirty<byte>(size)!;
 
 	Splitter sp = splitter(s, old);
 	int total, seen;
@@ -87,7 +87,7 @@ public func replace(mem.Allocator a, string s, old, new, int n) !string {
 /// `mem.free`, or leaves it to an arena or a `Fixed`. Fails with the error of the
 /// allocator.
 public func upper(mem.Allocator a, string s) !string {
-	[]byte buf = mem.makeDirty<byte>(a, len(s))!;
+	[]byte buf = a.makeDirty<byte>(len(s))!;
 	for i, c in s => buf[i] = upperByte(c);
 	return string(buf);
 }
@@ -102,7 +102,7 @@ public inline func toUpper([]byte buf) string _ = string(buf) {
 /// `mem.free`, or leaves it to an arena or a `Fixed`. Fails with the error of the
 /// allocator.
 public func lower(mem.Allocator a, string s) !string {
-	[]byte buf = mem.makeDirty<byte>(a, len(s))!;
+	[]byte buf = a.makeDirty<byte>(len(s))!;
 	for i, c in s => buf[i] = lowerByte(c);
 	return string(buf[..len(s)]);
 }
@@ -125,7 +125,7 @@ public func split(mem.Allocator a, string s, string sep) ![]string {
 	int n; for _ in &probe => n++;
 	if n == 0 => return .{};
 
-	[]string parts = mem.make<string>(a, n)!;
+	[]string parts = a.make<string>(n)!;
 	Splitter it = splitter(s, sep);
 	int at; for piece in &it {
 		parts[at] = piece;
@@ -139,14 +139,14 @@ public func split(mem.Allocator a, string s, string sep) ![]string {
 /// empty string and allocates nothing. Fails with the error of the allocator.
 public func clone(mem.Allocator a, string s) !string {
 	if len(s) == 0 => return "";
-	[]byte buf = mem.makeDirty<byte>(a, len(s))!;
+	[]byte buf = a.makeDirty<byte>(len(s))!;
 	mem.copy(buf, (*byte)(s), len(s));
 	return string(buf);
 }
 
 /// Returns a copy of `s` as a C string, allocated from `a`: the bytes of `s` followed by a zero, which is what a `*c_char` of C code expects, since a `string` has no zero at its end (only a literal does). The caller frees it with `mem.free`, or leaves it to an arena or a `Fixed`. C reads up to the first zero, so a zero inside `s` ends the text early. Fails with the error of the allocator.
 public func cstring(mem.Allocator a, string s) !*c_char {
-	let buf = mem.makeDirty<byte>(a, len(s) + 1)!;
+	let buf = a.makeDirty<byte>(len(s) + 1)!;
 	copy(buf, s);
 	buf[^1] = '\0';
 	return (*c_char)((*byte)(buf));

@@ -15,12 +15,51 @@ public enum Whence {
 /// read less than `buf` can hold. Fails with the error of the source.
 public interface Reader {
 	func read([]byte buf) !?int;
+
+	/// Reads until `buf` is full or the reader ends, and returns how many bytes
+	/// were read. Fewer than `len(buf)` means the end of the stream came first.
+	func (Reader r) readFull([]byte buf) !int total {
+		loop total < len(buf) => total += r.read(buf[total..])! ?? break;
+	}
+
+	/// Reads to the end into a new byte slice allocated from `a`, growing it as
+	/// needed. The caller frees the result with `mem.free`. Fails with the error
+	/// of the reader or of the allocator.
+	func (Reader r) readAll<mem.Allocator A>(A a) ![]byte {
+		[]byte buf = a.makeDirty<byte>(256)!;
+		int total;
+		loop {
+			if total == len(buf) => buf = a.resize(buf, len(buf) * 2)!;
+
+			total += r.read(buf[total..])! ?? break;
+		}
+		return buf[..total];
+	}
+
+	/// Same as `readAll`, but casts to string.
+	inline func (Reader r) readAllString<mem.Allocator A>(A a) !string => string(r.readAll(a)!);
 }
 
 /// Something bytes can be written to. `write` takes all of `data` and returns
 /// its length, or fails: a count smaller than `len(data)` is never returned.
 public interface Writer {
 	func write([]byte data) !int;
+
+	/// Writes the bytes of `text`.
+	inline func (Writer w) writeString(string text) ! {
+		w.write([]byte(text))!;
+	}
+
+	/// Writes the single byte `c`.
+	inline func (Writer w) writeByte(byte c) ! {
+		w.write(.{c})!;
+	}
+
+	/// Writes the single char `c`, as 1 to 4 bytes of UTF-8.
+	inline func (Writer w) writeChar(char c) ! {
+		[4]byte buf;
+		w.write(buf[..utf8.encode(buf, c)!])!;
+	}
 }
 
 /// Something that holds a resource and gives it back with `close`. Closing twice
@@ -52,40 +91,4 @@ public func copyBuffer<Writer W, Reader R>(W dst, R src, []byte buf) !int total 
 		dst.write(buf[..n])!;
 		total += n;
 	}
-}
-
-/// Reads `r` to the end into a new byte slice allocated from `a`, growing it as
-/// needed. The caller frees the result with `mem.free`. Fails with the error of
-/// `r` or of the allocator.
-public func readAll<mem.Allocator A, Reader R>(A a, R r) ![]byte {
-	[]byte buf = mem.makeDirty<byte>(a, 256)!;
-	int total;
-	loop {
-		if total == len(buf) => buf = mem.resize(a, buf, len(buf) * 2)!;
-
-		total += r.read(buf[total..])! ?? break;
-	}
-	return buf[..total];
-}
-/// Same as `readAll`, but casts to string
-public inline func readAllString<mem.Allocator A, Reader R>(A a, R r) !string => string(readAll(a, r)!);
-
-/// Reads from `r` until `buf` is full or `r` ends, and returns how many bytes
-/// were read. Fewer than `len(buf)` means the end of the stream came first.
-public func readFull<Reader R>(R r, []byte buf) !int total {
-	loop total < len(buf) => total += r.read(buf[total..])! ?? break;
-}
-
-/// Writes the bytes of `text` to `w`.
-public inline func writeString<Writer W>(W w, string text) ! {
-	w.write([]byte(text))!;
-}
-/// Writes the single byte `c` to `w`.
-public inline func writeByte<Writer W>(W w, byte c) ! {
-	w.write(.{c})!;
-}
-/// Writes the single char `c` to `w`.
-public inline func writeChar<Writer W>(W w, char c) ! {
-	[4]byte buf;
-	w.write(buf[..utf8.encode(buf, c)!])!;
 }

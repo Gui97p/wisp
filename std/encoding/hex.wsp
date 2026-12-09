@@ -143,7 +143,7 @@ public func decodeBuilder(mem.Allocator a, string s) !strings.Builder b = string
 
 /// Returns the hex text of `src` in lowercase as a new string, allocated from `a`. The caller frees it with `mem.free`, or leaves it to an arena or a `Fixed`. Fails with the error of the allocator.
 public func encodeString(mem.Allocator a, string src) !string {
-	[]byte buf = mem.makeDirty<byte>(a, encodedLen(len(src)))!;
+	[]byte buf = a.makeDirty<byte>(encodedLen(len(src)))!;
 	defer! a.free(buf);
 	io.FixedWriter w = io.fixedWriter(buf);
 	encode(&w, src)!;
@@ -151,7 +151,7 @@ public func encodeString(mem.Allocator a, string src) !string {
 }
 
 /// Returns the bytes that the hex text `s` stands for, in a new slice allocated from `a`. The caller frees it with `mem.free`, or leaves it to an arena or a `Fixed`. Fails with `Invalid` as `decode` does, or with the error of the allocator.
-public func decodeBytes(mem.Allocator a, string s) ![]byte buf = mem.makeDirty<byte>(a, decodedLen(s)) ! {
+public func decodeBytes(mem.Allocator a, string s) ![]byte buf = a.makeDirty<byte>(decodedLen(s)) ! {
 	defer! a.free(buf);
 	io.FixedWriter w = io.fixedWriter(buf);
 	decode(&w, s)!;

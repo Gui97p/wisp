@@ -6,7 +6,7 @@ const SIZE = 4194304;
 const REPEAT = 16;
 
 func main() {
-	[]byte buf = mem.make<byte>(mem.heap, SIZE)!!;
+	[]byte buf = mem.heap.make<byte>(SIZE)!!;
 	uint64 x = 88172645463325252;
 	for i in 0..SIZE {
 		x ^= x << 13;

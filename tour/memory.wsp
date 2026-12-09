@@ -58,36 +58,34 @@ func buffers() ! {
 // 2. Slices and values, not bytes
 // ---------------------------------------------------------------------------
 //
-// Asking for bytes and casting is the low level. `mem.make`, `mem.makeDirty` and
-// `mem.create` do the arithmetic and give the type back, for any allocator: a
-// type that implements `mem.Allocator`. They are always spelled with the
-// allocator in the first place, because nothing in Wisp allocates behind your
-// back. The heap is the one allocator with no state, and it is a value,
-// `mem.heap`, that you pass where an allocator is asked for.
+// Asking for bytes and casting is the low level. `make`, `makeDirty`, `create`
+// and `resize` do the arithmetic and give the type back. They are methods that
+// every `mem.Allocator` has, so they are called on the allocator: nothing in
+// Wisp allocates behind your back. The heap is the one allocator with no state,
+// and it is a value, `mem.heap`, that you pass where an allocator is asked for.
 //
-// `mem.make<Type>(allocator, count)` is a slice of `count` zeroed elements and
-// `mem.create<Type>(allocator)` is one zeroed value, as a pointer. Both can fail
-// like the allocator does, so they take the same `!`. `mem.makeDirty` is
-// `mem.make` for memory you are about to overwrite: it does not clear the
-// elements, so it is a little cheaper, and what it holds before you write is not
-// defined.
+// `allocator.make<Type>(count)` is a slice of `count` zeroed elements and
+// `allocator.create<Type>()` is one zeroed value, as a pointer. Both can fail
+// like the allocator does, so they take the same `!`. `makeDirty` is `make` for
+// memory you are about to overwrite: it does not clear the elements, so it is a
+// little cheaper, and what it holds before you write is not defined.
 
 func making() ! {
 	[256]byte storage;
 	mem.Fixed fixed = mem.fixed(storage);
 
-	[]int slots = mem.make<int>(&fixed, 6)!;
+	[]int slots = fixed.make<int>(6)!;
 	slots[5] = 50;
 	int count = len(slots);  // 6
 	int top = slots[5];  // 50
 	int bottom = slots[0];  // 0
 
-	*Pair pair = mem.create<Pair>(&fixed)!;
+	*Pair pair = fixed.create<Pair>()!;
 	pair.second = 8;
 	int pairFirst = pair.first;  // 0
 	int pairSecond = pair.second;  // 8
 
-	[]byte dirty = mem.makeDirty<byte>(&fixed, 8)!;
+	[]byte dirty = fixed.makeDirty<byte>(8)!;
 	for i in 0..=7 {
 		dirty[i] = byte(i * 3);
 	}
@@ -144,7 +142,7 @@ func arenas() ! {
 // another allocator instead of the heap, by setting `parent`, and `free` on an
 // arena changes nothing: only `release` gives its chunks back.
 //
-// `mem.resize(allocator, slice, count)` grows or shrinks a slice. The old size
+// `allocator.resize(slice, count)` grows or shrinks a slice. The old size
 // comes from the slice itself, the new elements are zeroed, and an arena extends
 // its last block in place instead of copying it.
 
@@ -153,14 +151,14 @@ func passing() ! {
 	defer arena.release();
 
 	mem.Arena inner = mem.arena(&arena);
-	[]byte text = mem.make<byte>(&inner, 40)!;
+	[]byte text = inner.make<byte>(40)!;
 	int textLength = len(text);  // 40
 	inner.release();
 
-	[]int onHeap = mem.make<int>(mem.heap, 3)!;
+	[]int onHeap = mem.heap.make<int>(3)!;
 	onHeap[0] = 1;
 	onHeap[2] = 3;
-	onHeap = mem.resize(mem.heap, onHeap, 6)!;
+	onHeap = mem.heap.resize(onHeap, 6)!;
 	int grown = len(onHeap);  // 6
 	int kept = onHeap[2];  // 3
 	int added = onHeap[5];  // 0
@@ -179,15 +177,15 @@ func passing() ! {
 func wrapping() ! {
 	mem.Counting counting;
 	mem.Debug debug = mem.Debug{parent: &counting};
-	[]int tracked = mem.make<int>(&debug, 5)!;
+	[]int tracked = debug.make<int>(5)!;
 	int liveBlocks = counting.blocks();  // 1
 	mem.free(&debug, tracked);
 	int leaks = debug.report();  // 0
 	debug.release();
 
 	mem.Failing failing = mem.failingAfter(mem.heap, 1);
-	[]int head = mem.make<int>(&failing, 2)!;
-	let _, problem = mem.make<int>(&failing, 2);
+	[]int head = failing.make<int>(2)!;
+	let _, problem = failing.make<int>(2);
 	bool refused = problem == errors.Kind.OutOfMemory;  // true
 	mem.free(&failing, head);
 

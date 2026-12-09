@@ -48,6 +48,7 @@ type InterfaceType struct {
 	Name     string
 	Module   string
 	Methods  []MethodSig
+	Provided []ProvidedMethod
 	Expr     *ConstraintExpr
 	Exported bool
 	Dynamic  bool
@@ -119,6 +120,13 @@ func (i *InterfaceType) methodTable() map[string]*FuncType {
 		i.table[m.Name] = &FuncType{
 			Name: m.Name, Params: m.Params, ParamNames: m.ParamNames, Returns: m.Returns, Fallible: m.Fallible,
 			Receiver: i, Exported: true, Module: i.Module, Iface: i, Slot: slot,
+		}
+	}
+	for _, p := range i.providedAll() {
+		if _, exists := i.table[p.Name]; !exists {
+			if entry := providedEntry(p, i, i.Module); entry != nil {
+				i.table[p.Name] = entry
+			}
 		}
 	}
 	return i.table

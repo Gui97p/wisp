@@ -46,7 +46,7 @@ public inline func (*Environ e) close() => sys.envClose(&e.state);
 public func cwd(mem.Allocator a) !string {
 	int size = 256;
 	loop {
-		[]byte buf = mem.makeDirty<byte>(a, size)!;
+		[]byte buf = a.makeDirty<byte>(size)!;
 		int r = sys.getcwd(buf);
 		if r >= 0 => return string(buf[..r]);
 

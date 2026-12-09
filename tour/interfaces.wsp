@@ -256,7 +256,51 @@ func dynamic() {
 }
 
 // ---------------------------------------------------------------------------
-// 7. Names from other modules, and what is left out
+// 7. Methods with a body
+// ---------------------------------------------------------------------------
+//
+// An interface can also give methods that are written once, from the ones it
+// asks for. The receiver is the interface itself, and the body can only use the
+// required methods and the other methods with a body. Every type that declares
+// `implements` gets them, and so does every interface value, so `log.line(...)`
+// works the same on a `Log` and on a `*Console`.
+//
+// They are not part of the contract: a type does not write them and the table
+// of an interface value has no slot for them. They are generic functions that
+// the call picks up, so they can take type parameters, `inline` works, and a
+// call on a concrete type is a direct call. For the same reason a type cannot
+// define a method with the same name, nor can two interfaces it implements give
+// the same name: both are errors on the `implements` line.
+
+interface Log {
+	func write(string text) int;
+
+	func (Log l) line(string text) int => l.write(text) + l.write("\n");
+
+	func (Log l) twice<T>(T first, T second, bool left) T => if left => first : second;
+}
+
+struct Console implements Log {
+	int written;
+}
+
+func (*Console c) write(string text) int {
+	c.written += len(text);
+	return len(text);
+}
+
+func report(Log l) int => l.line("done");
+
+func bodies() {
+	Console console;
+	int direct = console.line("hello");  // 6
+	int behind = report(&console);  // 5
+	string picked = console.twice<string>("a", "b", false);  // "b"
+	int total = console.written;  // 11
+}
+
+// ---------------------------------------------------------------------------
+// 8. Names from other modules, and what is left out
 // ---------------------------------------------------------------------------
 //
 // From another module an interface is written with the module, like every other
@@ -273,4 +317,5 @@ public func demo() {
 	limiting();
 	sets();
 	dynamic();
+	bodies();
 }

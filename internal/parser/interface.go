@@ -1,6 +1,8 @@
 package parser
 
 import (
+	"strings"
+
 	"github.com/Gui97p/wisp/internal/ast"
 	"github.com/Gui97p/wisp/internal/lexer"
 )
@@ -41,6 +43,33 @@ func (p *Parser) parseInterfaceDeclaration() *ast.InterfaceDecl {
 	for p.peek.Type != lexer.TOKEN_RBRACE && p.peek.Type != lexer.TOKEN_EOF {
 		p.advance()
 		doc := p.docBefore(p.current.Line)
+
+		inline := false
+		if p.current.Type == lexer.TOKEN_INLINE {
+			inline = true
+			if !p.expect(lexer.TOKEN_FUNC) {
+				return nil
+			}
+			if p.peek.Type != lexer.TOKEN_LPAREN {
+				p.error("only a method with a body can be inline: write the receiver, as in inline func (Writer w) name()")
+				return nil
+			}
+		}
+
+		if p.current.Type == lexer.TOKEN_FUNC && p.peek.Type == lexer.TOKEN_LPAREN {
+			provided := p.parseProvidedMethod(decl, doc)
+			if provided != nil {
+				provided.Inline = inline
+			}
+			if provided == nil {
+				return nil
+			}
+			decl.Provided = append(decl.Provided, provided)
+			if p.peek.Type == lexer.TOKEN_SEMICOLON {
+				p.advance()
+			}
+			continue
+		}
 
 		if p.current.Type == lexer.TOKEN_FUNC {
 			method := p.parseInterfaceMethod(doc)
@@ -217,4 +246,69 @@ func (p *Parser) optionalImplements() ([]ast.TypeRef, bool) {
 		}
 		p.advance()
 	}
+}
+
+func (p *Parser) parseProvidedMethod(iface *ast.InterfaceDecl, doc string) *ast.FuncDecl {
+	line, col := p.current.Line, p.current.Column
+	fd := p.parseFunc(false)
+	if fd == nil {
+		return nil
+	}
+	endLine, endCol := p.currentEnd()
+
+	at := ast.Position{Line: fd.Receiver.Line, Col: fd.Receiver.Col, EndLine: fd.Receiver.EndLine, EndCol: fd.Receiver.EndCol}
+	ref := fd.Receiver.Type
+	switch {
+	case ref.Module != "" || ref.Name != iface.Name || len(ref.Layers) > 0:
+		p.errorAt(at, "the receiver of a method with a body is the interface itself: write (%s name)", iface.Name)
+		return nil
+	case len(iface.TypeParams) != len(ref.Args):
+		p.errorAt(at, "the receiver repeats the type parameters of the interface: write %s<%s>", iface.Name, paramNames(iface.TypeParams))
+		return nil
+	}
+
+	self := ast.TypeParam{
+		Name:       "Self",
+		Constraint: &ast.Constraint{Kind: ast.ConstraintType, Type: &ref},
+		At:         at,
+	}
+	params := append([]ast.TypeParam{}, fd.TypeParams...)
+	params = append(params, iface.TypeParams...)
+	params = append(params, self)
+
+	receiver := *fd.Receiver
+	if receiver.Name == "" {
+		receiver.Name = "_"
+	}
+	receiver.Type = ast.TypeRef{Name: "Self"}
+
+	hidden := &ast.FuncDecl{
+		Tagged:      fd.Tagged,
+		Doc:         doc,
+		Name:        iface.Name + "__" + fd.Name,
+		TypeParams:  params,
+		Params:      append([]ast.Param{receiver}, fd.Params...),
+		ReturnTypes: fd.ReturnTypes,
+		Fallible:    fd.Fallible,
+		Inline:      fd.Inline,
+		Body:        fd.Body,
+		NameAt:      fd.NameAt,
+		MethodOf:    fd.Name,
+		ProvidedBy:  ref.String(),
+	}
+	hidden.SetPos(line, col)
+	hidden.SetEndPos(endLine, endCol)
+	if p.placed == nil {
+		p.placed = map[ast.Declaration]bool{}
+	}
+	p.placed[hidden] = true
+	return hidden
+}
+
+func paramNames(params []ast.TypeParam) string {
+	names := make([]string, len(params))
+	for i, param := range params {
+		names[i] = param.Name
+	}
+	return strings.Join(names, ", ")
 }

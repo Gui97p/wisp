@@ -29,6 +29,9 @@ func (a *Analyser) pristine(expr ast.Expression) ast.Expression {
 					if original := a.unspread[n]; original != nil {
 						args = original
 					}
+					if n.Plain != nil {
+						args = n.Plain
+					}
 					restored := &ast.CallExpr{Name: cloneUnwrapped(name, options).(ast.Expression), Spread: n.Spread, Range: n.Range, RangeOpen: n.RangeOpen}
 					for _, arg := range args {
 						restored.Args = append(restored.Args, cloneUnwrapped(arg, options).(ast.Expression))

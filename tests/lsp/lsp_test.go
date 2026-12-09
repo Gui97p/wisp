@@ -397,6 +397,20 @@ func TestAutoImportCompletion(t *testing.T) {
 		}
 		t.Error("math is not offered")
 	})
+	t.Run("the import goes under the directives of the file", func(t *testing.T) {
+		for _, header := range []string{"#allow unused_variables\n", "#standalone\n#allow unused_variables, dead_code\n", "#target linux\n#allow dead_code\n// A note.\n"} {
+			p := c.open(map[string]string{"main.wsp": header + "\nfunc main() {\n  int n = mat¦;\n}\n"})
+			for _, it := range p.completionItems() {
+				if it.Label != "math" {
+					continue
+				}
+				want := strings.Count(header, "\n") + 1
+				if len(it.AdditionalTextEdits) != 1 || it.AdditionalTextEdits[0].Range.Start.Line != want {
+					t.Errorf("%q: the import goes at %+v, want line %d", header, it.AdditionalTextEdits, want)
+				}
+			}
+		}
+	})
 	t.Run("a member of a module brings its import", func(t *testing.T) {
 		p := c.open(map[string]string{"main.wsp": "func main() {\n  int n = max¦;\n}\n"})
 		for _, it := range p.completionItems() {
@@ -1480,13 +1494,13 @@ func TestCompletionInsideGenericInlineMethods(t *testing.T) {
 
 func TestGenericFunctionsHelpWhileTyping(t *testing.T) {
 	c := start(t)
-	head := "import \"std/mem\";\n\nfunc twice<T>(T v, int n) T { return v; }\n\nfunc main() ! {\n\t[]int xs = mem.make<int>(mem.heap, 4)!;\n"
+	head := "import \"std/math\";\n\nfunc twice<T>(T v, int n) T { return v; }\n\nfunc main() ! {\n\tint xs = 4;\n"
 	cases := []struct {
 		name, src, label string
 		active           int
 	}{
-		{"a module function, first argument", head + "\txs = mem.resize(¦\n}\n", "resize<T, Allocator A>(A a, []T items, int n) ![]T", 0},
-		{"a module function, third argument", head + "\txs = mem.resize(mem.heap, xs, ¦\n}\n", "resize<T, Allocator A>(A a, []T items, int n) ![]T", 2},
+		{"a module function, first argument", head + "\txs = math.clamp(¦\n}\n", "clamp<Orderable T>(T x, T low, T high) T", 0},
+		{"a module function, third argument", head + "\txs = math.clamp(xs, 0, ¦\n}\n", "clamp<Orderable T>(T x, T low, T high) T", 2},
 		{"a function of the module", head + "\tint k = twice(3, ¦\n}\n", "twice<T>(T v, int n) T", 1},
 		{"with the types written", head + "\tint k = twice<int>(3, ¦\n}\n", "twice<T>(T v, int n) T", 1},
 	}
@@ -1503,7 +1517,7 @@ func TestGenericFunctionsHelpWhileTyping(t *testing.T) {
 func TestHoverOfACallThatIsStillBeingTyped(t *testing.T) {
 	c := start(t)
 	cases := []struct{ name, src, want string }{
-		{"a generic of a module", "import \"std/mem\";\n\nfunc main() ! {\n\t[]int xs = mem.make<int>(mem.heap, 4)!;\n\txs = mem.resi¦ze(mem.heap, \n}\n", "resize<T, Allocator A>(A a, []T items, int n) ![]T"},
+		{"a generic of a module", "import \"std/math\";\n\nfunc main() ! {\n\tint xs = 4;\n\txs = math.cla¦mp(xs, \n}\n", "clamp<Orderable T>(T x, T low, T high) T"},
 		{"a generic of the module", "func twice<T>(T v, int n) T { return v; }\n\nfunc main() {\n\tint k = twi¦ce(3, \n}\n", "func twice<T>(T v, int n) T"},
 	}
 	for _, tc := range cases {
@@ -1620,11 +1634,11 @@ func TestUseAfterFreeWarning(t *testing.T) {
 		warns      bool
 	}{
 		{"a pointer used after the free", "\t*int p = (*int)(mem.heap.alloc(8)!);\n\tmem.heap.free(p);\n\tp@ = 2;\n", true},
-		{"a slice used after the free", "\t[]int xs = mem.make<int>(mem.heap, 3)!;\n\tmem.free(mem.heap, xs);\n\txs[0] = 1;\n", true},
+		{"a slice used after the free", "\t[]int xs = mem.heap.make<int>(3)!;\n\tmem.free(mem.heap, xs);\n\txs[0] = 1;\n", true},
 		{"given a new value first", "\t*int p = (*int)(mem.heap.alloc(8)!);\n\tmem.heap.free(p);\n\tp = (*int)(mem.heap.alloc(8)!);\n\tp@ = 2;\n\tmem.heap.free(p);\n", false},
 		{"freed only in a branch", "\t*int p = (*int)(mem.heap.alloc(8)!);\n\tint n = 1;\n\tif n > 0 {\n\t\tmem.heap.free(p);\n\t}\n\tp@ = 1;\n\tmem.heap.free(p);\n", false},
 		{"only compared", "\t*int p = (*int)(mem.heap.alloc(8)!);\n\tmem.heap.free(p);\n\t*int q = (*int)(mem.heap.alloc(8)!);\n\tbool same = q == p;\n\tmem.heap.free(q);\n", false},
-		{"only the length is read", "\t[]int xs = mem.make<int>(mem.heap, 3)!;\n\tmem.free(mem.heap, xs);\n\tint n = len(xs);\n", false},
+		{"only the length is read", "\t[]int xs = mem.heap.make<int>(3)!;\n\tmem.free(mem.heap, xs);\n\tint n = len(xs);\n", false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -2845,15 +2859,15 @@ func TestAStatefulStructCannotBePassedByValueToAConstraint(t *testing.T) {
 	}
 	head := "import \"std/mem\";\n\nstruct Stateless implements mem.Allocator {}\nfunc (*Stateless) alloc(int n) !*void => mem.heap.alloc(n)!;\nfunc (*Stateless) allocDirty(int n) !*void => mem.heap.allocDirty(n)!;\nfunc (*Stateless) realloc(?*void p, int old, int n) !*void => mem.heap.realloc(p, old, n)!;\nfunc (*Stateless) free(?*void p) {}\n\n"
 
-	byValue := messages("import \"std/mem\";\n\nfunc main() {\n\tmem.Arena a;\n\t*int p = mem.create<int>(a)!!;\n\tp@ = 1;\n\ta.release();\n}\n")
+	byValue := messages("import \"std/mem\";\n\nfunc main() {\n\tmem.Arena a;\n\t*int p = a.create<int>()!!;\n\tp@ = 1;\n\tmem.free(a, p);\n}\n")
 	if !strings.Contains(byValue, "Arena does not satisfy Allocator") || !strings.Contains(byValue, "pass a pointer, as in &value") {
 		t.Errorf("an arena by value should be refused with the advice to pass a pointer: %q", byValue)
 	}
-	byPointer := messages("import \"std/mem\";\n\nfunc main() {\n\tmem.Arena a;\n\t*int p = mem.create<int>(&a)!!;\n\tp@ = 1;\n\ta.release();\n}\n")
+	byPointer := messages("import \"std/mem\";\n\nfunc main() {\n\tmem.Arena a;\n\t*int p = a.create<int>()!!;\n\tp@ = 1;\n\tmem.free(&a, p);\n\ta.release();\n}\n")
 	if byPointer != "" {
 		t.Errorf("an arena by pointer is fine: %q", byPointer)
 	}
-	stateless := messages(head + "func main() {\n\tStateless s;\n\t*int p = mem.create<int>(s)!!;\n\tp@ = 1;\n\tmem.free(s, p);\n}\n")
+	stateless := messages(head + "func main() {\n\tStateless s;\n\t*int p = s.create<int>()!!;\n\tp@ = 1;\n\tmem.free(s, p);\n}\n")
 	if strings.Contains(stateless, "does not satisfy") {
 		t.Errorf("a struct without fields has no state to copy: %q", stateless)
 	}
@@ -3073,5 +3087,65 @@ func TestStructFieldShorthandErrors(t *testing.T) {
 		if !slices.ContainsFunc(messages, func(m string) bool { return strings.Contains(m, tc.want) }) {
 			t.Errorf("%s: errors %q, want one with %q", tc.name, messages, tc.want)
 		}
+	}
+}
+
+const providedProject = "interface Sink {\n\tfunc put(int n) int;\n\n\tfunc (Sink s) twice(int n) int {\n\t\treturn s.put(n) + s.put(n);\n\t}\n}\n\nstruct Counter implements Sink {\n\tint total;\n}\n\nfunc (*Counter c) put(int n) int {\n\tc.total += n;\n\treturn c.total;\n}\n\nfunc use(Sink s) int {\n\treturn s.twice(5);\n}\n\nfunc main() {\n\tCounter c;\n\tint n = c.twice(1);\n\tint m = use(&c);\n\tc.total = n + m;\n}\n"
+
+func TestProvidedMethodsInLSP(t *testing.T) {
+	c := start(t)
+	p := c.open(map[string]string{"main.wsp": providedProject})
+	for _, d := range p.diagnostics() {
+		if d.Severity <= 2 {
+			t.Errorf("unexpected diagnostic: %s", d.Message)
+		}
+	}
+	if text, changed := p.formatted(); changed {
+		t.Errorf("formatting changed an already formatted file:\n%s", text)
+	}
+	for _, symbol := range p.symbols() {
+		if strings.Contains(symbol, "__") {
+			t.Errorf("outline shows the hidden function %q", symbol)
+		}
+	}
+
+	cases := []struct {
+		probe string
+		hover string
+		line  int
+	}{
+		{"return s.tw¦ice(5);", "func (Sink s) twice(int n) int", 3},
+		{"int n = c.tw¦ice(1);", "func (Sink s) twice(int n) int", 3},
+	}
+	for _, tc := range cases {
+		plain := strings.Replace(tc.probe, "¦", "", 1)
+		p := c.open(map[string]string{"main.wsp": strings.Replace(providedProject, plain, tc.probe, 1)})
+		if got := p.hover(); !strings.Contains(got, tc.hover) {
+			t.Errorf("%s: hover %q does not contain %q", tc.probe, got, tc.hover)
+		}
+		if defs := p.definition(); len(defs) == 0 || int(defs[0].Range.Start.Line) != tc.line {
+			t.Errorf("%s: definition %v, want line %d", tc.probe, defs, tc.line)
+		}
+	}
+
+	for _, tc := range []struct{ name, probe string }{
+		{"on an interface value", "return s.¦twice(5);"},
+		{"on a type that implements it", "int n = c.¦twice(1);"},
+	} {
+		plain := strings.Replace(tc.probe, "¦", "", 1)
+		p := c.open(map[string]string{"main.wsp": strings.Replace(providedProject, plain, tc.probe, 1)})
+		if got := p.completion(); !slices.Contains(got, "twice") {
+			t.Errorf("%s: twice missing from %v", tc.name, got[:min(len(got), 12)])
+		}
+	}
+
+	clash := strings.Replace(providedProject, "func use(Sink s)", "func (*Counter c) twice(int n) int {\n\treturn n;\n}\n\nfunc use(Sink s)", 1)
+	p = c.open(map[string]string{"main.wsp": clash})
+	found := false
+	for _, d := range p.diagnostics() {
+		found = found || strings.Contains(d.Message, "provides the method twice")
+	}
+	if !found {
+		t.Errorf("no error for a method that redefines a provided one")
 	}
 }

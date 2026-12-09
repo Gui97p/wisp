@@ -5,7 +5,7 @@ import "std/seq";
 const COUNT = 500000;
 
 func main() {
-	[]byte text = mem.make<byte>(mem.heap, COUNT * 16)!!;
+	[]byte text = mem.heap.make<byte>(COUNT * 16)!!;
 	for i in 0..COUNT * 2 {
 		int at = i * 8;
 		text[at] = 'k';

@@ -1400,25 +1400,25 @@ func main() {
 
     int wrote = fmt.format(&io.discard, "{} and {}", 42, "text")!!;
     check(wrote == 11 && io.discard.dropped == 11, "discard drops what a format writes and counts it");
-    io.writeString(&io.discard, "more")!!;
+    io.discard.writeString("more")!!;
     check(io.discard.dropped == 15, "discard keeps counting");
 
     Chunks source = Chunks{left: 100, fill: 'z'};
     io.LimitReader limited = io.limitReader(&source, 20);
-    []byte got = io.readAll(&room, &limited)!!;
+    []byte got = limited.readAll(&room)!!;
     check(len(got) == 20 && limited.remaining() == 0, "limitReader stops at the limit");
     check(source.left == 80, "limitReader leaves the rest of the source unread");
     mem.free(&room, got);
 
     Chunks short = Chunks{left: 5, fill: 'y'};
     io.LimitReader roomy = io.limitReader(&short, 50);
-    []byte few = io.readAll(&room, &roomy)!!;
+    []byte few = roomy.readAll(&room)!!;
     check(len(few) == 5 && roomy.remaining() == 45, "limitReader ends when the source ends first");
     mem.free(&room, few);
 
     Chunks nothing = Chunks{left: 9, fill: 'n'};
     io.LimitReader zero = io.limitReader(&nothing, -3);
-    []byte none = io.readAll(&room, &zero)!!;
+    []byte none = zero.readAll(&room)!!;
     check(len(none) == 0 && nothing.left == 9, "a negative limit reads nothing");
     mem.free(&room, none);
 
@@ -1426,7 +1426,7 @@ func main() {
     strings.Builder two = strings.builder(&room);
     io.TeeWriter both = io.teeWriter(&one, &two);
     check(fmt.fprint(&both, "x={} ", 7)!! == 4, "teeWriter returns the length once");
-    io.writeString(&both, "end")!!;
+    both.writeString("end")!!;
     check(one.text() == "x=7 end" && two.text() == "x=7 end", "teeWriter writes the same bytes to both");
 }
 `, expected: []string{"discard drops what a format writes and counts it", "discard keeps counting", "limitReader stops at the limit", "limitReader leaves the rest of the source unread", "limitReader ends when the source ends first", "a negative limit reads nothing", "teeWriter returns the length once", "teeWriter writes the same bytes to both"}},
@@ -1454,28 +1454,28 @@ func (*Chunks c) read([]byte buf) !?int {
 
 func main() {
     Chunks small = Chunks{left: 20, fill: 'a'};
-    []byte data = io.readAll(mem.heap, &small)!!;
+    []byte data = small.readAll(mem.heap)!!;
     check(len(data) == 20 && data[0] == 'a' && data[19] == 'a', "readAll reads a source that gives short pieces");
     mem.free(mem.heap, data);
 
     Chunks big = Chunks{left: 1000, fill: 'b'};
-    []byte grown = io.readAll(mem.heap, &big)!!;
+    []byte grown = big.readAll(mem.heap)!!;
     check(len(grown) == 1000 && grown[999] == 'b', "readAll grows past its first block");
     mem.free(mem.heap, grown);
 
     Chunks none = Chunks{left: 0, fill: 'c'};
-    []byte empty = io.readAll(mem.heap, &none)!!;
+    []byte empty = none.readAll(mem.heap)!!;
     check(len(empty) == 0, "readAll of an empty source is empty");
     mem.free(mem.heap, empty);
 
     Chunks text = Chunks{left: 5, fill: 'x'};
-    string s = io.readAllString(mem.heap, &text)!!;
+    string s = text.readAllString(mem.heap)!!;
     check(s == "xxxxx", "readAllString gives the text");
     mem.free(mem.heap, s);
 
     Chunks exact = Chunks{left: 10, fill: 'd'};
     [10]byte whole;
-    check(io.readFull(&exact, whole)!! == 10, "readFull fills the buffer");
+    check(exact.readFull(whole)!! == 10, "readFull fills the buffer");
 }
 `, expected: []string{"readAll reads a source that gives short pieces", "readAll grows past its first block", "readAll of an empty source is empty", "readAllString gives the text", "readFull fills the buffer"}},
 
@@ -1496,7 +1496,7 @@ public func drain<mem.Allocator A, Source S>(A a, S s) !int {
 }
 
 public func fill<mem.Allocator A>(A a, int n) ![]int {
-    []int items = mem.make<int>(a, n)!;
+    []int items = a.make<int>(n)!;
     for i in 0..n {
         items[i] = i;
     }
@@ -3442,11 +3442,11 @@ func (*Counter c) free(?*void p) {
 }
 
 inline func ints(*Counter c, int n) ![]int {
-    return mem.make<int>(c, n)!;
+    return c.make<int>(n)!;
 }
 
 func total(*Counter c, int n) !int {
-    []int xs = mem.make<int>(c, n)!;
+    []int xs = c.make<int>(n)!;
     defer mem.free(c, xs);
     int sum;
     for i, _ in xs {
@@ -3458,24 +3458,24 @@ func total(*Counter c, int n) !int {
 
 func main() ! {
     Counter c;
-    []int xs = mem.make<int>(&c, 5)!;
+    []int xs = c.make<int>(5)!;
     check(len(xs) == 5 && xs[0] == 0 && xs[4] == 0, "make gives a zeroed slice of the length asked");
     check(c.allocs == 1 && c.bytes == 40, "make asks the allocator for count times the size");
     xs[2] = 42;
     check(xs[2] == 42, "the slice is usable");
 
-    []Node nodes = mem.make<Node>(&c, 3)!;
+    []Node nodes = c.make<Node>(3)!;
     nodes[1].value = 7;
     check(len(nodes) == 3 && nodes[0].next == null && nodes[1].value == 7, "make of a struct");
 
-    *Node n = mem.create<Node>(&c)!;
+    *Node n = c.create<Node>()!;
     n.value = 9;
     check(n.value == 9 && n.next == null && c.bytes == 40 + 3 * 16 + 16, "create gives a zeroed value and a pointer");
 
-    []byte raw = mem.makeDirty<byte>(&c, 16)!;
+    []byte raw = c.makeDirty<byte>(16)!;
     check(len(raw) == 16 && c.dirty == 1, "makeDirty asks for memory that is not cleared");
 
-    []int none = mem.make<int>(&c, 0)!;
+    []int none = c.make<int>(0)!;
     check(len(none) == 0, "make of zero elements");
 
     mem.free(&c, xs);
@@ -3490,10 +3490,10 @@ func main() ! {
     mem.free(&c, viaInline);
 
     Counter small = Counter{limit: 1};
-    []int first = mem.make<int>(&small, 2)!;
-    let second, failure = mem.make<int>(&small, 2);
+    []int first = small.make<int>(2)!;
+    let second, failure = small.make<int>(2);
     check(failure == errors.Kind.OutOfMemory && len(second) == 0, "a failing allocator makes make fail");
-    []int fallback = mem.make<int>(&small, 2) ?? first;
+    []int fallback = small.make<int>(2) ?? first;
     check(len(fallback) == 2, "make can be handled with ??");
     mem.free(&small, first);
 }
@@ -3825,24 +3825,24 @@ func (*Impl i) get() int => i.v;
 
 func main() ! {
     Counter counts;
-    []int xs = mem.make<int>(&counts, 4)!;
-    *int one = mem.create<int>(&counts)!;
-    *Impl raw = mem.create<Impl>(&counts)!;
+    []int xs = counts.make<int>(4)!;
+    *int one = counts.create<int>()!;
+    *Impl raw = counts.create<Impl>()!;
     Thing thing = raw;
-    string text = string(mem.make<byte>(&counts, 3)!);
+    string text = string(counts.make<byte>(3)!);
     ?*int none = null;
     mem.free(&counts, xs, one, thing, text, none);
     check(counts.frees == 5, "each argument is released on its own, null included");
 
-    []int ys = mem.make<int>(&counts, 2)!;
+    []int ys = counts.make<int>(2)!;
     mem.free(&counts, ys);
     check(counts.frees == 6, "one argument still works");
 
     mem.free(&counts);
     check(counts.frees == 6, "no argument releases nothing");
 
-    []int zs = mem.make<int>(&counts, 2)!;
-    *int w = mem.create<int>(&counts)!;
+    []int zs = counts.make<int>(2)!;
+    *int w = counts.create<int>()!;
     {
         defer mem.free(&counts, zs, w);
     }
@@ -3878,14 +3878,14 @@ func (*Counter c) free(?*void p) {
 }
 
 func main() ! {
-    []int onHeap = mem.make<int>(mem.heap, 4)!;
+    []int onHeap = mem.heap.make<int>(4)!;
     onHeap[3] = 9;
     check(len(onHeap) == 4 && onHeap[0] == 0 && onHeap[3] == 9, "the heap is a value the builtins accept");
     mem.free(mem.heap, onHeap);
 
     mem.Arena arena;
     mem.Allocator viaArena = &arena;
-    []int a = mem.make<int>(viaArena, 8)!;
+    []int a = viaArena.make<int>(8)!;
     a[7] = 70;
     check(len(a) == 8 && a[7] == 70, "an arena as an Allocator value");
     mem.free(viaArena, a);
@@ -3894,52 +3894,52 @@ func main() ! {
     [256]byte storage;
     mem.Fixed fixed = mem.fixed(storage);
     mem.Allocator viaFixed = &fixed;
-    *int one = mem.create<int>(viaFixed)!;
+    *int one = viaFixed.create<int>()!;
     one@ = 5;
     check(one@ == 5 && fixed.used() >= 8, "a fixed buffer as an Allocator value");
 
     Counter counts;
     mem.Allocator counting = &counts;
     mem.Arena child = mem.Arena{parent: counting};
-    []byte block = mem.make<byte>(&child, 100)!;
+    []byte block = child.make<byte>(100)!;
     check(len(block) == 100 && counts.allocs == 1, "an arena takes its memory from its parent");
     child.release();
     check(counts.frees == 1, "release hands the chunks back to the parent");
 
-    []int xs = mem.make<int>(mem.heap, 3)!;
+    []int xs = mem.heap.make<int>(3)!;
     xs[0] = 1;
     xs[2] = 3;
-    xs = mem.resize(mem.heap, xs, 6)!;
+    xs = mem.heap.resize(xs, 6)!;
     check(len(xs) == 6 && xs[0] == 1 && xs[2] == 3 && xs[3] == 0 && xs[5] == 0, "resize grows a slice and keeps its content, zeroing the rest");
-    xs = mem.resize(mem.heap, xs, 2)!;
+    xs = mem.heap.resize(xs, 2)!;
     check(len(xs) == 2 && xs[0] == 1, "resize shrinks a slice");
-    xs = mem.resize(mem.heap, xs, 5)!;
+    xs = mem.heap.resize(xs, 5)!;
     check(xs[2] == 0 && xs[4] == 0, "memory that comes back after a shrink is zeroed");
     mem.free(mem.heap, xs);
 
     mem.Arena grower;
-    []int g = mem.make<int>(&grower, 4)!;
+    []int g = grower.make<int>(4)!;
     g[0] = 11;
     *int before = (*int)(g);
-    g = mem.resize(&grower, g, 8)!;
+    g = grower.resize(g, 8)!;
     check((*int)(g) == before && g[0] == 11 && g[7] == 0, "an arena grows its last block in place");
-    []int other = mem.make<int>(&grower, 2)!;
-    g = mem.resize(&grower, g, 100)!;
+    []int other = grower.make<int>(2)!;
+    g = grower.resize(g, 100)!;
     check(g[0] == 11 && len(g) == 100 && len(other) == 2, "an arena copies a block that is not the last");
     grower.release();
 
     [128]byte small;
     mem.Fixed tight = mem.fixed(small);
-    []int t = mem.make<int>(&tight, 4)!;
+    []int t = tight.make<int>(4)!;
     t[1] = 4;
-    t = mem.resize(&tight, t, 8)!;
+    t = tight.resize(t, 8)!;
     check(t[1] == 4 && len(t) == 8, "a fixed buffer grows its last block in place");
-    let _, full = mem.resize(&tight, t, 100);
+    let _, full = tight.resize(t, 100);
     check(full == errors.Kind.NoSpace, "resize fails like the allocator does");
     check(len(t) == 8 && t[1] == 4, "the old slice stays valid when resize fails");
 
     []int none = .{};
-    []int fresh = mem.resize(mem.heap, none, 3)!;
+    []int fresh = mem.heap.resize(none, 3)!;
     check(len(fresh) == 3 && fresh[0] == 0, "resize of an empty slice allocates");
     mem.free(mem.heap, fresh);
 }
@@ -5782,15 +5782,15 @@ func main() ! {
     check(counting.blocks() == 0 && counting.bytes() == 0 && counting.allocated() == 500, "everything freed, totals kept");
 
     mem.Failing failing = mem.failingAfter(mem.heap, 2);
-    []int s = mem.make<int>(&failing, 4)!;
-    []int t = mem.make<int>(&failing, 4)!;
-    let u, e = mem.make<int>(&failing, 4);
+    []int s = failing.make<int>(4)!;
+    []int t = failing.make<int>(4)!;
+    let u, e = failing.make<int>(4);
     check(e == errors.Kind.OutOfMemory && len(u) == 0, "the third allocation fails");
     check(failing.calls() == 3, "failing counts the attempts");
     mem.free(&failing, s);
     mem.free(&failing, t);
     failing.reset();
-    []int again = mem.make<int>(&failing, 4)!;
+    []int again = failing.make<int>(4)!;
     check(len(again) == 4, "reset starts the count again");
     mem.free(&failing, again);
 
@@ -5803,7 +5803,7 @@ func main() ! {
     check(p3 == p1 && p3@ == 0 && pool.blocks() == 2, "a freed block comes back zeroed");
     let big, tooBig = pool.alloc(25);
     check(tooBig == errors.Kind.Invalid && big == null, "a request larger than the block is refused");
-    []int fromPool = mem.make<int>(&pool, 3)!;
+    []int fromPool = pool.make<int>(3)!;
     check(len(fromPool) == 3 && pool.blocks() == 3, "a pool serves the builtins");
     mem.free(&pool, fromPool);
     pool.free(p2);
@@ -5814,10 +5814,10 @@ func main() ! {
     mem.Debug debug;
     mem.Counting inner = mem.Counting{parent: mem.heap};
     debug.parent = &inner;
-    []int d = mem.make<int>(&debug, 10)!;
+    []int d = debug.make<int>(10)!;
     d[9] = 5;
     check(len(d) == 10 && d[0] == 0 && debug.blocks() == 1 && inner.blocks() == 1, "debug passes through to its parent");
-    []int grown = mem.resize(&debug, d, 20)!;
+    []int grown = debug.resize(d, 20)!;
     check(grown[9] == 5 && grown[19] == 0 && debug.blocks() == 1, "debug keeps the contents when a block moves");
     mem.free(&debug, grown);
     check(debug.blocks() == 0 && debug.report() == 0, "no leaks");
@@ -10965,7 +10965,7 @@ func main() ! {
     check(closedRead == errors.Kind.Invalid, "a closed file refuses to read");
 
     os.File a = os.open(path, os.WRITE | os.APPEND)!;
-    io.writeString(&a, "\nappended")!;
+    a.writeString("\nappended")!;
     a.close()!;
     []byte all = os.readFile(mem.heap, path)!;
     check(len(all) == 32 && string(all[len(all) - 8..]) == "appended", "append adds to the end");
@@ -12277,9 +12277,9 @@ struct Point implements fmt.Display {
 }
 
 func (*Point p) display(io.Writer w) ! {
-    io.writeString(w, "(")!;
+    w.writeString("(")!;
     fmt.fprint(w, "{p.x},{p.y}")!;
-    io.writeString(w, ")")!;
+    w.writeString(")")!;
 }
 
 func fl(string format, ...args) string {
@@ -12438,9 +12438,9 @@ struct Point implements fmt.Display {
 }
 
 func (*Point p) display(io.Writer w) ! {
-    io.writeString(w, "(")!;
+    w.writeString("(")!;
     fmt.fprint(w, "{p.x},{p.y}")!;
-    io.writeString(w, ")")!;
+    w.writeString(")")!;
 }
 
 func fl(string format, ...args) string {
@@ -14949,7 +14949,7 @@ func (*Src s) read<T>(*T out, mem.Allocator a) ! {
             out@ = item;
         }
         *<E> => {
-            *E p = mem.create<E>(a)!;
+            *E p = a.create<E>()!;
             s.read(p, a)!;
             out@ = p;
         }
@@ -15197,7 +15197,7 @@ func main() !{
 	{dir: "io_fixed_writer", src: `import "std/io";
 
 func refused(io.Writer w, string text) bool {
-    io.writeString(w, text) ?? return true;
+    w.writeString(text) ?? return true;
     return false;
 }
 
@@ -15205,16 +15205,16 @@ func main() !{
     [8]byte store;
     io.FixedWriter w = io.fixedWriter(store);
     check(w.len() == 0 && w.text() == "", "starts empty");
-    io.writeString(&w, "abc")!;
-    io.writeByte(&w, 'd')!;
+    w.writeString("abc")!;
+    w.writeByte('d')!;
     check(w.text() == "abcd" && w.len() == 4, "keeps what was written");
     check(len(w.bytes()) == 4 && w.bytes()[0] == 'a', "bytes is the written part");
     check(refused(&w, "12345") && w.text() == "abcd", "a write that does not fit is refused whole");
-    io.writeString(&w, "1234")!;
+    w.writeString("1234")!;
     check(w.text() == "abcd1234" && w.len() == 8, "the last byte fits");
     check(refused(&w, "x") && w.len() == 8, "a full writer refuses");
     w.reset();
-    io.writeChar(&w, 'é')!;
+    w.writeChar('é')!;
     check(w.len() == 2 && w.text() == "é", "a char is written as utf-8");
     check(store[0] == 0xC3, "the bytes go to the buffer of the caller");
 }
@@ -17255,9 +17255,9 @@ import "std/strings";
 
 func main() ! {
     strings.Builder b;
-    io.writeString(&b, "hello")!;
-    io.writeByte(&b, ' ')!;
-    io.writeString(&b, "world")!;
+    b.writeString("hello")!;
+    b.writeByte(' ')!;
+    b.writeString("world")!;
     check(b.text() == "hello world" && b.len() == 11, "a builder collects what is written");
 
     int written = b.write([]byte("!!"))!;
@@ -17265,12 +17265,12 @@ func main() ! {
 
     b.reset();
     check(b.len() == 0 && b.text() == "", "reset empties it");
-    io.writeString(&b, "again")!;
+    b.writeString("again")!;
     check(b.text() == "again", "and it can be used again");
 
     strings.Builder big;
     for i in 0..1000 {
-        io.writeString(&big, "0123456789")!;
+        big.writeString("0123456789")!;
     }
     check(big.len() == 10000 && big.text()[9999] == '9' && big.text()[10] == '0', "it grows as much as needed");
     big.release();
@@ -17281,7 +17281,7 @@ func main() ! {
     counted.reserve(100)!;
     check(counting.blocks() == 1, "reserve takes the memory once");
     for i in 0..50 {
-        io.writeString(&counted, "ab")!;
+        counted.writeString("ab")!;
     }
     check(counting.blocks() == 1 && counted.len() == 100, "writes that fit do not allocate again");
     counted.release();
@@ -17292,14 +17292,14 @@ func main() ! {
     strings.Builder small = strings.builder(&fixed);
     let _, tooMuch = small.write([]byte("0123456789012345678901234567890123456789012345678901234567890123456789"));
     check(tooMuch == errors.Kind.NoSpace && small.len() == 0, "a write that does not fit changes nothing");
-    io.writeString(&small, "fits")!;
+    small.writeString("fits")!;
     check(small.text() == "fits", "and the builder is still usable");
 
     strings.Builder kept;
-    io.writeString(&kept, "kept text")!;
+    kept.writeString("kept text")!;
     string mine = kept.take();
     check(mine == "kept text" && kept.len() == 0, "take hands the text over and empties the builder");
-    io.writeString(&kept, "next")!;
+    kept.writeString("next")!;
     check(mine == "kept text" && kept.text() == "next", "the taken text does not change when the builder is used again");
     mem.free(mem.heap, mine);
     kept.release();
@@ -17308,7 +17308,7 @@ func main() ! {
 
     mem.Counting owner;
     strings.Builder owned = strings.builder(&owner);
-    io.writeString(&owned, "owned by the caller")!;
+    owned.writeString("owned by the caller")!;
     string taken = owned.take();
     check(owner.blocks() == 1, "the block is still allocated after take");
     mem.free(&owner, taken);
@@ -17316,8 +17316,8 @@ func main() ! {
 
     strings.Builder a;
     strings.Builder c;
-    io.writeString(&a, "left")!;
-    io.writeString(&c, "right")!;
+    a.writeString("left")!;
+    c.writeString("right")!;
     check(a.text() == "left" && c.text() == "right", "two builders do not share anything");
     a.release();
     c.release();
@@ -17674,6 +17674,93 @@ func main() {
     check(shapes.double(21) == 42 && shapes.double(1.5) == 3.0, "a public type set of another module");
 }
 `, expected: []string{"a private type implements a public interface of another module", "a public type with public methods does too", "a public type set of another module"}},
+
+	{dir: "interfaces_provided", files: map[string]string{"sinks/sinks.wsp": `import "std/errors";
+
+public interface Sink {
+    func put(int n) !int;
+
+    func (Sink s) twice(int n) !int {
+        return s.put(n)! + s.put(n)!;
+    }
+
+    func (Sink s) thrice(int n) !int => s.twice(n)! + s.put(n)!;
+
+    func (Sink s) pick<T>(T first, T second, bool left) T => if left => first : second;
+}
+
+public interface Named {
+    func name() string;
+
+    func (Named n) shout() string => n.name();
+}
+
+public interface Both { Sink & Named }
+
+public interface Box<T> {
+    func get() T;
+
+    func (Box<T> b) pair() (T, T) => b.get(), b.get();
+}
+`}, src: `import "sinks";
+import "std/errors";
+
+struct Counter implements sinks.Sink {
+    int total;
+}
+
+func (*Counter c) put(int n) !int {
+    if n < 0 => fail errors.kindf(errors.Kind.Invalid, "negative");
+    c.total += n;
+    return c.total;
+}
+
+public struct Tally implements sinks.Both {
+    int total;
+}
+
+public func (*Tally t) put(int n) !int {
+    t.total += n;
+    return t.total;
+}
+
+public func (*Tally t) name() string => "tally";
+
+struct IntBox implements sinks.Box<int> {
+    int v;
+}
+
+func (*IntBox b) get() int => b.v;
+
+func viaInterface(sinks.Sink s) !int => s.twice(10)!;
+
+func viaBoth(sinks.Both b) string => b.shout();
+
+func viaBound<sinks.Sink S>(S s) !int => s.twice(1)!;
+
+func main() {
+    Counter c;
+    int first = c.twice(1) ?? 0;
+    check(first == 3 && c.total == 2, "a method with a body on a concrete type");
+    sinks.Sink s = &c;
+    int second = viaInterface(s) ?? 0;
+    check(second == 34 && c.total == 22, "on an interface value, dispatching to the type");
+    int third = c.thrice(1) ?? 0;
+    check(third == 72 && c.total == 25, "one method with a body calls another");
+    check(s.pick<string>("a", "b", false) == "b", "a method with a body can be generic");
+    int failed = c.twice(-1) ?? -7;
+    check(failed == -7, "it propagates the error of the method it calls");
+    Tally t;
+    check(t.shout() == "tally" && viaBoth(&t) == "tally", "through a composed interface, across modules");
+    int sixth = t.twice(2) ?? 0;
+    check(sixth == 6, "a public type of this module");
+    IntBox b = .{v: 4};
+    let x, y = b.pair();
+    check(x == 4 && y == 4, "a generic interface");
+    int bound = viaBound(&c) ?? 0;
+    check(bound == 53, "a bound");
+}
+`, expected: []string{"a method with a body on a concrete type", "on an interface value, dispatching to the type", "one method with a body calls another", "a method with a body can be generic", "it propagates the error of the method it calls", "through a composed interface, across modules", "a public type of this module", "a generic interface", "a bound"}},
 
 	{dir: "interfaces_values", files: map[string]string{"shapes/shapes.wsp": `public interface Shape {
     func area() int;
@@ -21605,12 +21692,12 @@ struct Odd {
 func pattern(int y, int x) byte => byte((y * 7 + x) % 251);
 
 func wide(*mem.Arena a) int {
-    *Wide c = mem.create<Wide>(a)!!;
-    *[32][32]byte source = mem.create<[32][32]byte>(a)!!;
+    *Wide c = a.create<Wide>()!!;
+    *[32][32]byte source = a.create<[32][32]byte>()!!;
     for y in 0..32 {
         for x in 0..32 => source@[y][x] = pattern(y, x);
     }
-    c.cells = mem.create<[32][32]byte>(a)!!@;
+    c.cells = a.create<[32][32]byte>()!!@;
     c.cells = source@;
     int wrong = 0;
     for y in 0..32 {
@@ -21623,8 +21710,8 @@ func wide(*mem.Arena a) int {
 }
 
 func odd(*mem.Arena a) int {
-    *Odd c = mem.create<Odd>(a)!!;
-    *[25][41]byte source = mem.create<[25][41]byte>(a)!!;
+    *Odd c = a.create<Odd>()!!;
+    *[25][41]byte source = a.create<[25][41]byte>()!!;
     for y in 0..25 {
         for x in 0..41 => source@[y][x] = pattern(y, x);
     }

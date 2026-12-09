@@ -10,7 +10,7 @@ import "std/strings";
 public func join(mem.Allocator a, string ...parts) !string {
 	int room = len(sep) * (len(parts) + 1);
 	for _, p in parts => room += len(p);
-	[]byte buf = mem.makeDirty<byte>(a, room)!;
+	[]byte buf = a.makeDirty<byte>(room)!;
 
 	int total;
 	bool seen, firstPassed;
@@ -46,7 +46,7 @@ public func join(mem.Allocator a, string ...parts) !string {
 /// `mem.free`, or to leave to an arena or a `Fixed`. Fails with the error of the
 /// allocator.
 public func clean(mem.Allocator a, string p) !string {
-	[]byte buf = mem.makeDirty<byte>(a, len(p) + len(sep) + 1)!;
+	[]byte buf = a.makeDirty<byte>(len(p) + len(sep) + 1)!;
 
 	int total, depth;
 	int v = volumeLen(p);

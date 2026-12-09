@@ -64,7 +64,7 @@ public func copy<T>([]T dst, src) int {
 
 /// Returns a copy of `src` in a new slice made with `a`. The caller owns it and
 /// gives it back with `mem.free(a, copy)`. Fails with the error of `a`.
-public func clone<mem.Allocator A, T>(A a, []T src) ![]T dst = mem.makeDirty<T>(a, len(src)) ! { copy(dst, src); }
+public func clone<mem.Allocator A, T>(A a, []T src) ![]T dst = a.makeDirty<T>(len(src)) ! { copy(dst, src); }
 
 /// Whether the two slices have the same length and equal elements, compared
 /// with ==.

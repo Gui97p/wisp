@@ -109,7 +109,8 @@ func (a *Analyser) callGenericMethod(expr *ast.CallExpr, member *ast.MemberExpr,
 		a.errorf(expr, "method %s needs a pointer receiver, but the value is a temporary", member.Field)
 	}
 	owner, _, ownerExported := methodOwner(objType)
-	if ft.Module != a.module && !a.waiveAccess && !(ft.Exported && ownerExported) {
+	provided := ft.Decl != nil && ft.Decl.ProvidedBy != ""
+	if ft.Module != a.module && !a.waiveAccess && !provided && !(ft.Exported && ownerExported) {
 		a.errorf(expr, "method %s of %s is not public", member.Field, owner)
 	} else if ft.Private && ft.DeclFile != "" && a.currentFile != "" && ft.DeclFile != a.currentFile {
 		a.errorf(expr, "method %s of %s is private to %s", member.Field, owner, ft.DeclFile)
@@ -142,8 +143,11 @@ func (a *Analyser) callGenericMethod(expr *ast.CallExpr, member *ast.MemberExpr,
 		endLine, endCol := member.EndPosition()
 		name.SetEndPos(endLine, endCol)
 	}
-	expr.Generic = member
+	expr.Generic = expr.Name
 	expr.Name = name
+	if expr.Plain == nil {
+		expr.Plain = append([]ast.Expression{}, expr.Args...)
+	}
 	expr.Args = append([]ast.Expression{receiver}, expr.Args...)
 	return a.callGeneric(expr, ft.GenericMethod.Type, explicit)
 }

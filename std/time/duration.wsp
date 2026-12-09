@@ -53,8 +53,8 @@ func fraction(io.Writer w, uint mag, uint unit, int digits) ! {
 	}
 	int end = digits;
 	loop text[end - 1] == '0' => end--;
-	io.writeByte(w, '.')!;
-	io.writeString(w, string(text[..end]))!;
+	w.writeByte('.')!;
+	w.writeString(string(text[..end]))!;
 }
 
 /// Writes the duration with its largest units: `0s`, `850ns`, `1.5us`, `250ms`,
@@ -63,26 +63,26 @@ func fraction(io.Writer w, uint mag, uint unit, int digits) ! {
 public func (Duration d) display(io.Writer w) ! {
 	int n = int(d);
 	if n == 0 {
-		io.writeString(w, "0s")!;
+		w.writeString("0s")!;
 		return;
 	}
 	uint mag = if n < 0 => uint(-(n + 1)) + 1 : uint(n);
-	if n < 0 => io.writeByte(w, '-')!;
+	if n < 0 => w.writeByte('-')!;
 
 	each {
 		mag < 1_000 => {
 			fraction(w, mag, 1, 1)!;
-			io.writeString(w, "ns")!;
+			w.writeString("ns")!;
 			return;
 		}
 		mag < 1_000_000 => {
 			fraction(w, mag, 1_000, 3)!;
-			io.writeString(w, "us")!;
+			w.writeString("us")!;
 			return;
 		}
 		mag < 1_000_000_000 => {
 			fraction(w, mag, 1_000_000, 6)!;
-			io.writeString(w, "ms")!;
+			w.writeString("ms")!;
 			return;
 		}
 	}
@@ -93,13 +93,13 @@ public func (Duration d) display(io.Writer w) ! {
 	each {
 		hours > 0 => {
 			conv.writeInt(w, hours, 10)!;
-			io.writeByte(w, 'h')!;
+			w.writeByte('h')!;
 		}
 		hours > 0, minutes > 0 => {
 			conv.writeInt(w, minutes, 10)!;
-			io.writeByte(w, 'm')!;
+			w.writeByte('m')!;
 		}
 	}
 	fraction(w, rest % 60_000_000_000, 1_000_000_000, 9)!;
-	io.writeByte(w, 's')!;
+	w.writeByte('s')!;
 }

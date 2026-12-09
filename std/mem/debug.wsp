@@ -2,7 +2,6 @@
 
 import "std/errors";
 import "std/fmt";
-import "std/io";
 import "std/os";
 import "std/strings";
 
@@ -283,7 +282,7 @@ public func (*Debug d) report() int {
 	int k;
 	loop k < groups {
 		fmt.fprintln(&os.stderr, "leak: {counts[k]} blocks, {bytes[k]} bytes, allocated at")!!;
-		io.writeString(&os.stderr, sites[k])!!;
+		os.stderr.writeString(sites[k])!!;
 		k++;
 	}
 	if others > 0 => fmt.fprintln(&os.stderr, "leak: {others} more blocks from other places")!!;

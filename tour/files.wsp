@@ -12,7 +12,6 @@
 // line shows the value that line gives.
 
 import "std/errors";
-import "std/io";
 import "std/mem";
 import "std/os";
 import "std/paths";
@@ -87,8 +86,8 @@ func joining() ! {
 func writeNotes(string file) ! {
 	os.File out = os.create(file)!;
 	defer out.close() ?? {};
-	io.writeString(&out, "one line\n")!;
-	io.writeString(&out, "and another\n")!;
+	out.writeString("one line\n")!;
+	out.writeString("and another\n")!;
 }
 
 func files() ! {

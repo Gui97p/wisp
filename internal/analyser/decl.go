@@ -401,7 +401,7 @@ func (a *Analyser) warnUnusedFuncs() {
 	}
 	for _, d := range a.program.Declarations {
 		decl, ok := d.(*ast.FuncDecl)
-		if !ok || decl.Receiver != nil || decl.Exported || decl.Extern || decl.CExport != "" || decl.Name == "main" || decl.TagNamed("test") != nil || silencesUnused(decl.Name) {
+		if !ok || decl.Receiver != nil || decl.MethodOf != "" || decl.Exported || decl.Extern || decl.CExport != "" || decl.Name == "main" || decl.TagNamed("test") != nil || silencesUnused(decl.Name) {
 			continue
 		}
 		sym, found := a.scope.topLevel(decl.Name, a.declFiles[d])

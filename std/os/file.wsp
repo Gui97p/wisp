@@ -140,7 +140,7 @@ public inline func (*File f) isatty() bool => f.fd >= 0 && sys.isatty(f.fd);
 public func readFile(mem.Allocator a, string path) ![]byte {
 	File f = open(path, READ)!;
 	defer f.close() ?? {};
-	return io.readAll(a, &f)!;
+	return f.readAll(a)!;
 }
 
 /// Writes `data` to the file at `path`, creating it or emptying it. Fails with

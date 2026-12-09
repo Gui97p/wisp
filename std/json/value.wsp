@@ -71,12 +71,12 @@ public func unescape(io.Writer w, string raw) ! {
 			continue;
 		}
 
-		io.writeString(w, raw[start..i])!;
+		w.writeString(raw[start..i])!;
 		i++;
 		if i >= len(raw) => fail error(Kind.Encoding, "unfinished escape");
 		if raw[i] != 'u' {
 			byte e = simpleEscape(raw[i]) ?? fail error(Kind.Encoding, "invalid escape character");
-			io.writeByte(w, e)!;
+			w.writeByte(e)!;
 			i++;
 			start = i;
 			continue;
@@ -94,10 +94,10 @@ public func unescape(io.Writer w, string raw) ! {
 		} else if unit in 0xDC00..=0xDFFF {
 			fail error(Kind.Encoding, "unpaired surrogate");
 		}
-		io.writeChar(w, char(code))!;
+		w.writeChar(char(code))!;
 		start = i;
 	}
-	io.writeString(w, raw[start..])!;
+	w.writeString(raw[start..])!;
 }
 
 func escape(io.Writer w, string s) ! {
@@ -106,24 +106,24 @@ func escape(io.Writer w, string s) ! {
 	for i in 0..len(s) {
 		byte c = s[i];
 		if c >= 0x20 && c != '"' && c != '\\' => continue;
-		io.writeString(w, s[start..i])!;
+		w.writeString(s[start..i])!;
 		start = i + 1;
 		match c {
-			'"' => io.writeString(w, "\\\"")!;
-			'\\' => io.writeString(w, "\\\\")!;
-			8 => io.writeString(w, "\\b")!;
-			12 => io.writeString(w, "\\f")!;
-			10 => io.writeString(w, "\\n")!;
-			13 => io.writeString(w, "\\r")!;
-			9 => io.writeString(w, "\\t")!;
+			'"' => w.writeString("\\\"")!;
+			'\\' => w.writeString("\\\\")!;
+			8 => w.writeString("\\b")!;
+			12 => w.writeString("\\f")!;
+			10 => w.writeString("\\n")!;
+			13 => w.writeString("\\r")!;
+			9 => w.writeString("\\t")!;
 			_ => {
-				io.writeString(w, "\\u00")!;
-				io.writeByte(w, HEX[c >> 4])!;
-				io.writeByte(w, HEX[c & 15])!;
+				w.writeString("\\u00")!;
+				w.writeByte(HEX[c >> 4])!;
+				w.writeByte(HEX[c & 15])!;
 			}
 		}
 	}
-	io.writeString(w, s[start..])!;
+	w.writeString(s[start..])!;
 }
 
 func value(*Scanner s, mem.Allocator a, int depth, limit) !Value => match s.next()! {

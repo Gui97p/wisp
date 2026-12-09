@@ -14,7 +14,7 @@ public struct BufWriter implements Writer {
 
 /// Returns a writer over `out` with a buffer of `size` bytes allocated from `a`.
 /// Give the buffer back with `release`. Fails with the error of the allocator.
-public func bufWriter(mem.Allocator a, Writer out, int size) !BufWriter => .{out, buf: mem.make<byte>(a, size)!, source: a};
+public func bufWriter(mem.Allocator a, Writer out, int size) !BufWriter => .{out, buf: a.make<byte>(size)!, source: a};
 
 /// Buffers `data`, sending what is buffered first when it would not fit. A write
 /// as big as the whole buffer goes straight to the destination. Returns the

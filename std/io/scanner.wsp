@@ -73,7 +73,7 @@ public inline func (*Scanner s) release() => s.reader.release();
 func (*Scanner s) grow() !bool {
 	let r = &s.reader;
 	if len(r.buf) >= s.limit => return false;
-	r.buf = mem.resize(r.source, r.buf, math.min(len(r.buf) * 2, s.limit))!;
+	r.buf = r.source.resize(r.buf, math.min(len(r.buf) * 2, s.limit))!;
 	return true;
 }
 

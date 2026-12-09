@@ -125,8 +125,11 @@ func (a *Analyser) fillInterface(it *InterfaceType, decl *ast.InterfaceDecl, sco
 		}
 	}
 
+	a.fillProvided(it, decl, scope)
+
 	if decl.Constraint != nil {
 		it.Expr = a.resolveConstraint(decl, decl.Constraint, scope, false)
+		a.checkProvidedClash(decl, it)
 	}
 }
 
@@ -323,6 +326,7 @@ func (a *Analyser) verifyImpl(set *ImplSet) {
 	a.currentFile = set.file
 	defer func() { a.currentFile = savedFile }()
 
+	a.attachProvided(set)
 	for _, entry := range set.explicit {
 		problems := a.methodProblems(set.typ, entry.iface)
 		if isBuiltinIterable(entry.iface) {

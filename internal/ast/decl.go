@@ -106,6 +106,7 @@ type FuncDecl struct {
 	Synthesized bool
 	Instance    string
 	MethodOf    string
+	ProvidedBy  string
 	Inline      bool
 	Native      bool
 	Selector    string
@@ -299,6 +300,7 @@ type InterfaceDecl struct {
 	Name       string
 	TypeParams []TypeParam
 	Methods    []InterfaceMethod
+	Provided   []*FuncDecl
 	Constraint *Constraint
 	Exported   bool
 	Reach      int

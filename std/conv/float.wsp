@@ -174,7 +174,7 @@ func shortestOf<math.Float T>([]byte buf, T x) !string {
 public func writeFloat<math.Float T>(io.Writer w, T x) !int {
 	[MaxFloat]byte buf;
 	string text = shortestOf(buf, x)!;
-	io.writeString(w, text)!;
+	w.writeString(text)!;
 	return len(text);
 }
 
@@ -183,7 +183,7 @@ public func writeFloat<math.Float T>(io.Writer w, T x) !int {
 public func writeFixed<math.Float T>(io.Writer w, T x, int n) !int {
 	[MaxFloat]byte buf;
 	string text = fixedText(buf, float(x), n)!;
-	io.writeString(w, text)!;
+	w.writeString(text)!;
 	return len(text);
 }
 
@@ -193,7 +193,7 @@ public func writeFixed<math.Float T>(io.Writer w, T x, int n) !int {
 public func writeExp<math.Float T>(io.Writer w, T x, int n, bool upper) !int {
 	[MaxFloat]byte buf;
 	string text = expText(buf, float(x), n, upper)!;
-	io.writeString(w, text)!;
+	w.writeString(text)!;
 	return len(text);
 }
 

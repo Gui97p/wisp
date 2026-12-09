@@ -237,12 +237,26 @@ func genericMethodSignature(name string, ft *FuncType) (string, bool) {
 	return GenericMethodText(name, fd, TypeText(ft.Receiver)), true
 }
 
+func providedReceiver(fd *ast.FuncDecl) (string, int, bool) {
+	if len(fd.Params) == 0 || fd.Params[0].Type.Name != "Self" || len(fd.TypeParams) == 0 {
+		return "", 0, false
+	}
+	self := fd.TypeParams[len(fd.TypeParams)-1]
+	if self.Name != "Self" || self.Constraint == nil || self.Constraint.Type == nil {
+		return "", 0, false
+	}
+	return self.Constraint.Type.String(), len(fd.TypeParams) - 1 - len(self.Constraint.Type.Args), true
+}
+
 func GenericMethodText(name string, fd *ast.FuncDecl, receiverText string) string {
 	own := len(fd.TypeParams)
 	for _, arg := range fd.Params[0].Type.Args {
 		if arg.Type != nil {
 			own--
 		}
+	}
+	if iface, count, provided := providedReceiver(fd); provided {
+		receiverText, own = iface, count
 	}
 	if own < 0 {
 		own = 0

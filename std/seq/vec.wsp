@@ -37,7 +37,7 @@ public func (*Vec<T> l) reserve(int n) ! {
 	if cap < 8 => cap = 8;
 	loop cap < needed => cap *= 2;
 	int count = len(l.items);
-	[]T bigger = mem.resize<T>(l.source(), l.storage(), cap)!;
+	[]T bigger = l.source().resize<T>(l.storage(), cap)!;
 	l.items = bigger[0..count];
 	l.cap = cap;
 }

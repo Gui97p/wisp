@@ -128,12 +128,11 @@ func (p *Parser) optionalTypeParams() ([]ast.TypeParam, bool) {
 }
 
 func isNameExpr(e ast.Expression) bool {
-	switch v := e.(type) {
+	switch e.(type) {
 	case *ast.IdentLiteral:
 		return true
 	case *ast.MemberExpr:
-		_, ok := v.Object.(*ast.IdentLiteral)
-		return ok
+		return true
 	}
 	return false
 }

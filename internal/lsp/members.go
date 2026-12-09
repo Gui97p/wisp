@@ -202,7 +202,7 @@ func isImportLine(line string) bool {
 }
 
 func isDirectiveLine(t string) bool {
-	for _, name := range []string{"#target", "#standalone"} {
+	for _, name := range []string{"#target", "#standalone", "#allow"} {
 		if strings.HasPrefix(t, name) {
 			rest := t[len(name):]
 			if rest == "" || rest[0] == ' ' || rest[0] == '\t' || strings.HasPrefix(rest, "//") {

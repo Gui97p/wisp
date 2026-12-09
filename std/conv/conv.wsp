@@ -79,7 +79,7 @@ inline func integerText<math.Integer T>([]byte buf, T n, int base, bool upper) !
 public func writeInt<math.Integer T>(io.Writer w, T n, int base) !int {
 	[MaxDigits]byte buf;
 	string text = integerText(buf, n, base, false)!;
-	io.writeString(w, text)!;
+	w.writeString(text)!;
 	return len(text);
 }
 
@@ -87,7 +87,7 @@ public func writeInt<math.Integer T>(io.Writer w, T n, int base) !int {
 public func writeIntUpper<math.Integer T>(io.Writer w, T n, int base) !int {
 	[MaxDigits]byte buf;
 	string text = integerText(buf, n, base, true)!;
-	io.writeString(w, text)!;
+	w.writeString(text)!;
 	return len(text);
 }
 

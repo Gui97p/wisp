@@ -746,6 +746,9 @@ func funcHover(sym *analyser.Symbol, program *ast.Program) string {
 	if ft.Decl != nil && ft.Decl.MethodOf != "" && len(ft.Params) > 0 && len(ft.Decl.Params) == len(ft.Params) {
 		method := *ft
 		method.Receiver = ft.Params[0]
+		if ft.Decl.ProvidedBy != "" {
+			method.Receiver = &analyser.InterfaceType{Name: ft.Decl.ProvidedBy}
+		}
 		method.ReceiverName = ft.Decl.Params[0].Name
 		method.Params = ft.Params[1:]
 		method.ParamNames = nil

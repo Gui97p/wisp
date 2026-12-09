@@ -40,7 +40,7 @@ inline func (*Map<K, V> m) place(uint64 h, int position) {
 inline func (*Map<K, V> m) source() mem.Allocator => m.parent ?? mem.heap;
 func (*Map<K, V> m) grow() ! {
 	int cap = math.max(len(m.index), 8);
-	let entries, index = mem.makeDirty<Entry<K, V>>(m.source(), cap)!, mem.makeDirty<int32>(m.source(), cap * 2)!;
+	let entries, index = m.source().makeDirty<Entry<K, V>>(cap)!, m.source().makeDirty<int32>(cap * 2)!;
 	slices.fill(index, -1);
 
 	[]Entry<K, V> old = m.entries;
@@ -149,7 +149,7 @@ public func (*Map<K, V> m) clone() !Map<K, V> cm {
 	cm.parent = m.parent;
 	cm.live = m.live;
 	if len(m.index) == 0 => return;
-	cm.entries = mem.makeDirty<Entry<K, V>>(m.source(), len(m.index) / 2)!;
+	cm.entries = m.source().makeDirty<Entry<K, V>>(len(m.index) / 2)!;
 	defer! mem.free(m.source(), cm.entries);
 	cm.index = slices.clone(m.source(), m.index)!;
 	slices.copy(cm.entries, m.entries);

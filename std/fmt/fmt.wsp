@@ -25,7 +25,7 @@ public func fprintln(io.Writer out, string text, ...args) !int {
 
 	defer buffer.flush()!;
 	let n, problem = format(&buffer, text, args...);
-	io.writeByte(&buffer, '\n')!;
+	buffer.writeByte('\n')!;
 	if problem != null => fail problem;
 	return n + 1;
 }

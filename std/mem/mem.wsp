@@ -16,6 +16,25 @@ public interface Allocator {
 	func allocDirty(int n) !*void;
 	func realloc(?*void p, int old, int n) !*void;
 	func free(?*void p);
+
+	/// A slice of n zeroed elements of T: `a.make<int>(8)!`. It can fail like the
+	/// allocator does.
+	inline func (Allocator a) make<T>(int n) ![]T => (*T)(a.alloc(n * int(sizeof(T)))!) [0..n];
+
+	/// Like `make`, for memory you are about to overwrite: the elements are not
+	/// cleared, so what they hold before you write is not defined.
+	inline func (Allocator a) makeDirty<T>(int n) ![]T => (*T)(a.allocDirty(n * int(sizeof(T)))!) [0..n];
+
+	/// One zeroed T, as a pointer: `a.create<Pair>()!`.
+	inline func (Allocator a) create<T>() !*T => (*T)(a.alloc(int(sizeof(T)))!);
+
+	/// The slice with n elements: it keeps what it had, and the new elements are
+	/// zeroed. The old size comes from the slice itself.
+	inline func (Allocator a) resize<T>([]T items, int n) ![]T {
+		int size = int(sizeof(T));
+		*void p = a.realloc(items, len(items) * size, n * size)!;
+		return (*T)(p)[0..n];
+	}
 }
 
 struct Raw implements Allocator {}
@@ -82,25 +101,6 @@ public func (*Heap) realloc(?*void p, int old, int n) !*void => source().realloc
 /// double free, a pointer into the middle of a block or an overflowed block is a
 /// panic, and blocks never freed are reported when the program exits.
 public func (*Heap) free(?*void p) => source().free(p);
-
-/// A slice of n zeroed elements of T: `mem.make<int>(mem.heap, 8)!`. It can
-/// fail like the allocator does.
-public inline func make<T, Allocator A>(A a, int n) ![]T => (*T)(a.alloc(n * int(sizeof(T)))!)[0..n];
-
-/// Like `make`, for memory you are about to overwrite: the elements are not
-/// cleared, so what they hold before you write is not defined.
-public inline func makeDirty<T, Allocator A>(A a, int n) ![]T => (*T)(a.allocDirty(n * int(sizeof(T)))!)[0..n];
-
-/// One zeroed T, as a pointer: `mem.create<Pair>(mem.heap)!`.
-public inline func create<T, Allocator A>(A a) !*T => (*T)(a.alloc(int(sizeof(T)))!);
-
-/// The slice with n elements: it keeps what it had, and the new elements are
-/// zeroed. The old size comes from the slice itself.
-public inline func resize<T, Allocator A>(A a, []T items, int n) ![]T {
-	int size = int(sizeof(T));
-	*void p = a.realloc(items, len(items) * size, n * size)!;
-	return (*T)(p)[0..n];
-}
 
 /// Gives a block back: a pointer, a slice, an array or a string that came from
 /// the allocator, or an interface value that holds such a pointer. Null is

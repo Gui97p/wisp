@@ -113,34 +113,34 @@ func (*Sink w) putChar(char v, Spec s) !bool _ = true {
 	Piece piece; match s.kind {
 		0, 'c' => {
 			w.scratch.reset();
-			io.writeChar(&w.scratch, v)!;
+			w.scratch.writeChar(v)!;
 			piece.body = w.scratch.text();
 		}
 		'U' => {
 			w.scratch.reset();
-			for math.max(0, 4 - math.max(1, int(bits.length(uint(v)) + 3) / 4)) => io.writeByte(&w.scratch, '0')!;
+			for math.max(0, 4 - math.max(1, int(bits.length(uint(v)) + 3) / 4)) => w.scratch.writeByte('0')!;
 			conv.writeIntUpper(&w.scratch, uint(v), 16)!;
 			piece.radix = "U+";
 			piece.body = w.scratch.text();
 		}
 		'q' => {
 			w.scratch.reset();
-			io.writeByte(&w.scratch, '\'')!;
+			w.scratch.writeByte('\'')!;
 			match uint(v) {
-				'\n' => io.writeString(&w.scratch, "\\n")!;
-				'\t' => io.writeString(&w.scratch, "\\t")!;
-				'\r' => io.writeString(&w.scratch, "\\r")!;
-				'\0' => io.writeString(&w.scratch, "\\0")!;
-				'\\' => io.writeString(&w.scratch, "\\\\")!;
-				'\'' => io.writeString(&w.scratch, "\\\'")!;
+				'\n' => w.scratch.writeString("\\n")!;
+				'\t' => w.scratch.writeString("\\t")!;
+				'\r' => w.scratch.writeString("\\r")!;
+				'\0' => w.scratch.writeString("\\0")!;
+				'\\' => w.scratch.writeString("\\\\")!;
+				'\'' => w.scratch.writeString("\\\'")!;
 				..0x20, 0x7F => {
-					io.writeString(&w.scratch, "\\x")!;
-					if uint(v) < 16 => io.writeByte(&w.scratch, '0')!;
+					w.scratch.writeString("\\x")!;
+					if uint(v) < 16 => w.scratch.writeByte('0')!;
 					conv.writeIntUpper(&w.scratch, uint(v), 16)!;
 				}
-				_ => io.writeChar(&w.scratch, v)!;
+				_ => w.scratch.writeChar(v)!;
 			}
-			io.writeByte(&w.scratch, '\'')!;
+			w.scratch.writeByte('\'')!;
 			piece.body = w.scratch.text();
 		}
 		_ => piece = w.renderUint(uint(v), s)!;

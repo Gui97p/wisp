@@ -246,7 +246,7 @@ public func decodeBuilder(mem.Allocator a, Alphabet alpha, string s) !strings.Bu
 /// caller frees it with `mem.free`, or leaves it to an arena or a `Fixed`. Fails
 /// with the error of the allocator.
 public func encodeString(mem.Allocator a, Alphabet alpha, string src) !string {
-	[]byte buf = mem.makeDirty<byte>(a, encodedLen(alpha, len(src)))!;
+	[]byte buf = a.makeDirty<byte>(encodedLen(alpha, len(src)))!;
 	defer! a.free(buf);
 	io.FixedWriter w = io.fixedWriter(buf);
 	encode(alpha, &w, src)!;
@@ -257,7 +257,7 @@ public func encodeString(mem.Allocator a, Alphabet alpha, string src) !string {
 /// from `a`. The caller frees it with `mem.free`, or leaves it to an arena or a
 /// `Fixed`. Fails with `Invalid` as `decode` does, or with the error of the
 /// allocator.
-public func decodeBytes(mem.Allocator a, Alphabet alpha, string s) ![]byte buf = mem.makeDirty<byte>(a, decodedLen(s)) ! {
+public func decodeBytes(mem.Allocator a, Alphabet alpha, string s) ![]byte buf = a.makeDirty<byte>(decodedLen(s)) ! {
 	defer! a.free(buf);
 	io.FixedWriter w = io.fixedWriter(buf);
 	decode(alpha, &w, s)!;

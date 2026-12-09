@@ -1,6 +1,5 @@
 import "std/conv";
 import "std/errors";
-import "std/io";
 
 struct Piece {
 	string sign;
@@ -35,7 +34,7 @@ func (*Sink w) renderInt(int v, Spec s) !Piece {
 		Piece piece;
 		if v !in 0..=255 => fail error(errors.Kind.Range, "character code out of range");
 		w.scratch.reset();
-		io.writeByte(&w.scratch, truncate(byte, v))!;
+		w.scratch.writeByte(truncate(byte, v))!;
 		piece.body = w.scratch.text();
 		return piece;
 	}
@@ -49,7 +48,7 @@ func (*Sink w) renderUint(uint v, Spec s) !Piece {
 		Piece piece;
 		if v >= 256 => fail error(errors.Kind.Range, "character code out of range");
 		w.scratch.reset();
-		io.writeByte(&w.scratch, truncate(byte, v))!;
+		w.scratch.writeByte(truncate(byte, v))!;
 		piece.body = w.scratch.text();
 		return piece;
 	}

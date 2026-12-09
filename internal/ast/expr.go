@@ -163,6 +163,7 @@ type CallExpr struct {
 	Range     bool
 	RangeOpen bool
 	Generic   Expression
+	Plain     []Expression
 
 	NodePos
 }

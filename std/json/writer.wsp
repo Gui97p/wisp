@@ -30,10 +30,10 @@ public func (*Writer w) write<T>(*T v) ! {
 		string |s| => w.text(s)!;
 		[]byte => {
 			let e = base64.encoder(base64.standard, w.w);
-			io.writeByte(w.w, '"')!;
+			w.w.writeByte('"')!;
 			e.write(v@)!;
 			e.finish()!;
-			io.writeByte(w.w, '"')!;
+			w.w.writeByte('"')!;
 		}
 		[]_, [_]_ |items| => {
 			w.beginArray()!;
@@ -79,7 +79,7 @@ public func (*Writer w) write<T>(*T v) ! {
 public inline func (*Writer w) beginObject() ! {
 	w.begin()!;
 	if w.depth >= w.limit => fail error(Kind.Depth, "depth bigger than limit");
-	io.writeByte(w.w, '{')!;
+	w.w.writeByte('{')!;
 	w.depth++;
 	w.clear();
 }
@@ -87,13 +87,13 @@ public inline func (*Writer w) endObject() ! {
 	bool has = w.has();
 	w.depth--;
 	if has && w.opt.indent > 0 => w.newline()!;
-	io.writeByte(w.w, '}')!;
+	w.w.writeByte('}')!;
 }
 
 public func (*Writer w) beginArray() ! {
 	w.begin()!;
 	if w.depth >= w.limit => fail error(Kind.Depth, "depth bigger than limit");
-	io.writeByte(w.w, '[')!;
+	w.w.writeByte('[')!;
 	w.depth++;
 	w.clear();
 }
@@ -101,47 +101,47 @@ public func (*Writer w) endArray() ! {
 	bool has = w.has();
 	w.depth--;
 	if has && w.opt.indent > 0 => w.newline()!;
-	io.writeByte(w.w, ']')!;
+	w.w.writeByte(']')!;
 }
 
 public func (*Writer w) key(string k) ! {
 	w.separator()!;
-	io.writeByte(w.w, '"')!;
+	w.w.writeByte('"')!;
 	escape(w.w, k)!;
-	io.writeByte(w.w, '"')!;
-	io.writeByte(w.w, ':')!;
-	if w.opt.indent > 0 => io.writeByte(w.w, ' ')!;
+	w.w.writeByte('"')!;
+	w.w.writeByte(':')!;
+	if w.opt.indent > 0 => w.w.writeByte(' ')!;
 	w.afterKey = true;
 }
 
 public inline func (*Writer w) text(string s) ! {
 	w.begin()!;
-	io.writeByte(w.w, '"')!;
+	w.w.writeByte('"')!;
 	escape(w.w, s)!;
-	io.writeByte(w.w, '"')!;
+	w.w.writeByte('"')!;
 }
 public inline func (*Writer w) integer<math.Integer T>(T i) ! {
 	w.begin()!;
-	if w.quoted => io.writeByte(w.w, '"')!;
+	if w.quoted => w.w.writeByte('"')!;
 	conv.writeInt(w.w, i, 10)!;
-	if w.quoted => io.writeByte(w.w, '"')!;
+	if w.quoted => w.w.writeByte('"')!;
 }
 public inline func (*Writer w) number(float f) ! {
 	if math.isNaN(f) || math.isInf(f, 0) => fail error(Kind.Range, "invalid float value");
 	w.begin()!;
-	if w.quoted => io.writeByte(w.w, '"')!;
+	if w.quoted => w.w.writeByte('"')!;
 	conv.writeFloat(w.w, f)!;
-	if w.quoted => io.writeByte(w.w, '"')!;
+	if w.quoted => w.w.writeByte('"')!;
 }
 public inline func (*Writer w) boolean(bool b) ! {
 	w.begin()!;
-	if w.quoted => io.writeByte(w.w, '"')!;
-	io.writeString(w.w, if b => "true" : "false")!;
-	if w.quoted => io.writeByte(w.w, '"')!;
+	if w.quoted => w.w.writeByte('"')!;
+	w.w.writeString(if b => "true" : "false")!;
+	if w.quoted => w.w.writeByte('"')!;
 }
 public inline func (*Writer w) nothing() ! {
 	w.begin()!;
-	io.writeString(w.w, "null")!;
+	w.w.writeString("null")!;
 }
 public func (*Writer w) value(*Value v) ! {
 	match v@ {
@@ -179,12 +179,12 @@ inline func (*Writer w) has() bool => w.items[w.depth - 1 >> 6] & (uint64(1) << 
 inline func (*Writer w) mark() => w.items[w.depth - 1 >> 6] |= (uint64(1) << (w.depth - 1 & 63));
 inline func (*Writer w) clear() => w.items[w.depth - 1 >> 6] &= ~(uint64(1) << (w.depth - 1 & 63));
 inline func (*Writer w) newline() ! {
-	io.writeByte(w.w, '\n')!;
-	for w.opt.indent * w.depth => io.writeByte(w.w, ' ')!;
+	w.w.writeByte('\n')!;
+	for w.opt.indent * w.depth => w.w.writeByte(' ')!;
 }
 inline func (*Writer w) separator() ! {
 	each {
-		w.has() => io.writeByte(w.w, ',')!;
+		w.has() => w.w.writeByte(',')!;
 		w.opt.indent > 0 => w.newline()!;
 	}
 	w.mark();

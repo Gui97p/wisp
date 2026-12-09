@@ -168,6 +168,9 @@ func (p *Parser) parseDeclarationInner() []ast.Declaration {
 			return nil
 		}
 		decls = append(decls, decl)
+		for _, provided := range decl.Provided {
+			decls = append(decls, provided)
+		}
 	case lexer.TOKEN_IMPORT:
 		decl := p.parseImportDeclaration()
 		if decl == nil {
@@ -460,6 +463,10 @@ func (p *Parser) parseExported() []ast.Declaration {
 		}
 		decl.Exported = true
 		decls = append(decls, decl)
+		for _, provided := range decl.Provided {
+			provided.Exported = true
+			decls = append(decls, provided)
+		}
 
 	case lexer.TOKEN_IDENT:
 		if p.atNoteDeclaration() {

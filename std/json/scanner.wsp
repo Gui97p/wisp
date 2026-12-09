@@ -160,7 +160,7 @@ func (*Scanner s) read<T>(*T out, mem.Allocator a, int depth) ! => {
 		}
 		*<E> => {
 			s@ = before;
-			*E p = mem.create<E>(a)!;
+			*E p = a.create<E>()!;
 			s.read(p, a, depth)!;
 			out@ = p;
 			return;

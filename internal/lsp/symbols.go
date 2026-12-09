@@ -37,6 +37,9 @@ func documentSymbols(uri protocol.DocumentUri) []protocol.DocumentSymbol {
 
 		switch d := decl.(type) {
 		case *ast.FuncDecl:
+			if d.MethodOf != "" && d.Receiver == nil {
+				continue
+			}
 			kind := protocol.SymbolKindFunction
 			if d.Receiver != nil {
 				kind = protocol.SymbolKindMethod
@@ -52,6 +55,11 @@ func documentSymbols(uri protocol.DocumentUri) []protocol.DocumentSymbol {
 			s := symbol(d.Name, protocol.SymbolKindInterface, line, col, endLine, endCol)
 			for _, m := range d.Methods {
 				s.Children = append(s.Children, symbol(m.Name, protocol.SymbolKindMethod, m.At.Line, m.At.Col, m.At.EndLine, m.At.EndCol))
+			}
+			for _, m := range d.Provided {
+				mLine, mCol := m.Position()
+				mEndLine, mEndCol := m.EndPosition()
+				s.Children = append(s.Children, symbol(m.MethodOf, protocol.SymbolKindMethod, mLine, mCol, mEndLine, mEndCol))
 			}
 			symbols = append(symbols, s)
 		case *ast.TypeDecl:

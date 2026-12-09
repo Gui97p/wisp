@@ -3,7 +3,7 @@ import "std/mem";
 import "std/seq";
 
 /// Collects text as it is written, growing as needed. It is an `io.Writer`, so
-/// `io.writeString(&b, "text")` and `fmt.fprintf(&b, "...")` write into it, and
+/// `b.writeString("text")` and `fmt.fprintf(&b, "...")` write into it, and
 /// `text()` gives the result as a string for the rest of this module. The zero
 /// value is empty and ready, and takes its memory from the heap; make one with
 /// `builder(a)` to take it from another allocator. Call `release` when done with
@@ -21,9 +21,6 @@ public inline func builder(mem.Allocator parent) Builder => .{bytes: seq.vec<byt
 public func (*Builder b) write([]byte data) !int _ = len(data) {
 	b.bytes.extend(data)!;
 }
-
-/// Appends `c` as UTF-8, 1 to 4 bytes.
-public inline func (*Builder b) writeChar(char c) ! => io.writeChar(b, c)!;
 
 /// Makes room for `n` more bytes, so that the next writes up to that size cannot
 /// fail and do not allocate again.

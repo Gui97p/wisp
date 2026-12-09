@@ -5,7 +5,7 @@ import "std/slices";
 const COUNT = 1000000;
 
 func main() {
-	[]int items = mem.make<int>(mem.heap, COUNT)!!;
+	[]int items = mem.heap.make<int>(COUNT)!!;
 	uint64 x = 88172645463325252;
 	for i in 0..COUNT {
 		x ^= x << 13;

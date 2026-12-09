@@ -476,6 +476,7 @@ func (a *Analyser) opaqueFor(g *GenericDecl, param ast.TypeParam, expr *Constrai
 			}
 		}
 	}
+	a.opaqueProvided(impl, methods, PointerType{Element: result}, g.Module)
 	return result
 }
 
