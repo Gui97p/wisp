@@ -267,7 +267,10 @@ func scopeItems(path string, info *analyser.Info, line, col int, prefix, suffix 
 		}
 		items = append(items, it)
 	}
-	items = append(items, shortcutItems(path, scopeAt(info, line, col), typedWord(prefix), suffix)...)
+	hidden := func(sym *analyser.Symbol) bool {
+		return strings.HasPrefix(sym.Name, "__wisp_") || loweredResultName(sym.Name) || declaredInOtherTestFile(sym, path) || notDeclaredYet(sym, path, line, col, prefix)
+	}
+	items = append(items, shortcutItems(path, scopeAt(info, line, col), typedWord(prefix), suffix, hidden)...)
 	return items
 }
 

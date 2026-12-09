@@ -3149,3 +3149,37 @@ func TestProvidedMethodsInLSP(t *testing.T) {
 		t.Errorf("no error for a method that redefines a provided one")
 	}
 }
+
+func TestCompletionOffersTheMembersOfEveryVariable(t *testing.T) {
+	c := start(t)
+	defs := "struct Account {\n\tint balance;\n\tint limit;\n\tstring owner;\n}\n\nfunc (*Account a) deposit(int n) {\n\ta.balance += n;\n}\n\nstruct Wide {\n\tint fi1; int fi2; int fi3; int fi4; int fi5; int fi6; int fi7; int fi8;\n}\n\n"
+	cases := []struct {
+		name string
+		src  string
+		want []string
+		deny []string
+	}{
+		{"a local variable", defs + "func main() {\n\tAccount acc;\n\tint x = bal¦\n}\n", []string{"acc.balance"}, nil},
+		{"its methods", defs + "func main() {\n\tAccount acc;\n\tdep¦\n}\n", []string{"acc.deposit"}, nil},
+		{"a local pointer", defs + "func main() {\n\tAccount base;\n\t*Account acc = &base;\n\tint x = bal¦\n}\n", []string{"acc.balance"}, nil},
+		{"a parameter still, with one letter", defs + "func use(Account acc) {\n\tint x = b¦\n}\n", []string{"acc.balance"}, nil},
+		{"not with one letter for a local", defs + "func main() {\n\tAccount acc;\n\tint x = b¦\n}\n", nil, []string{"acc.balance"}},
+		{"not before it is declared", defs + "func main() {\n\tint x = bal¦\n\tAccount acc;\n}\n", nil, []string{"acc.balance"}},
+		{"not the private names", defs + "func main() {\n\tAccount _acc;\n\tint x = bal¦\n}\n", nil, []string{"_acc.balance"}},
+		{"only a few of each variable", defs + "func main() {\n\tWide w;\n\tint x = fi¦\n}\n", []string{"w.fi1"}, []string{"w.fi7"}},
+	}
+	for _, tc := range cases {
+		p := c.open(map[string]string{"main.wsp": tc.src})
+		got := p.completion()
+		for _, w := range tc.want {
+			if !slices.Contains(got, w) {
+				t.Errorf("%s: %q missing from %v", tc.name, w, got[:min(len(got), 12)])
+			}
+		}
+		for _, d := range tc.deny {
+			if slices.Contains(got, d) {
+				t.Errorf("%s: %q should not be offered", tc.name, d)
+			}
+		}
+	}
+}

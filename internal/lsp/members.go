@@ -30,12 +30,12 @@ func matchesWord(name, word string) bool {
 	return strings.HasPrefix(strings.ToLower(name), strings.ToLower(word))
 }
 
-func shortcutItems(path string, scope *analyser.Scope, word, suffix string) []protocol.CompletionItem {
+func shortcutItems(path string, scope *analyser.Scope, word, suffix string, skip func(*analyser.Symbol) bool) []protocol.CompletionItem {
 	if word == "" {
 		return nil
 	}
 	var items []protocol.CompletionItem
-	items = append(items, receiverMembers(path, scope, word, suffix)...)
+	items = append(items, receiverMembers(path, scope, word, suffix, skip)...)
 	if len(word) >= 2 {
 		items = append(items, importedMembers(scope, word, suffix)...)
 		items = append(items, unimportedMembers(path, scope, word, suffix, nil)...)
@@ -44,10 +44,23 @@ func shortcutItems(path string, scope *analyser.Scope, word, suffix string) []pr
 	return items
 }
 
-func receiverMembers(path string, scope *analyser.Scope, word, suffix string) []protocol.CompletionItem {
+const (
+	membersPerVariable = 6
+	membersOfVariables = 30
+)
+
+func receiverMembers(path string, scope *analyser.Scope, word, suffix string, skip func(*analyser.Symbol) bool) []protocol.CompletionItem {
 	var items []protocol.CompletionItem
+	others := 0
 	for _, sym := range scope.Visible() {
-		if sym.Kind != analyser.PARAM || sym.Name == "" || strings.HasPrefix(sym.Name, "_") {
+		isParam := sym.Kind == analyser.PARAM
+		if !isParam && (sym.Kind != analyser.VAR || len(word) < 2) {
+			continue
+		}
+		if sym.Name == "" || strings.HasPrefix(sym.Name, "_") || (skip != nil && skip(sym)) {
+			continue
+		}
+		if !isParam && others >= membersOfVariables {
 			continue
 		}
 		tp := sym.Type
@@ -55,18 +68,26 @@ func receiverMembers(path string, scope *analyser.Scope, word, suffix string) []
 			tp = pt.Element
 		}
 
+		fieldRank, methodRank := "0a", "0b"
+		if !isParam {
+			fieldRank, methodRank = "0c", "0d"
+		}
+		offered := 0
+		full := func() bool { return !isParam && offered >= membersPerVariable }
+
 		if st := nativeStructOf(tp); st != nil {
 			if st.Optional != nil {
 				continue
 			}
 			for _, field := range st.Order {
-				if hiddenField(field) || !matchesWord(field, word) || !analyser.FieldAccessible(st, field, path) {
+				if full() || hiddenField(field) || !matchesWord(field, word) || !analyser.FieldAccessible(st, field, path) {
 					continue
 				}
 				it := item(sym.Name+"."+field, protocol.CompletionItemKindField, analyser.TypeText(st.Fields[field]))
 				it.FilterText = new(field)
-				it.SortText = new("0a" + field)
+				it.SortText = new(fieldRank + field)
 				items = append(items, it)
+				offered++
 			}
 		}
 
@@ -77,14 +98,18 @@ func receiverMembers(path string, scope *analyser.Scope, word, suffix string) []
 		}
 		sort.Strings(names)
 		for _, name := range names {
-			if !matchesWord(name, word) {
+			if full() || !matchesWord(name, word) {
 				continue
 			}
 			ft := methods[name]
 			it := item(sym.Name+"."+name, protocol.CompletionItemKindMethod, analyser.FuncSignature(name, ft, nil))
 			it.FilterText = new(name)
-			it.SortText = new("0b" + name)
+			it.SortText = new(methodRank + name)
 			items = append(items, callable(it, len(ft.Params), suffix))
+			offered++
+		}
+		if !isParam {
+			others += offered
 		}
 	}
 	return items
