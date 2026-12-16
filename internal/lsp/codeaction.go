@@ -26,7 +26,7 @@ var (
 func importCandidatesFor(path, alias string) []module.ImportCandidate {
 	root := module.FindProjectRoot(filepath.Dir(path))
 	imported := importedPaths(path)
-	candidates := module.ImportablePaths(root)
+	candidates := importablePaths(root)
 	byPath := pathIndex(candidates)
 
 	var found []module.ImportCandidate

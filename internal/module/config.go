@@ -48,6 +48,7 @@ type Config struct {
 
 type ProjectConfig struct {
 	Name string `toml:"name" doc:"The name other projects of the workspace import this one by. Defaults to the name of the folder."`
+	Src  string `toml:"src" doc:"The folder the code is in, relative to this wisp.toml. Import paths, modules and programs are found inside it; everything else in the project is outside the language. Defaults to the folder of the wisp.toml."`
 }
 
 type WorkspaceConfig struct {
@@ -592,6 +593,18 @@ func decodeConfigSource(path, text string) (*Config, error) {
 
 	if cfg.Project.Name != "" && !programNamePattern.MatchString(cfg.Project.Name) {
 		issues = append(issues, ConfigIssue{Line: locateKey(text, toml.Key{"project", "name"}), Message: fmt.Sprintf("%q is not a valid project name", cfg.Project.Name), Help: "use lowercase letters, digits and underscores, starting with a letter"})
+	}
+	if cfg.Project.Src != "" {
+		src := filepath.Clean(cfg.Project.Src)
+		line := locateKey(text, toml.Key{"project", "src"})
+		switch {
+		case filepath.IsAbs(src) || src == ".." || strings.HasPrefix(src, ".."+string(filepath.Separator)):
+			issues = append(issues, ConfigIssue{Line: line, Message: fmt.Sprintf("the code folder %s is outside the project", cfg.Project.Src), Help: "write a folder inside this one, such as src = \"src\""})
+		default:
+			if info, err := os.Stat(filepath.Join(filepath.Dir(path), src)); err != nil || !info.IsDir() {
+				issues = append(issues, ConfigIssue{Line: line, Message: fmt.Sprintf("the code folder %s is not a folder", cfg.Project.Src), Help: "create it, or leave src out to use the folder of this wisp.toml"})
+			}
+		}
 	}
 	issues = append(issues, checkWorkspace(text, filepath.Dir(path), &cfg)...)
 

@@ -65,7 +65,7 @@ func importItems(path string, pos protocol.Position) ([]protocol.CompletionItem,
 	root := module.FindProjectRoot(filepath.Dir(path))
 
 	segments := map[string]*importSegment{}
-	candidates := module.ImportablePaths(root)
+	candidates := importablePaths(root)
 	byPath := pathIndex(candidates)
 	for _, c := range candidates {
 		if c.Contains(path) || imported[c.Path] || !strings.HasPrefix(c.Path, dir) || exportsNothing(path, c, byPath) {

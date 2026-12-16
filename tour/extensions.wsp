@@ -109,7 +109,7 @@ func pointers() {
 // name to the same type make a call ambiguous, and the error says which modules. Write
 // the one you want as a function, with the value first: `iter.map(it, f)`, `ext.half(n)`.
 // A `public` extension is visible to everyone, `internal` to the project, and one with
-// neither only to its own file.
+// neither only to its own module, the folder.
 
 public func demo() {
 	basics();

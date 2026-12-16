@@ -301,3 +301,28 @@ func uriToPath(uri string) string {
 func pathToURI(path string) string {
 	return (&url.URL{Scheme: "file", Path: path}).String()
 }
+
+type importablesSlot struct {
+	gen   uint64
+	value []module.ImportCandidate
+}
+
+var (
+	importablesMu    sync.Mutex
+	importablesCache = map[string]importablesSlot{}
+)
+
+func importablePaths(root string) []module.ImportCandidate {
+	gen := generation.Load()
+	importablesMu.Lock()
+	slot, ok := importablesCache[root]
+	importablesMu.Unlock()
+	if ok && slot.gen == gen {
+		return slot.value
+	}
+	value := module.ImportablePaths(root)
+	importablesMu.Lock()
+	importablesCache[root] = importablesSlot{gen, value}
+	importablesMu.Unlock()
+	return value
+}

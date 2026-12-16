@@ -1,0 +1,19 @@
+# Tour - A project whose code lives in a folder of its own.
+#
+#     wisp run        builds and starts the program
+#     wisp test       runs the tests found under src/
+#
+# Without `src`, the folder of this file is the root of the code: every folder
+# in it with Wisp files is a module, and every folder that defines `main` is a
+# program. That mixes the code with everything else a project keeps (notes,
+# scripts, test data), so a project can say where its code is instead.
+#
+# Import paths, modules and programs are all found inside that folder, and
+# nothing outside it is part of the language: docs/ below holds a file that is
+# not code, and a Wisp file there would not be a module either. The paths of
+# [output], [fmt] and the rest of this file stay relative to this wisp.toml.
+[project]
+src = "src"
+
+[output]
+bin = "out/{os}"

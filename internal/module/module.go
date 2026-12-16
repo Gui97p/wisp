@@ -143,20 +143,37 @@ func canonicalModulePath(root, file string) (string, error) {
 
 type projectScope struct {
 	root       string
+	project    string
 	prefix     string
 	dependency string
 }
 
+func CodeRoot(projectRoot string) string {
+	cfg := cachedConfig(filepath.Join(projectRoot, "wisp.toml"))
+	if cfg == nil || cfg.Project.Src == "" {
+		return projectRoot
+	}
+	src := filepath.Clean(cfg.Project.Src)
+	if filepath.IsAbs(src) || src == ".." || strings.HasPrefix(src, ".."+string(filepath.Separator)) {
+		return projectRoot
+	}
+	return filepath.Join(projectRoot, src)
+}
+
+func newScope(projectRoot string) projectScope {
+	return projectScope{root: CodeRoot(projectRoot), project: projectRoot}
+}
+
 func resolveImportPath(projectRoot, path string) (key, dir string, files []string, err error) {
-	key, dir, files, _, err = resolveImport(projectScope{root: projectRoot}, path, nil)
+	key, dir, files, _, err = resolveImport(newScope(projectRoot), path, nil)
 	return key, dir, files, err
 }
 
 func resolveImport(scope projectScope, path string, registry map[string]string) (key, dir string, files []string, next projectScope, err error) {
 	name, rest, hasRest := strings.Cut(path, "/")
 	if name != "std" {
-		if depRoot, ok := dependenciesOf(scope.root)[name]; ok {
-			next = projectScope{root: depRoot, prefix: name + "/", dependency: name}
+		if depRoot, ok := dependenciesOf(scope.project)[name]; ok {
+			next = projectScope{root: CodeRoot(depRoot), project: depRoot, prefix: name + "/", dependency: name}
 			key, dir, files, err = resolveDependency(scope, next, name, rest, hasRest, registry)
 			return key, dir, files, next, err
 		}
@@ -166,8 +183,11 @@ func resolveImport(scope projectScope, path string, registry map[string]string) 
 }
 
 func resolveDependency(scope, next projectScope, name, rest string, hasRest bool, registry map[string]string) (key, dir string, files []string, err error) {
+	if info, statErr := os.Stat(next.project); statErr != nil || !info.IsDir() {
+		return "", "", nil, fmt.Errorf("the dependency %s points to %s, which is not a folder", name, next.project)
+	}
 	if info, statErr := os.Stat(next.root); statErr != nil || !info.IsDir() {
-		return "", "", nil, fmt.Errorf("the dependency %s points to %s, which is not a folder", name, next.root)
+		return "", "", nil, fmt.Errorf("the dependency %s has no code folder %s", name, next.root)
 	}
 	local := filepath.Join(scope.root, name)
 	if _, statErr := os.Stat(local + ".wsp"); statErr == nil {
@@ -295,6 +315,7 @@ func buildOrder(root string, roots []moduleRoot, overrides map[string][]byte) []
 	visited := map[string]bool{}
 	registry := map[string]string{}
 	var order []*Module
+	var edges []projectEdge
 
 	var visit func(path, dir string, files []string, scope projectScope)
 	visit = func(path, dir string, files []string, scope projectScope) {
@@ -310,7 +331,7 @@ func buildOrder(root string, roots []moduleRoot, overrides map[string][]byte) []
 			key, depDir, depFiles, depScope, err := resolveImport(scope, imp.Path, registry)
 			if err != nil {
 				message := err.Error()
-				if hint := siblingImportHint(scope.root, mod.Dir, imp.Path); hint != "" {
+				if hint := siblingImportHint(scope, mod.Dir, imp.Path); hint != "" {
 					message += "\n" + hint
 				}
 				mod.FailImport(imp.Path, message)
@@ -319,6 +340,9 @@ func buildOrder(root string, roots []moduleRoot, overrides map[string][]byte) []
 			if key == path {
 				mod.FailImport(imp.Path, fmt.Sprintf("module %q imports itself", key))
 				continue
+			}
+			if depScope.project != scope.project {
+				edges = append(edges, projectEdge{from: scope.project, to: depScope.project, mod: mod, path: imp.Path})
 			}
 			imp.Path = key
 			if visiting[key] {
@@ -335,27 +359,78 @@ func buildOrder(root string, roots []moduleRoot, overrides map[string][]byte) []
 	for _, r := range roots {
 		scope := r.scope
 		if scope.root == "" {
-			scope.root = root
+			scope = newScope(root)
 		}
 		visit(r.path, r.dir, r.files, scope)
 	}
 
+	reportProjectCycles(edges)
 	return order
+}
+
+type projectEdge struct {
+	from, to string
+	mod      *Module
+	path     string
+}
+
+func projectLabel(dir string) string {
+	return cachedConfig(filepath.Join(dir, "wisp.toml")).ProjectName(dir)
+}
+
+func reportProjectCycles(edges []projectEdge) {
+	graph := map[string][]string{}
+	for _, e := range edges {
+		graph[e.from] = append(graph[e.from], e.to)
+	}
+	for _, e := range edges {
+		back := projectRoute(graph, e.to, e.from)
+		if back == nil {
+			continue
+		}
+		names := []string{projectLabel(e.from)}
+		for _, dir := range back {
+			names = append(names, projectLabel(dir))
+		}
+		e.mod.FailImport(e.path, fmt.Sprintf("the projects form a cycle: %s", strings.Join(names, " -> ")))
+	}
+}
+
+func projectRoute(graph map[string][]string, from, to string) []string {
+	seen := map[string]bool{from: true}
+	var walk func(node string, route []string) []string
+	walk = func(node string, route []string) []string {
+		route = append(route, node)
+		if node == to {
+			return route
+		}
+		for _, next := range graph[node] {
+			if !seen[next] {
+				seen[next] = true
+				if found := walk(next, route); found != nil {
+					return found
+				}
+			}
+		}
+		return nil
+	}
+	return walk(from, nil)
 }
 
 func InsideFolder(file, folder string) bool {
 	return folders.Inside(file, folder)
 }
 
-func siblingImportHint(root, dir, path string) string {
+func siblingImportHint(scope projectScope, dir, path string) string {
 	if dir == "" || strings.HasPrefix(path, "std/") {
 		return ""
 	}
 	candidate := filepath.Join(dir, path)
-	if _, _, _, err := resolveImportPath(root, importKey(root, candidate)); err != nil {
+	key := importKey(scope.root, candidate)
+	if _, _, _, err := resolveImportPath(scope.project, key); err != nil {
 		return ""
 	}
-	return fmt.Sprintf("an import path starts at the project root, so this one is written %q", importKey(root, candidate))
+	return fmt.Sprintf("an import path starts at the code root of the project, so this one is written %q", key)
 }
 
 func importKey(root, target string) string {
@@ -385,7 +460,8 @@ type moduleRoot struct {
 	scope projectScope
 }
 
-func discoverModuleRoots(root string, overrides map[string][]byte) ([]moduleRoot, error) {
+func discoverModuleRoots(projectRoot string, overrides map[string][]byte) ([]moduleRoot, error) {
+	root := CodeRoot(projectRoot)
 	var roots []moduleRoot
 
 	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
@@ -506,7 +582,7 @@ func (c ImportCandidate) Contains(file string) bool {
 }
 
 func ImportablePaths(projectRoot string) []ImportCandidate {
-	candidates := importableUnder(projectRoot, "", true, "")
+	candidates := importableUnder(CodeRoot(projectRoot), "", true, "")
 
 	if !stdlibDisabled {
 		if stdRoot, err := StdlibRoot(); err == nil {
@@ -521,7 +597,7 @@ func ImportablePaths(projectRoot string) []ImportCandidate {
 	}
 	sort.Strings(names)
 	for _, name := range names {
-		candidates = append(candidates, importableUnder(deps[name], name+"/", false, name)...)
+		candidates = append(candidates, importableUnder(CodeRoot(deps[name]), name+"/", false, name)...)
 	}
 	return candidates
 }

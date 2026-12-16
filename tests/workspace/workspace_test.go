@@ -149,3 +149,62 @@ func TestAnEmptyWorkspaceFileIsEnough(t *testing.T) {
 		t.Errorf("a project added afterwards joins by itself:\n%s", out)
 	}
 }
+
+func TestTheCodeFolderIsTheRootOfImportsAndTheRestIsOutside(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "wisp.toml", "[project]\nsrc = \"src\"\n")
+	write(t, root, "src/main.wsp", "import \"std/fmt\";\nimport \"util\";\nfunc main() { fmt.println(\"{}\", util.twice(21)); }\n")
+	write(t, root, "src/util/util.wsp", "public func twice(int n) int => n * 2;\n")
+	write(t, root, "tools/helper.wsp", "func broken( {\n")
+	write(t, root, "docs/notes.txt", "not code\n")
+
+	out, code := wisp(t, root, "run")
+	if code != 0 || !strings.Contains(out, "42") {
+		t.Errorf("exit %d:\n%s", code, out)
+	}
+}
+
+func TestACodeFolderOutsideTheProjectIsRefused(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "wisp.toml", "[project]\nsrc = \"../elsewhere\"\n")
+	write(t, root, "main.wsp", "func main() {}\n")
+
+	out, code := wisp(t, root, "check")
+	if code == 0 || !strings.Contains(out, "outside the project") {
+		t.Errorf("exit %d:\n%s", code, out)
+	}
+}
+
+func TestAMemberThatDeclaresDependenciesSeesOnlyThose(t *testing.T) {
+	root := workspace(t, goodTools)
+	write(t, root, "tools/wisp.toml", "[output]\nbin = \"bin\"\n\n[dependencies]\ngeo = { path = \"../geometry\" }\n")
+
+	out, code := wisp(t, filepath.Join(root, "tools"), "check")
+	if code == 0 || !strings.Contains(out, "mathx") {
+		t.Errorf("exit %d:\n%s", code, out)
+	}
+}
+
+func TestAMemberWithAnEmptyDependenciesTableSeesNoSibling(t *testing.T) {
+	root := workspace(t, goodTools)
+	write(t, root, "tools/wisp.toml", "[output]\nbin = \"bin\"\n\n[dependencies]\n")
+
+	out, code := wisp(t, filepath.Join(root, "tools"), "check")
+	if code == 0 || !strings.Contains(out, "cannot resolve import") {
+		t.Errorf("exit %d:\n%s", code, out)
+	}
+}
+
+func TestProjectsThatImportEachOtherAreACycle(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "wisp.toml", "[workspace]\nmembers = [\"a\", \"b\"]\n")
+	write(t, root, "a/wisp.toml", "")
+	write(t, root, "a/main.wsp", "import \"b\";\nfunc main() { b.hello(); }\n")
+	write(t, root, "b/wisp.toml", "")
+	write(t, root, "b/b.wsp", "import \"a\";\npublic func hello() {}\n")
+
+	out, code := wisp(t, filepath.Join(root, "a"), "check")
+	if code == 0 || !strings.Contains(out, "the projects form a cycle: a -> b -> a") {
+		t.Errorf("exit %d:\n%s", code, out)
+	}
+}

@@ -2,6 +2,8 @@ package lsp
 
 import (
 	"path/filepath"
+	"sync"
+	"time"
 
 	"github.com/Gui97p/wisp/internal/analyser"
 	"github.com/Gui97p/wisp/internal/module"
@@ -16,7 +18,36 @@ var serverVersion = version.Version()
 
 var fileBuffer = map[string][]byte{}
 
-func NewHandler() *protocol.Handler {
+const publishDelay = 150 * time.Millisecond
+
+var (
+	serverMu     sync.Mutex
+	publishTimer *time.Timer
+)
+
+type serialHandler struct {
+	glsp.Handler
+}
+
+func (h serialHandler) Handle(context *glsp.Context) (any, bool, bool, error) {
+	serverMu.Lock()
+	defer serverMu.Unlock()
+	return h.Handler.Handle(context)
+}
+
+func schedulePublish(context *glsp.Context, uri protocol.DocumentUri) {
+	if publishTimer != nil {
+		publishTimer.Stop()
+	}
+	later := *context
+	publishTimer = time.AfterFunc(publishDelay, func() {
+		serverMu.Lock()
+		defer serverMu.Unlock()
+		publish(&later, uri)
+	})
+}
+
+func NewHandler() glsp.Handler {
 	handler := &protocol.Handler{}
 	module.ConfigureTests(true)
 	analyser.SkipBody = skipStdBody
@@ -71,7 +102,7 @@ func NewHandler() *protocol.Handler {
 		uri := params.TextDocument.URI
 		fileBuffer[uriToPath(uri)] = []byte(change.Text)
 		invalidateAnalysis()
-		publish(context, uri)
+		schedulePublish(context, uri)
 		return nil
 	}
 
@@ -163,7 +194,7 @@ func NewHandler() *protocol.Handler {
 		return nil
 	}
 
-	return handler
+	return serialHandler{handler}
 }
 
 var published = map[string]map[string]bool{}

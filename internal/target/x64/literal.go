@@ -59,11 +59,15 @@ func (t *X64Target) resolveStringLiteral(value string) (Operand, error) {
 	if err != nil {
 		return nil, err
 	}
+	return t.bytesLiteral(decoded), nil
+}
+
+func (t *X64Target) bytesLiteral(decoded []byte) Operand {
 	label, ok := t.createData("str", string(decoded))
 	if !ok {
 		t.rodata.printf("%s db %s\n", label, bytesToAsm(append(decoded, 0)))
 	}
-	return strLit(label, len(decoded)), nil
+	return strLit(label, len(decoded))
 }
 
 func (t *X64Target) compileErrorLiteral(e *analyser.ErrorLiteral) (Operand, error) {
@@ -85,14 +89,20 @@ func (t *X64Target) errorRecord(e *analyser.ErrorLiteral) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	fl, fn, err := t.stringData(displayFile(e.File))
-	if err != nil {
-		return "", err
+	fl, fn := t.rawStringData(displayFile(e.File))
+	block := ""
+	if e.Block != "" {
+		message, err := decodeEscapes(e.Message)
+		if err != nil {
+			return "", err
+		}
+		header := "error: " + string(message)
+		if e.Domain != "" {
+			header = "error[" + e.Domain + "]: " + string(message)
+		}
+		block = header + e.Block
 	}
-	el, en, err := t.stringData(e.Block)
-	if err != nil {
-		return "", err
-	}
+	el, en := t.rawStringData(block)
 
 	key := fmt.Sprintf("%s|%d|%s|%s|%d", e.Domain, e.Code, e.Message, displayFile(e.File), e.Line)
 	l, ok := t.createData("err", key)

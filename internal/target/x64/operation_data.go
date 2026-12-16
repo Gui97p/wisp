@@ -198,6 +198,11 @@ func (t *X64Target) createData(key string, value any) (string, bool) {
 	return label, false
 }
 
+func (t *X64Target) rawStringData(s string) (string, int) {
+	w := t.bytesLiteral([]byte(s)).(Wide)
+	return w.Words[0].(Addr).Of.Label, int(w.Words[1].(Imm))
+}
+
 func (t *X64Target) stringData(s string) (string, int, error) {
 	op, err := t.resolveStringLiteral(s)
 	if err != nil {

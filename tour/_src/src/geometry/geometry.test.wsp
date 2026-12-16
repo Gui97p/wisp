@@ -1,0 +1,11 @@
+import "std/testing";
+
+#test
+func areaOfARectangle() ! {
+	testing.expectEqual(12, area(.{width: 4, height: 3}))!;
+}
+
+#test
+func perimeterOfARectangle() ! {
+	testing.expectEqual(14, perimeter(.{width: 4, height: 3}))!;
+}

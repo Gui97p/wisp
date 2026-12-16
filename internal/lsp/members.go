@@ -170,7 +170,7 @@ func unimportedMembers(path string, scope *analyser.Scope, word, suffix string, 
 	imported := importedPaths(path)
 
 	byPath := map[string]string{}
-	candidates := module.ImportablePaths(root)
+	candidates := importablePaths(root)
 	for _, c := range candidates {
 		byPath[c.Path] = c.File
 	}
@@ -480,7 +480,7 @@ func unimportedModules(path string, scope *analyser.Scope, word string) []protoc
 	root := module.FindProjectRoot(filepath.Dir(path))
 	imported := importedPaths(path)
 
-	candidates := module.ImportablePaths(root)
+	candidates := importablePaths(root)
 	byPath := pathIndex(candidates)
 
 	var items []protocol.CompletionItem
@@ -543,7 +543,7 @@ func extensionImports(path string, scope *analyser.Scope, t analyser.Type, name 
 	imported := importedPaths(path)
 
 	byPath := map[string]string{}
-	candidates := module.ImportablePaths(root)
+	candidates := importablePaths(root)
 	for _, c := range candidates {
 		byPath[c.Path] = c.File
 	}

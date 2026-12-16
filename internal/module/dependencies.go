@@ -268,14 +268,16 @@ func workspaceFor(root string, w watcher) (string, *Config) {
 
 func mergedDependencies(root string, w watcher) map[string]string {
 	deps := map[string]string{}
-	if wsRoot, ws := workspaceFor(root, w); ws != nil {
+	cfg := cachedConfig(filepath.Join(root, "wisp.toml"))
+	explicit := cfg != nil && cfg.Dependencies != nil
+	if wsRoot, ws := workspaceFor(root, w); ws != nil && !explicit {
 		for _, member := range ws.members(wsRoot, w) {
 			if member.Dir != root && programNamePattern.MatchString(member.Name) {
 				deps[member.Name] = member.Dir
 			}
 		}
 	}
-	if cfg := cachedConfig(filepath.Join(root, "wisp.toml")); cfg != nil {
+	if cfg != nil {
 		for name, dir := range cfg.DependencyRoots(root) {
 			deps[name] = dir
 		}

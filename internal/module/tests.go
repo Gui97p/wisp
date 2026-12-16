@@ -128,8 +128,9 @@ func DiscoverProjectWithTests(root string, keep func(TestFunc) bool, generate fu
 		return nil, nil, len(all), nil
 	}
 
-	virtual := filepath.Join(root, TestMainPath+".wsp")
-	roots = []moduleRoot{{path: TestMainPath, dir: root, files: []string{virtual}}}
+	code := CodeRoot(root)
+	virtual := filepath.Join(code, TestMainPath+".wsp")
+	roots = []moduleRoot{{path: TestMainPath, dir: code, files: []string{virtual}}}
 	mods = buildOrder(root, roots, map[string][]byte{virtual: []byte(generate(tests))})
 	return mods, tests, len(all), nil
 }

@@ -1,0 +1,8 @@
+public struct Rect {
+	public int32 width;
+	public int32 height;
+}
+
+public func area(Rect r) int32 => r.width * r.height;
+
+public func perimeter(Rect r) int32 => 2 * (r.width + r.height);

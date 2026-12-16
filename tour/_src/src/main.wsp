@@ -1,0 +1,7 @@
+import "std/fmt";
+import "geometry";
+
+func main() {
+	geometry.Rect r = .{width: 4, height: 3};
+	fmt.println("area {geometry.area(r)}, perimeter {geometry.perimeter(r)}");
+}

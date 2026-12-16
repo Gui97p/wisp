@@ -42,13 +42,13 @@ func approxFails() ! {
 
 #test("a leak is a failure")
 func leaks() {
-  []int xs = mem.make<int>(testing.allocator(), 8)!!;
+  []int xs = testing.allocator().make<int>(8)!!;
   xs[0] = 1;
 }
 
 #test("freed memory is fine")
 func noLeak() {
-  []int xs = mem.make<int>(testing.allocator(), 8)!!;
+  []int xs = testing.allocator().make<int>(8)!!;
   xs[0] = 1;
   mem.free(testing.allocator(), xs);
 }
