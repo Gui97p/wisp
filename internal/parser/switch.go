@@ -433,7 +433,7 @@ func (p *Parser) parseEachStatement() ast.Statement {
 		if !ok {
 			return nil
 		}
-		arm := &ast.IfStmt{Condition: condition, Then: &ast.BlockStmt{Statements: stmts}}
+		arm := &ast.IfStmt{Condition: condition, Then: &ast.BlockStmt{Statements: stmts}, EachArm: true}
 		arm.SetPos(armLine, armCol)
 		arm.SetEndPos(p.currentEnd())
 		arm.Then.SetPos(armLine, armCol)
@@ -451,7 +451,7 @@ func (p *Parser) parseEachStatement() ast.Statement {
 		}
 		none := &ast.UnaryExpr{Operator: "!", Value: flag()}
 		synthetic(none)
-		fallback = &ast.IfStmt{Condition: none, Then: &ast.BlockStmt{Statements: stmts}}
+		fallback = &ast.IfStmt{Condition: none, Then: &ast.BlockStmt{Statements: stmts}, EachArm: true}
 		fallback.SetPos(armLine, armCol)
 		fallback.SetEndPos(p.currentEnd())
 		fallback.Then.SetPos(armLine, armCol)

@@ -344,6 +344,9 @@ func (r *staticRun) stmt(stmt ast.Statement) staticFlow {
 		if s.IsSwitch && flow == flowBreak && r.label == "" {
 			return flowNext
 		}
+		if s.EachArm && flow == flowContinue && r.label == "" {
+			return flowNext
+		}
 		return flow
 	case *ast.ForStmt:
 		return r.forLoop(s)

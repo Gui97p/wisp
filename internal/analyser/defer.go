@@ -208,7 +208,7 @@ func (a *Analyser) rejectDeferredExits(d *ast.DeferStmt) {
 			case *ast.ForStmt, *ast.LoopStmt:
 				next++
 			case *ast.IfStmt:
-				if n.IsSwitch {
+				if n.IsSwitch || n.EachArm {
 					next++
 				}
 			}

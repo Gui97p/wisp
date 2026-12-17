@@ -218,6 +218,10 @@ func (a *Analyser) checkIfStmt(stmt *ast.IfStmt) {
 		a.pushSwitch()
 		defer a.popLoop()
 	}
+	if stmt.EachArm {
+		a.pushLoop("")
+		defer a.popLoop()
+	}
 
 	if stmt.Capture != "" && a.captureIsAbsent(stmt) {
 		a.pruneAbsentCapture(stmt)

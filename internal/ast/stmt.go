@@ -181,6 +181,7 @@ type IfStmt struct {
 
 	SwitchLink    bool
 	SwitchDefault bool
+	EachArm       bool
 	Exhaustive    bool
 	Lowered       Statement
 

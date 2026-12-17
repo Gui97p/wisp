@@ -650,3 +650,19 @@ func TestConstantAndOperatorRules(t *testing.T) {
 		}
 	}
 }
+
+func TestDotCompletionInMatchInsideAStructField(t *testing.T) {
+	c := start(t)
+	pre := "enum Kind byte {\n\tIdent;\n\tLoop;\n\tIf;\n}\nstruct Token {\n\tKind kind;\n\tuint32 start, end;\n}\n"
+	bodies := []string{
+		"func a(string text) Token => .{kind: match text {\n\t\"loop\" => .Loop;\n\t_ => .¦\n}};\n",
+		"func b(string text) Token {\n\treturn .{kind: match text {\n\t\t\"loop\" => .Loop;\n\t\t_ => .¦\n\t}};\n}\n",
+		"func c(string text) {\n\tToken t = .{kind: match text {\n\t\t\"loop\" => .¦\n\t\t_ => .Ident;\n\t}};\n}\n",
+	}
+	for _, body := range bodies {
+		got := c.open(map[string]string{"main.wsp": pre + body + "func main() {}\n"}).completion()
+		if strings.Join(got, ",") != "Ident,Loop,If" {
+			t.Errorf("%q gave %v", body, got)
+		}
+	}
+}

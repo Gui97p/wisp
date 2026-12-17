@@ -252,6 +252,9 @@ func rewriteStaticJump(stmt ast.Statement, breakLabel, continueLabel string, use
 	case *ast.BlockStmt:
 		rewriteStaticJumps(s, breakLabel, continueLabel, used)
 	case *ast.IfStmt:
+		if s.EachArm {
+			return stmt
+		}
 		rewriteStaticJumps(s.Then, breakLabel, continueLabel, used)
 		if s.Else != nil {
 			s.Else = rewriteStaticJump(s.Else, breakLabel, continueLabel, used)

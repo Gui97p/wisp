@@ -453,6 +453,15 @@ func (t *X64Target) compileIfStmt(stmt *ast.IfStmt) error {
 		t.pushLoop(ctx)
 		defer t.ctx.PopLoop()
 	}
+	if stmt.EachArm {
+		ctx := x64context.LoopContext{
+			BreakLabel:       t.ctx.CurrentLoop().BreakLabel,
+			ContinueLabel:    endLabel,
+			SupportsContinue: true,
+		}
+		t.pushLoop(ctx)
+		defer t.ctx.PopLoop()
+	}
 
 	c, ok := t.info.Folded(stmt.Condition)
 	folded := ok && c.Kind == analyser.ConstBool

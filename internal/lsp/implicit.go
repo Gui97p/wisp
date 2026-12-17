@@ -143,7 +143,7 @@ func expectedEnum(before, text string, scope *analyser.Scope) analyser.Type {
 		tp = yieldType(text, scope)
 	case armBefore.MatchString(before):
 		if _, prefix, _, at, ok := switchHeader(text); ok {
-			tp = contextType(prefix, text, scope)
+			tp = contextType(prefix, text[:at], scope)
 			if tp == nil && armBefore.MatchString(strings.TrimRight(prefix, " \t")) {
 				tp = expectedEnum(prefix, text[:at], scope)
 			}
@@ -153,6 +153,9 @@ func expectedEnum(before, text string, scope *analyser.Scope) analyser.Type {
 		}
 		if tp == nil {
 			tp = ifBranchType(before, text, scope)
+		}
+		if tp == nil && functionArrow.MatchString(before) {
+			tp = contextType(before, text, scope)
 		}
 	case branchEnd.MatchString(before) && ifWord.MatchString(before):
 		tp = ifBranchType(before, text, scope)
