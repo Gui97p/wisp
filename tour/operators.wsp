@@ -102,7 +102,56 @@ func assignment() {
 }
 
 // ---------------------------------------------------------------------------
-// 5. What an operator does not do
+// 5. Indexing, slices and `in`
+// ---------------------------------------------------------------------------
+//
+// Three more operators have a method each, and a type gets the syntax by declaring
+// it. `a[i]` calls `index`, `a[from..to]` calls `slice`, and `x in a` calls `has`.
+// `index` usually gives a pointer, and the compiler reads through it, so the
+// element can be read, written, changed in a field (`a[i].x = 1`), counted (`a[i] += 1`)
+// and have its address taken (`&a[i]`). An `index` that gives a plain value only
+// reads. A slice that leaves out its start uses 0, and one that leaves out its end,
+// or counts from the end with `^`, uses `len()`, so the type needs that method too.
+
+struct Row {
+	[4]Vec cells;
+	int used;
+}
+
+func (*Row row) index(int i) *Vec {
+	if i < 0 || i >= row.used => panic("row index");
+	return &row.cells[i];
+}
+
+func (*Row row) slice(int from, int to) []Vec => row.cells[from..to];
+
+func (*Row row) len() int => row.used;
+
+func (*Row row) has(Vec v) bool {
+	for i in 0..row.used {
+		if row.cells[i].x == v.x && row.cells[i].y == v.y => return true;
+	}
+	return false;
+}
+
+func hooks() {
+	Row row;
+	row.used = 3;
+	row[0] = .{x: 1, y: 1};
+	row[1] = .{x: 2, y: 2};
+	row[2] = .{x: 3, y: 3};
+	row[1].y += 10;  // (2, 12)
+	*Vec p = &row[2];
+	p.x = 30;  // row[2] is (30, 3)
+	[]Vec tail = row[1..];  // two cells
+	[]Vec head = row[..^1];  // two cells
+	Vec probe = .{x: 1, y: 1};
+	bool found = probe in row;  // true
+	bool absent = probe !in row;  // false
+}
+
+// ---------------------------------------------------------------------------
+// 6. What an operator does not do
 // ---------------------------------------------------------------------------
 //
 // A type that has no `sub` has no `-`: the error names the method to declare. An
@@ -119,4 +168,5 @@ public func demo() {
 	overloads();
 	scalarFirst();
 	assignment();
+	hooks();
 }

@@ -23,8 +23,17 @@ func (a *Analyser) lowerFromEnd(array ast.Expression, arrType Type, bound *ast.E
 			return
 		}
 	default:
-		a.fromEndNeedsLength(fromEnd, arrType)
-		return
+		owner, isOwner := hookOwner(arrType)
+		if !isOwner || !a.hasHook(owner, "len") {
+			a.fromEndNeedsLength(fromEnd, arrType)
+			return
+		}
+		if !repeatable(array) {
+			a.error(fromEnd, "^ counts from the end of a value it has to read twice, and this one has a call or side effect in it").
+				WithHelp("put the value in a variable first, then use ^ on the variable")
+			return
+		}
+		length = a.operatorCall(fromEnd, ast.Clone(array, ast.CloneOptions{}), "len")
 	}
 
 	if length == nil {

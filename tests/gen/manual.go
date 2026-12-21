@@ -23071,4 +23071,72 @@ func main() {
     check(braces == "{", "a lone brace in a string is not an interpolation");
 }
 `, expected: []string{"a string inside a placeholder needs no escape", "a lone brace in a string is not an interpolation"}},
+	{dir: "index_slice_in_hooks", src: `struct P {
+    int x;
+    int y;
+}
+
+struct Grid {
+    [8]P cells;
+    int count;
+}
+
+func (*Grid g) index(int i) *P {
+    if i < 0 || i >= g.count => panic("grid index");
+    return &g.cells[i];
+}
+
+func (*Grid g) slice(int from, int to) []P => g.cells[from..to];
+
+func (*Grid g) len() int => g.count;
+
+func (*Grid g) has(P p) bool {
+    for i in 0..g.count {
+        if g.cells[i].x == p.x && g.cells[i].y == p.y => return true;
+    }
+    return false;
+}
+
+struct Ro {
+    [3]int v;
+}
+
+func (Ro r) index(int i) int => r.v[i];
+
+func main() {
+    Grid g;
+    g.count = 5;
+    for i in 0..5 {
+        g[i] = .{x: i, y: i * 10};
+    }
+    check(g[3].y == 30 && g[0].x == 0, "an index hook reads");
+    g[2].y = 99;
+    g[3].x += 100;
+    check(g[2].y == 99 && g[3].x == 103, "a field of an element is written through the hook");
+    *P p = &g[4];
+    p.y = 7;
+    check(g[4].y == 7, "the address of an element is the pointer of the hook");
+    P copy = g[2];
+    copy.y = 1;
+    check(g[2].y == 99, "a copy of an element is a copy");
+
+    []P mid = g[1..3];
+    []P tail = g[3..];
+    []P head = g[..^3];
+    []P last = g[^2..];
+    check(len(mid) == 2 && mid[0].x == 1, "a slice hook gives a view");
+    check(len(tail) == 2 && tail[1].x == 4, "an open end uses len");
+    check(len(head) == 2 && len(last) == 2 && last[0].x == 103, "from the end uses len");
+
+    P want = .{x: 2, y: 99};
+    P other = .{x: 2, y: 1};
+    check(want in g && !(other in g) && other !in g, "in calls has");
+
+    Ro r = .{v: .{4, 5, 6}};
+    check(r[1] == 5, "an index hook that gives a value reads only");
+
+    *Grid gp = &g;
+    check(gp[0].y == 0 && gp[1..2][0].x == 1, "the hooks work through a pointer");
+}
+`, expected: []string{"an index hook reads", "a field of an element is written through the hook", "the address of an element is the pointer of the hook", "a copy of an element is a copy", "a slice hook gives a view", "an open end uses len", "from the end uses len", "in calls has", "an index hook that gives a value reads only", "the hooks work through a pointer"}},
 }

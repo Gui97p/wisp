@@ -170,8 +170,14 @@ func (t *X64Target) compileExprNode(expr ast.Expression) (Operand, error) {
 		}
 		return t.resolveIntLiteral(value.Value)
 	case *ast.IndexExpr:
+		if e.Lowered != nil {
+			return t.compileExpr(e.Lowered)
+		}
 		return t.compileLValue(e)
 	case *ast.SliceExpr:
+		if e.Lowered != nil {
+			return t.compileExpr(e.Lowered)
+		}
 		return t.compileSliceExpr(e)
 	case *ast.InExpr:
 		return t.compileInExpr(e)
@@ -365,6 +371,9 @@ func (t *X64Target) compileLValue(expr ast.Expression) (Mem, error) {
 		f := layoutOf(info.Struct).Fields[e.Field]
 		return base.at(f.Offset, f.Size), nil
 	case *ast.IndexExpr:
+		if e.Lowered != nil {
+			return t.compileLValue(e.Lowered)
+		}
 		return t.compileIndex(e)
 	case *ast.BlockExpr:
 		if value, ok := t.info.Statics[e]; ok && value.Kind.IsAggregate() {

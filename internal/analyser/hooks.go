@@ -290,6 +290,14 @@ func hookedOperator(expr ast.Expression) ast.Expression {
 		if e.Lowered != nil {
 			return e
 		}
+	case *ast.IndexExpr:
+		if e.Lowered != nil {
+			return e
+		}
+	case *ast.SliceExpr:
+		if e.Lowered != nil {
+			return e
+		}
 	}
 	return nil
 }

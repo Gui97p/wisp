@@ -1168,10 +1168,16 @@ func hasCall(exprs []ast.Expression) bool {
 		case *ast.MemberExpr:
 			return hasCall([]ast.Expression{e.Object})
 		case *ast.IndexExpr:
+			if e.Lowered != nil {
+				return true
+			}
 			if hasCall([]ast.Expression{e.Array, e.Index}) {
 				return true
 			}
 		case *ast.SliceExpr:
+			if e.Lowered != nil {
+				return true
+			}
 			if hasCall([]ast.Expression{e.Array, e.Start, e.End}) {
 				return true
 			}

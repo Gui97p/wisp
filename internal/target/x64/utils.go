@@ -76,8 +76,14 @@ func regsNeeded(expr ast.Expression) int {
 	case *ast.MemberExpr:
 		return max(regsNeeded(e.Object), 2)
 	case *ast.IndexExpr:
+		if e.Lowered != nil {
+			return regsNeeded(e.Lowered)
+		}
 		return max(regsNeeded(e.Array), 1+regsNeeded(e.Index), 2)
 	case *ast.SliceExpr:
+		if e.Lowered != nil {
+			return regsNeeded(e.Lowered)
+		}
 		return max(regsNeeded(e.Array), 1+regsNeeded(e.Start), 2+regsNeeded(e.End), 3)
 	case *ast.TernaryExpr:
 		return max(regsNeeded(e.Condition), regsNeeded(e.Then), regsNeeded(e.Else))

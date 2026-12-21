@@ -1141,6 +1141,9 @@ func (a *Analyser) checkIndexExpr(expr *ast.IndexExpr) Type {
 	if _, ok := arrType.(InvalidType); ok {
 		return InvalidType{}
 	}
+	if t, handled := a.lowerIndex(expr, arrType); handled {
+		return t
+	}
 
 	switch t := arrType.(type) {
 	case ArrayType:
@@ -1182,6 +1185,11 @@ func (a *Analyser) checkSliceExpr(expr *ast.SliceExpr) Type {
 	arrType := a.viewAsBase(expr.Array, original)
 	a.lowerFromEnd(expr.Array, arrType, &expr.Start)
 	a.lowerFromEnd(expr.Array, arrType, &expr.End)
+	if _, invalid := arrType.(InvalidType); !invalid {
+		if t, handled := a.lowerSlice(expr, arrType); handled {
+			return t
+		}
+	}
 	if expr.Start != nil {
 		a.requireNumeric(expr.Start, a.checkExpr(expr.Start), "slice start")
 	}
@@ -1789,6 +1797,9 @@ func (a *Analyser) checkInExpr(expr *ast.InExpr) Type {
 			a.errorf(expr, "'in' expects byte or string, got %s", left)
 		}
 	default:
+		if t, handled := a.lowerHas(expr, right); handled {
+			return t
+		}
 		a.errorf(expr, "'in' not supported for %s", right)
 	}
 
