@@ -280,8 +280,30 @@ func cCompatible(t Type) bool {
 		return u.Name != "string"
 	case PointerType:
 		return true
+	case *StructType:
+		return cStruct(u)
 	}
 	return false
+}
+
+func cStruct(st *StructType) bool {
+	if st.Optional != nil || st.Sum != nil || st.Packed || st.Opaque || len(st.Order) == 0 {
+		return false
+	}
+	for _, name := range st.Order {
+		field := st.Fields[name]
+		for {
+			array, ok := underlyingOf(field).(ArrayType)
+			if !ok {
+				break
+			}
+			field = array.Element
+		}
+		if !cCompatible(field) {
+			return false
+		}
+	}
+	return true
 }
 
 func (a *Analyser) checkCExport(fd *ast.FuncDecl, params, returns []Type, variadic bool) {
@@ -311,12 +333,12 @@ func (a *Analyser) checkCSignature(fd *ast.FuncDecl, what string, params, return
 
 	for i, t := range params {
 		if _, ok := t.(InvalidType); !ok && !cCompatible(t) && i < len(fd.Params) {
-			a.errorf(fd, "parameter %s has type %s, which C cannot take: use integers, bool, byte, floats or pointers", fd.Params[i].Name, t.String())
+			a.errorf(fd, "parameter %s has type %s, which C cannot take: use integers, bool, byte, floats, pointers or structs of them", fd.Params[i].Name, t.String())
 		}
 	}
 	for _, t := range returns {
 		if _, ok := t.(InvalidType); !(ok || cCompatible(t)) {
-			a.errorf(fd, "function %s returns %s, which C cannot return: use an integer, bool, byte, float or pointer", fd.Name, t.String())
+			a.errorf(fd, "function %s returns %s, which C cannot return: use an integer, bool, byte, float, pointer or a struct of them", fd.Name, t.String())
 		}
 	}
 }

@@ -367,7 +367,12 @@ func (t *X64Target) compileFuncBody(name, display string, entry, cabi bool, para
 	sret := usesSret(t.funcReturns)
 	var args []x64context.ArgLoc
 	if cabi {
-		args = t.assignWin64Args(types)
+		for _, tp := range append(slices.Clone(types), t.funcReturns...) {
+			if isStructType(tp) {
+				return fmt.Errorf("x86-64: a function with a C name cannot take or return a struct on Windows yet")
+			}
+		}
+		args = t.assignWin64Args(types, false)
 	} else {
 		args = assignArgs(types, sret)
 	}

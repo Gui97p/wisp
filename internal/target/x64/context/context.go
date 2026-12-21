@@ -118,6 +118,11 @@ func (c *Context) Alias(ident *analyser.Symbol, offset int) {
 	c.aliased[ident] = true
 }
 
+func (c *Context) Unalias(ident *analyser.Symbol) {
+	delete(c.aliased, ident)
+	delete(c.stackOffset, ident)
+}
+
 func (c *Context) Set(ident *analyser.Symbol, size int) int {
 	if c.aliased[ident] {
 		return c.stackOffset[ident]

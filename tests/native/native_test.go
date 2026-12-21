@@ -128,3 +128,58 @@ func TestMissingLibraryAndBadKeysAreReported(t *testing.T) {
 		t.Errorf("exit %d:\n%s", code, out)
 	}
 }
+
+const structCode = `typedef struct { float x, y; } V2;
+typedef struct { float x, y, z; } V3;
+typedef struct { double a, b, c, d; } V4;
+typedef struct { int a; double b; } Mix;
+V2 v2_add(V2 a, V2 b) { V2 r = {a.x + b.x, a.y + b.y}; return r; }
+V3 v3_scale(V3 a, float s) { V3 r = {a.x * s, a.y * s, a.z * s}; return r; }
+V4 v4_sum(V4 a, V4 b) { V4 r = {a.a + b.a, a.b + b.b, a.c + b.c, a.d + b.d}; return r; }
+double mix_sum(Mix m, int k) { return m.a + m.b + k; }
+Mix mix_make(int a, double b) { Mix m = {a, b}; return m; }
+`
+
+const structProgram = `import "std/fmt";
+
+struct V2 { float32 x, y; }
+struct V3 { float32 x, y, z; }
+struct V4 { float64 a, b, c, d; }
+struct Mix { int32 a; float64 b; }
+
+extern func v2_add(V2 a, V2 b) V2;
+extern func v3_scale(V3 a, float32 s) V3;
+extern func v4_sum(V4 a, V4 b) V4;
+extern func mix_sum(Mix m, int32 k) float64;
+extern func mix_make(int32 a, float64 b) Mix;
+
+func main() {
+	V2 a = v2_add(.{x: 1, y: 2}, .{x: 10, y: 20});
+	V3 b = v3_scale(.{x: 1, y: 2, z: 3}, 2);
+	V4 c = v4_sum(.{a: 1, b: 2, c: 3, d: 4}, .{a: 10, b: 20, c: 30, d: 40});
+	Mix m = mix_make(7, 1.5);
+	fmt.println("{a.x} {a.y} {b.z} {c.d} {mix_sum(.{a: 1, b: 2.5}, 4)} {m.a} {m.b}");
+}
+`
+
+func TestStructsCrossTheCBoundaryByValue(t *testing.T) {
+	cc, err := exec.LookPath("cc")
+	if err != nil || runtime.GOOS != "linux" {
+		t.Skip("needs cc on Linux")
+	}
+	dir := project(t, "[native]\nlibs = [\"structs\"]\nsearch = [\"lib\"]\n", structProgram)
+	if err := os.MkdirAll(filepath.Join(dir, "lib"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	src := filepath.Join(dir, "structs.c")
+	if err := os.WriteFile(src, []byte(structCode), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command(cc, "-shared", "-fPIC", "-o", filepath.Join(dir, "lib", "libstructs.so"), src).CombinedOutput(); err != nil {
+		t.Fatalf("cc: %v\n%s", err, out)
+	}
+	out, code := wisp(t, dir, "run")
+	if code != 0 || !strings.Contains(out, "11 22 6 44 7.5 7 1.5") {
+		t.Errorf("exit %d:\n%s", code, out)
+	}
+}

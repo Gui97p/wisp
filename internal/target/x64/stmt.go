@@ -141,20 +141,20 @@ func sameMemory(a, b Mem) bool {
 }
 
 func (t *X64Target) directResult(stmt *ast.VarStmt) *Mem {
-	call, ok := stmt.Values[0].(*ast.CallExpr)
+	call, ok := loweredCall(stmt.Values[0])
 	if !ok {
 		return nil
 	}
 	rets := t.info.CallReturns[call]
 	sym := t.info.VarSymbols[stmt][0]
-	if sym == t.resultAlias || len(rets) != 1 || !usesSret(rets) || !rets[0].Equals(sym.Type) {
+	if sym == t.resultAlias || len(rets) != 1 || !(usesSret(rets) || t.inlineStruct(call, rets)) || !rets[0].Equals(sym.Type) {
 		return nil
 	}
 	if _, ok := t.info.MethodCalls[call]; ok && t.info.MethodCalls[call].Iface != nil {
 		return nil
 	}
 	mem, ok := t.local(sym).(Mem)
-	if !ok || mem.Base != x64context.BP || mem.Index != x64context.NoReg || mem.Label != "" || sizeOf(sym.Type)%8 != 0 {
+	if !ok || mem.Base != x64context.BP || mem.Index != x64context.NoReg || mem.Label != "" || (usesSret(rets) && sizeOf(sym.Type)%8 != 0) {
 		return nil
 	}
 	t.destCall, t.destMem = call, mem
@@ -182,7 +182,13 @@ func (t *X64Target) compileInlineReturn(stmt *ast.ReturnStmt) error {
 			}
 		}
 		var ops []Operand
-		if err := t.eachValue(stmt.Values, func(i int, op Operand) error {
+		if literal, ok := t.literalInto(stmt, frame); ok {
+			tp := frame.call.Returns[0]
+			if err := t.compileInto(literal, frame.results[0].(Mem), tp); err != nil {
+				return err
+			}
+			ops = nil
+		} else if err := t.eachValue(stmt.Values, func(i int, op Operand) error {
 			ops = append(ops, op)
 			return nil
 		}); err != nil {
@@ -628,4 +634,21 @@ func (t *X64Target) compileYieldStmt(stmt *ast.YieldStmt) error {
 		t.text.printft("jmp %s\n", frame.end)
 	}
 	return nil
+}
+
+func (t *X64Target) literalInto(stmt *ast.ReturnStmt, frame inlineFrame) (*ast.StructLiteral, bool) {
+	if len(stmt.Values) != 1 || len(frame.call.Returns) != 1 {
+		return nil, false
+	}
+	literal, ok := stmt.Values[0].(*ast.StructLiteral)
+	if !ok {
+		return nil, false
+	}
+	if _, isVariant := t.info.Variants[literal]; isVariant {
+		return nil, false
+	}
+	if _, isMem := frame.results[0].(Mem); !isMem || !isStructType(frame.call.Returns[0]) {
+		return nil, false
+	}
+	return literal, true
 }

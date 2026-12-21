@@ -22859,4 +22859,178 @@ func main() {
     check(n.a == 102 && n.b == 6 && n.rest[3] == 3, "a result assigned from another call");
 }
 `, expected: []string{"a named result of a function that is not inline is written where the caller wants it", "a bare return in the middle of such a function", "a small struct result", "a result returned by its name", "an assignment of a call to a variable writes the result in place", "an assignment to a variable whose address was taken keeps a temporary", "an assignment of a big result in place", "a result assigned from another call"}},
+
+	{dir: "operator_arithmetic", src: `struct V {
+    float x;
+    float y;
+}
+
+struct M {
+    float k;
+}
+
+struct I {
+    int v;
+}
+
+func (V a) add(V b) V => .{x: a.x + b.x, y: a.y + b.y};
+func (V a) sub(V b) V => .{x: a.x - b.x, y: a.y - b.y};
+func (V a) mul(float s) V => .{x: a.x * s, y: a.y * s};
+func (V a) mul(V b) V => .{x: a.x * b.x, y: a.y * b.y};
+func (V a) mul(M m) M => .{k: a.x * m.k};
+func (V a) div(float s) V => .{x: a.x / s, y: a.y / s};
+func (V a) neg() V => .{x: -a.x, y: -a.y};
+
+func (float s) mul(V v) V => .{x: s * v.x, y: s * v.y};
+func (float s) mul(M m) M => .{k: s * m.k};
+
+func (I a) bitAnd(I b) I => .{v: a.v & b.v};
+func (I a) bitOr(I b) I => .{v: a.v | b.v};
+func (I a) bitXor(I b) I => .{v: a.v ^ b.v};
+func (I a) not() I => .{v: ~a.v};
+func (I a) shl(int n) I => .{v: a.v << n};
+func (I a) shr(int n) I => .{v: a.v >> n};
+func (I a) rem(int n) I => .{v: a.v % n};
+
+var int calls;
+
+func (V a) at() V {
+    calls++;
+    return a;
+}
+
+func main() {
+    V a = .{x: 1, y: 2};
+    V b = .{x: 10, y: 20};
+    float s = 2;
+
+    V c = a + b;
+    check(c.x == 11 && c.y == 22, "add");
+    V d = b - a;
+    check(d.x == 9 && d.y == 18, "sub");
+    V e = a * 3;
+    check(e.x == 3 && e.y == 6, "a literal picks the numeric overload");
+    V f = a * s;
+    check(f.x == 2 && f.y == 4, "a typed scalar picks the scalar overload");
+    V g = a * b;
+    check(g.x == 10 && g.y == 40, "the right operand type picks the overload");
+    M m = .{k: 5};
+    M h = a * m;
+    check(h.k == 5, "a result type can differ from the operand");
+    V i = a / 2;
+    check(i.x == 0.5 && i.y == 1, "div");
+    V j = -a;
+    check(j.x == -1 && j.y == -2, "neg");
+    V k = s * a;
+    check(k.x == 2 && k.y == 4, "scalar on the left, by extension");
+    V l = 3 * a;
+    check(l.x == 3 && l.y == 6, "literal on the left");
+    M n = s * m;
+    check(n.k == 10, "extension chosen by the right operand");
+    V p = a + b * 2 - a;
+    check(p.x == 20 && p.y == 40, "operators compose");
+    V q = -(a + b);
+    check(q.x == -11 && q.y == -22, "unary over a binary");
+
+    V r = a;
+    r += b;
+    check(r.x == 11 && r.y == 22, "+= derives from add");
+    r -= a;
+    check(r.x == 10 && r.y == 20, "-= derives from sub");
+    r *= 2;
+    check(r.x == 20 && r.y == 40, "*= picks the overload");
+    r /= 4;
+    check(r.x == 5 && r.y == 10, "/= derives from div");
+
+    [2]V arr = .{a, b};
+    arr[1] += a;
+    check(arr[1].x == 11, "compound assignment on an element");
+
+    calls = 0;
+    V t = a.at() + b.at();
+    check(calls == 2 && t.x == 11, "operands are evaluated once");
+
+    I x = .{v: 12};
+    I y = .{v: 10};
+    check((x & y).v == 8, "bitAnd");
+    check((x | y).v == 14, "bitOr");
+    check((x ^ y).v == 6, "bitXor");
+    check((~x).v == -13, "not");
+    check((x << 2).v == 48, "shl");
+    check((x >> 2).v == 3, "shr");
+    check((x % 5).v == 2, "rem");
+    x <<= 1;
+    check(x.v == 24, "<<= derives from shl");
+}
+`, expected: []string{"add", "sub", "a literal picks the numeric overload", "a typed scalar picks the scalar overload", "the right operand type picks the overload", "a result type can differ from the operand", "div", "neg", "scalar on the left, by extension", "literal on the left", "extension chosen by the right operand", "operators compose", "unary over a binary", "+= derives from add", "-= derives from sub", "*= picks the overload", "/= derives from div", "compound assignment on an element", "operands are evaluated once", "bitAnd", "bitOr", "bitXor", "not", "shl", "shr", "rem", "<<= derives from shl"}},
+
+	{dir: "inline_struct_alias", src: `struct V {
+    float x;
+    float y;
+    float z;
+}
+
+inline func (V a) swap() V => .{x: a.y, y: a.x, z: a.z};
+inline func (V a) add(V b) V => .{x: a.x + b.x, y: a.y + b.y, z: a.z + b.z};
+inline func (V a) sub(V b) V => .{x: a.x - b.x, y: a.y - b.y, z: a.z - b.z};
+inline func (V a) scale(float s) V => .{x: a.x * s, y: a.y * s, z: a.z * s};
+inline func (V a) shifted(float d) V {
+    a.x = a.x + d;
+    return a;
+}
+inline func (V a) pick(V b, bool first) V {
+    if first {
+        return a;
+    }
+    return b;
+}
+inline func (V a) cross(V b) V => .{x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x};
+
+var V global = .{x: 1, y: 2, z: 3};
+
+func main() {
+    V v = .{x: 1, y: 2, z: 3};
+    V w = .{x: 10, y: 20, z: 30};
+
+    v = v.swap();
+    check(v.x == 2 && v.y == 1 && v.z == 3, "the result reads the variable it replaces");
+    v = v.add(v);
+    check(v.x == 4 && v.y == 2 && v.z == 6, "the same variable twice");
+    v = w.sub(v);
+    check(v.x == 6 && v.y == 18 && v.z == 24, "the variable is the second argument");
+    v = v.add(w.scale(2));
+    check(v.x == 26 && v.y == 58 && v.z == 84, "a call result is an argument");
+    V s = v.shifted(1);
+    check(s.x == 27 && v.x == 26, "a parameter that is assigned stays a copy");
+    v = v.shifted(1);
+    check(v.x == 27 && v.y == 58, "assigned parameter and replaced variable");
+    V p = v.pick(w, false);
+    check(p.x == 10, "pick the second");
+    p = p.pick(v, true);
+    check(p.x == 10, "pick the first");
+
+    global = global.swap();
+    check(global.x == 2 && global.y == 1, "a global is copied");
+    global = global.add(global);
+    check(global.x == 4 && global.y == 2, "a global twice");
+
+    V a = .{x: 1, y: 0, z: 0};
+    V b = .{x: 0, y: 1, z: 0};
+    V c = a.cross(b);
+    check(c.x == 0 && c.y == 0 && c.z == 1, "cross");
+    a = a.cross(b).cross(a);
+    check(a.x == 0 && a.y == 1 && a.z == 0, "chained calls on the same variable");
+
+    V sum = .{x: 0, y: 0, z: 0};
+    for _ in 0..4 {
+        sum = sum.add(.{x: 1, y: 2, z: 3}).scale(2);
+    }
+    check(sum.x == 30 && sum.y == 60 && sum.z == 90, "in a loop");
+
+    float k = 3;
+    V m = .{x: 1, y: 1, z: 1};
+    m = m.scale(k).add(m);
+    check(m.x == 4 && m.y == 4, "a receiver reused after the call starts");
+}
+`, expected: []string{"the result reads the variable it replaces", "the same variable twice", "the variable is the second argument", "a call result is an argument", "a parameter that is assigned stays a copy", "assigned parameter and replaced variable", "pick the second", "pick the first", "a global is copied", "a global twice", "cross", "chained calls on the same variable", "in a loop", "a receiver reused after the call starts"}},
 }

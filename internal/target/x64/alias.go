@@ -110,7 +110,7 @@ func (t *X64Target) directAssign(stmt *ast.AssignStmt) *Mem {
 	if !ok {
 		return nil
 	}
-	call, ok := stmt.Values[0].(*ast.CallExpr)
+	call, ok := loweredCall(stmt.Values[0])
 	if !ok {
 		return nil
 	}
@@ -119,7 +119,7 @@ func (t *X64Target) directAssign(stmt *ast.AssignStmt) *Mem {
 		return nil
 	}
 	rets := t.info.CallReturns[call]
-	if len(rets) != 1 || !usesSret(rets) || !rets[0].Equals(sym.Type) {
+	if len(rets) != 1 || !(usesSret(rets) || t.inlineStruct(call, rets)) || !rets[0].Equals(sym.Type) {
 		return nil
 	}
 	if mc, isMethod := t.info.MethodCalls[call]; isMethod && mc.Iface != nil {
@@ -132,9 +132,35 @@ func (t *X64Target) directAssign(stmt *ast.AssignStmt) *Mem {
 		return nil
 	}
 	mem, ok := t.local(sym).(Mem)
-	if !ok || mem.Base != x64context.BP || mem.Index != x64context.NoReg || mem.Label != "" || sizeOf(sym.Type)%8 != 0 {
+	if !ok || mem.Base != x64context.BP || mem.Index != x64context.NoReg || mem.Label != "" || (usesSret(rets) && sizeOf(sym.Type)%8 != 0) {
 		return nil
 	}
 	t.destCall, t.destMem = call, mem
 	return &mem
+}
+
+func (t *X64Target) inlineStruct(call *ast.CallExpr, rets []analyser.Type) bool {
+	inline, ok := t.info.Inlines[call]
+	return ok && !inline.Fallible && len(rets) == 1 && isStructType(rets[0])
+}
+
+func loweredCall(expr ast.Expression) (*ast.CallExpr, bool) {
+	for {
+		switch e := expr.(type) {
+		case *ast.CallExpr:
+			return e, true
+		case *ast.BinaryExpr:
+			if e.Lowered == nil {
+				return nil, false
+			}
+			expr = e.Lowered
+		case *ast.UnaryExpr:
+			if e.Lowered == nil {
+				return nil, false
+			}
+			expr = e.Lowered
+		default:
+			return nil, false
+		}
+	}
 }

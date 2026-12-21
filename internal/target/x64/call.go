@@ -170,9 +170,39 @@ func assignArgs(types []analyser.Type, sret bool) []x64context.ArgLoc {
 	return argLocs
 }
 
-func (t *X64Target) assignWin64Args(types []analyser.Type) []x64context.ArgLoc {
+func isStructType(tp analyser.Type) bool {
+	_, ok := underlying(tp).(*analyser.StructType)
+	return ok
+}
+
+func win64Small(size int) bool {
+	return size == 1 || size == 2 || size == 4 || size == 8
+}
+
+func win64Word(size int) analyser.Type {
+	return analyser.PrimitiveType{Name: fmt.Sprintf("uint%d", size*8)}
+}
+
+func win64ArgType(tp analyser.Type) analyser.Type {
+	if !isStructType(tp) {
+		return tp
+	}
+	if size := sizeOf(tp); win64Small(size) {
+		return win64Word(size)
+	}
+	return analyser.PrimitiveType{Name: "uint64"}
+}
+
+func win64StructReturn(rets []analyser.Type) bool {
+	return len(rets) == 1 && isStructType(rets[0])
+}
+
+func (t *X64Target) assignWin64Args(types []analyser.Type, sret bool) []x64context.ArgLoc {
 	argLocs := []x64context.ArgLoc{}
 	var i int
+	if sret {
+		i = 1
+	}
 	for _, tp := range types {
 		classes := classify(tp)
 		if len(classes) == 0 {
@@ -208,6 +238,11 @@ func (t *X64Target) emitAdapter(a pendingAdapter) error {
 	if len(ft.Returns) > 1 || usesSret(ft.Returns) {
 		return fmt.Errorf("x86-64: a C function returns at most one scalar")
 	}
+	for _, tp := range append(append([]analyser.Type{}, ft.Params...), ft.Returns...) {
+		if isStructType(tp) {
+			return fmt.Errorf("x86-64: a function value for C cannot take or return a struct on Windows yet")
+		}
+	}
 	for _, tp := range ft.Params {
 		if sizeOf(tp) > 8 || classOf(tp) == x64context.Memory {
 			return fmt.Errorf("x86-64: a C function takes only scalars and pointers")
@@ -225,7 +260,7 @@ func (t *X64Target) emitAdapter(a pendingAdapter) error {
 	}
 
 	from := assignArgs(ft.Params, false)
-	to := t.assignWin64Args(ft.Params)
+	to := t.assignWin64Args(ft.Params, false)
 
 	t.text.printlnt("push rbp")
 	t.text.printlnt("mov rbp, rsp")
@@ -596,9 +631,19 @@ func (t *X64Target) compileCall(sym string, extern bool, args []ast.Expression, 
 
 	types := t.valueTypes(args)
 	sret := usesSret(rets)
+	structRet := cWin64 && win64StructReturn(rets)
+	if structRet {
+		sret = !win64Small(sizeOf(rets[0]))
+	}
+	var original []analyser.Type
 	var argLocs []x64context.ArgLoc
 	if cWin64 {
-		argLocs = t.assignWin64Args(types)
+		original = types
+		types = make([]analyser.Type, len(original))
+		for i, tp := range original {
+			types[i] = win64ArgType(tp)
+		}
+		argLocs = t.assignWin64Args(types, sret)
 	} else {
 		argLocs = assignArgs(types, sret)
 	}
@@ -644,6 +689,12 @@ func (t *X64Target) compileCall(sym string, extern bool, args []ast.Expression, 
 	}
 
 	err := t.eachValue(args, func(i int, op Operand) error {
+		if cWin64 && isStructType(original[i]) {
+			var err error
+			if op, err = t.win64StructArg(op, original[i]); err != nil {
+				return err
+			}
+		}
 		size := sizeOf(types[i])
 		if size > 0 {
 			if len(argLocs[i].Regs) == 0 {
@@ -699,7 +750,11 @@ func (t *X64Target) compileCall(sym string, extern bool, args []ast.Expression, 
 			off := t.ctx.Reserve(total)
 			memSlot = slot(off, total)
 		}
-		t.loadWord(x64context.DI, Addr{Of: memSlot})
+		if cWin64 {
+			t.loadWord(x64context.CX, Addr{Of: memSlot})
+		} else {
+			t.loadWord(x64context.DI, Addr{Of: memSlot})
+		}
 	}
 
 	if extern {
@@ -746,7 +801,18 @@ func (t *X64Target) compileCall(sym string, extern bool, args []ast.Expression, 
 		t.sites = append(t.sites, callSite{label, text})
 	}
 
-	ops := t.captureReturn(rets, memSlot)
+	var ops []Operand
+	switch {
+	case structRet && sret:
+		ops = []Operand{memSlot.at(0, sizeOf(rets[0]))}
+	case structRet:
+		size := sizeOf(rets[0])
+		result := slot(t.ctx.Reserve(8), size)
+		t.storeWord(result, Reg{x64context.AX, size})
+		ops = []Operand{result}
+	default:
+		ops = t.captureReturn(rets, memSlot)
+	}
 	t.alignStack(stackBytes + 8*pad)
 
 	for _, reg := range slices.Backward(regs) {
@@ -758,6 +824,23 @@ func (t *X64Target) compileCall(sym string, extern bool, args []ast.Expression, 
 	}
 
 	return ops, nil
+}
+
+func (t *X64Target) win64StructArg(op Operand, tp analyser.Type) (Operand, error) {
+	size := sizeOf(tp)
+	rounded := (size + 7) / 8 * 8
+	off := t.ctx.Reserve(rounded)
+	t.store(op, slot(off, size))
+	t.freeOp(op)
+	if win64Small(size) {
+		return slot(off, size), nil
+	}
+	reg := t.ctx.AllocFreeRegister()
+	if reg == x64context.NoReg {
+		return nil, fmt.Errorf("x86-64: no available registers")
+	}
+	t.loadWord(reg, Addr{Of: slot(off, rounded)})
+	return Reg{reg, 8}, nil
 }
 
 func (t *X64Target) compileIndirectCall(expr *ast.CallExpr) ([]Operand, error) {
@@ -802,17 +885,32 @@ func (t *X64Target) compileCallValues(expr *ast.CallExpr) ([]Operand, error) {
 	}
 
 	if call, ok := t.info.Inlines[expr]; ok {
+		var aliased []*analyser.Symbol
+		defer func() {
+			for _, sym := range aliased {
+				t.ctx.Unalias(sym)
+			}
+		}()
 		if call.Receiver != nil {
-			op, err := t.compileExpr(t.info.MethodCalls[expr].Receiver)
+			receiver := t.info.MethodCalls[expr].Receiver
+			op, err := t.compileExpr(receiver)
 			if err != nil {
 				return nil, err
 			}
-			t.store(op, t.inlineLocal(call.Receiver))
+			if t.aliasInlineParam(call, call.Receiver, receiver, op, dest) {
+				aliased = append(aliased, call.Receiver)
+			} else {
+				t.store(op, t.inlineLocal(call.Receiver))
+			}
 		}
 		for i, ai := range call.ArgIndex {
 			op, err := t.compileExpr(expr.Args[ai])
 			if err != nil {
 				return nil, err
+			}
+			if t.aliasInlineParam(call, call.Params[i], expr.Args[ai], op, dest) {
+				aliased = append(aliased, call.Params[i])
+				continue
 			}
 			t.store(op, t.inlineLocal(call.Params[i]))
 		}
@@ -826,7 +924,7 @@ func (t *X64Target) compileCallValues(expr *ast.CallExpr) ([]Operand, error) {
 			result = t.ctx.AllocFreeRegisterAmong(x64context.R8, x64context.R9, x64context.R10, x64context.R11)
 		}
 		var slots []Operand
-		inPlace := dest != nil && len(call.Returns) == 1 && !call.Fallible && usesSret(call.Returns)
+		inPlace := dest != nil && len(call.Returns) == 1 && !call.Fallible && (usesSret(call.Returns) || isStructType(call.Returns[0]))
 		if inPlace {
 			t.sretDest = nil
 			slots = []Operand{*dest}
@@ -1225,4 +1323,79 @@ func (t *X64Target) eachVariadicValue(args []ast.Expression, callback func(n int
 		n++
 	}
 	return nil
+}
+
+func (t *X64Target) aliasInlineParam(call *analyser.InlineCall, param *analyser.Symbol, arg ast.Expression, op Operand, dest *Mem) bool {
+	if !isStructType(param.Type) {
+		return false
+	}
+	mem, ok := op.(Mem)
+	if !ok || mem.Base != x64context.BP || mem.Index != x64context.NoReg || mem.Label != "" || mem.Size != sizeOf(param.Type) {
+		return false
+	}
+	if dest != nil && mem.Disp < dest.Disp+dest.Size && dest.Disp < mem.Disp+mem.Size {
+		return false
+	}
+	switch a := arg.(type) {
+	case *ast.CallExpr:
+	case *ast.BinaryExpr:
+		if a.Lowered == nil {
+			return false
+		}
+	case *ast.UnaryExpr:
+		if a.Lowered == nil {
+			return false
+		}
+	case *ast.IdentLiteral:
+		sym := t.info.Idents[a]
+		if sym == nil || sym.Global || sym == t.resultAlias || t.addressTaken(sym) {
+			return false
+		}
+		if _, inRegister := t.ctx.Register(sym); inRegister {
+			return false
+		}
+	default:
+		return false
+	}
+	if t.paramMutated(call.Body, param) {
+		return false
+	}
+	t.ctx.Alias(param, -mem.Disp)
+	return true
+}
+
+func (t *X64Target) paramMutated(body *ast.BlockStmt, param *analyser.Symbol) bool {
+	mutated := false
+	ast.Inspect(body, func(n ast.Node) bool {
+		switch node := n.(type) {
+		case *ast.AssignStmt:
+			for _, target := range node.Targets {
+				if t.rootSymbol(target) == param {
+					mutated = true
+				}
+			}
+		case *ast.IncDecStmt:
+			if t.rootSymbol(node.Target) == param {
+				mutated = true
+			}
+		case *ast.UnaryExpr:
+			if node.Operator == "&" && t.rootSymbol(node.Value) == param {
+				mutated = true
+			}
+		case *ast.SliceExpr:
+			if t.rootSymbol(node.Array) == param {
+				mutated = true
+			}
+		case *ast.CallExpr:
+			if mc, ok := t.info.MethodCalls[node]; ok && mc.PointerReceiver {
+				if member, isMember := node.Name.(*ast.MemberExpr); isMember && t.rootSymbol(member.Object) == param {
+					mutated = true
+				}
+			}
+		case *ast.FuncLiteral, *ast.DeferStmt, *ast.NativeStmt:
+			mutated = true
+		}
+		return !mutated
+	})
+	return mutated
 }
