@@ -600,7 +600,7 @@ func (a *Analyser) registerInstanceMethods(g *GenericDecl, st *StructType, args 
 		st.Methods[name] = &FuncType{
 			Name: name, Receiver: PointerType{Element: st}, Exported: fd.Exported,
 			InternalDir: reachDir(fd.Reach, g.File), Private: fd.Reach == ast.ReachFile, Module: g.Module, DeclFile: g.File, DeclLine: line,
-			GenericMethod: sym,
+			GenericMethod: sym, Unsatisfied: a.receiverUnsatisfied(sym, fd, args),
 		}
 	}
 	for _, fd := range g.Methods {
@@ -1753,4 +1753,25 @@ func sameGeneric(a, b *GenericDecl) bool {
 		return true
 	}
 	return a != nil && b != nil && a.File == rangeFile && b.File == rangeFile && a.Name == b.Name
+}
+
+func (a *Analyser) receiverUnsatisfied(sym *Symbol, fd *ast.FuncDecl, args []TypeValue) bool {
+	g := sym.Generic
+	if g == nil {
+		return false
+	}
+	values := make([]TypeValue, len(g.Params))
+	for i, param := range g.Params {
+		for at, arg := range fd.Params[0].Type.Args {
+			if arg.Type != nil && arg.Type.Name == param.Name && at < len(args) {
+				values[i] = args[at]
+			}
+		}
+	}
+	for _, f := range a.boundFailures(g, values) {
+		if f.reason != "" {
+			return true
+		}
+	}
+	return false
 }

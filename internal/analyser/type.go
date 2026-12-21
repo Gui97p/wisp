@@ -391,6 +391,7 @@ type FuncType struct {
 	Iface         *InterfaceType
 	Slot          int
 	GenericMethod *Symbol
+	Unsatisfied   bool
 }
 
 func (f *FuncType) String() string {

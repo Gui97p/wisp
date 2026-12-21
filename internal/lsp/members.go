@@ -469,7 +469,7 @@ func accessibleMethods(path string, t analyser.Type) map[string]*analyser.FuncTy
 	current := moduleOfFile(path)
 	visible := make(map[string]*analyser.FuncType, len(all))
 	for name, ft := range all {
-		if analyser.MethodAccessible(t, ft, current, path) {
+		if !ft.Unsatisfied && analyser.MethodAccessible(t, ft, current, path) {
 			visible[name] = ft
 		}
 	}

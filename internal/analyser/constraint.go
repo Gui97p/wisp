@@ -394,7 +394,7 @@ func (a *Analyser) methodProblems(t Type, i *InterfaceType) []string {
 	var problems []string
 	for _, want := range i.AllMethods() {
 		have, ok := methods[want.Name]
-		if !ok {
+		if !ok || have.Unsatisfied {
 			problems = append(problems, "missing "+want.String())
 			continue
 		}

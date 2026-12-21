@@ -1,12 +1,21 @@
 package x64
 
 import (
+	"bytes"
 	"fmt"
 	"strings"
 )
 
 type Writable struct {
-	b strings.Builder
+	b bytes.Buffer
+}
+
+func (w *Writable) dropSuffix(suffix string) bool {
+	if !strings.HasSuffix(string(w.b.Bytes()[max(0, w.b.Len()-len(suffix)):]), suffix) {
+		return false
+	}
+	w.b.Truncate(w.b.Len() - len(suffix))
+	return true
 }
 
 func (w *Writable) print(str string) {

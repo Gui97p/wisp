@@ -112,3 +112,27 @@ func TestHasOfAVecNeedsComparableElements(t *testing.T) {
 		t.Errorf("only the Vec of Raw is refused: %v", refused)
 	}
 }
+
+func TestMethodsOfAConstrainedElementAreOnlyOfferedWhenItFits(t *testing.T) {
+	c := start(t)
+	body := "import \"std/seq\";\n\nstruct Raw { int a; }\n\nfunc main() {\n\tseq.Vec<%s> v;\n\tv.¦;\n}\n"
+	offered := func(element string) map[string]bool {
+		got := map[string]bool{}
+		for _, name := range c.open(map[string]string{"main.wsp": strings.Replace(body, "%s", element, 1)}).completion() {
+			got[name] = true
+		}
+		return got
+	}
+	raw, number := offered("Raw"), offered("int")
+	for _, name := range []string{"has", "sort", "indexOf"} {
+		if raw[name] {
+			t.Errorf("%s is offered on a Vec of Raw", name)
+		}
+		if !number[name] {
+			t.Errorf("%s is not offered on a Vec of int", name)
+		}
+	}
+	if !raw["reverse"] || !raw["append"] {
+		t.Errorf("the methods without a constraint stay: %v", raw)
+	}
+}

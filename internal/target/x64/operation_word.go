@@ -98,12 +98,8 @@ func (t *X64Target) pushWord(w Operand) {
 	case Reg:
 		reg := t.ctx.GetRegister(o.Reg, 8)
 		if o.Reg.Class() == x64context.SSE {
-			inst := "movsd"
-			if o.Size == 4 {
-				inst = "movss"
-			}
 			t.text.printlnt("sub rsp, 8")
-			t.text.printft("%s [rsp], %s\n", inst, reg)
+			t.text.printft("movsd [rsp], %s\n", reg)
 		} else {
 			t.text.printft("push %s\n", reg)
 		}

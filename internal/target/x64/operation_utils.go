@@ -13,9 +13,11 @@ import (
 func (t *X64Target) pop(reg x64context.Register) {
 	regStr := t.ctx.GetRegister(reg, 8)
 	if reg.Class() == x64context.SSE {
-		t.text.printft("movsd %s, [rsp]\n", regStr)
-		t.text.printlnt("add rsp, 8")
-	} else {
+		if !t.text.dropSuffix(fmt.Sprintf("\tsub rsp, 8\n\tmovsd [rsp], %s\n", regStr)) {
+			t.text.printft("movsd %s, [rsp]\n", regStr)
+			t.text.printlnt("add rsp, 8")
+		}
+	} else if !t.text.dropSuffix(fmt.Sprintf("\tpush %s\n", regStr)) {
 		t.text.printft("pop %s\n", regStr)
 	}
 	t.ctx.AddPushed(-1)

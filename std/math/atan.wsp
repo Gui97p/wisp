@@ -40,7 +40,12 @@ const {
 
 /// Returns the arc tangent of `x` in radians, in the range -pi/2 to pi/2. NaN
 /// returns NaN and infinities return plus or minus pi/2.
-public inline func (T x) atan<Float T>() T => T(atanCore(float(x)));
+public inline func (T x) atan<Float T>() T {
+	match type x {
+		float32 |v| => return T(atanFloat32(v));
+		_ => return T(atanCore(float(x)));
+	}
+}
 
 func atanCore(float x) float {
 	uint uhx = highWord(x);
@@ -94,7 +99,12 @@ func atanCore(float x) float {
 /// measured from the positive x axis; note that `y` comes first. The signs of
 /// zeros are honored, so `atan2(0.0, -1.0)` is pi, `atan2(-0.0, -1.0)` is -pi and
 /// `atan2(0.0, 0.0)` is 0. NaN in either argument returns NaN.
-public inline func atan2<Float T>(T y, T x) T => T(atan2Core(float(y), float(x)));
+public inline func atan2<Float T>(T y, T x) T {
+	match type y {
+		float32 |v| => return T(atan2Float32(v, float32(x)));
+		_ => return T(atan2Core(float(y), float(x)));
+	}
+}
 
 func atan2Core(float y, float x) float {
 	uint uhx = highWord(x);
@@ -242,4 +252,51 @@ func acosCore(float x) float {
 	float r = p / q;
 	float w = r * s + c;
 	return 2.0 * (df + w);
+}
+
+func atanPositive32(float a) float {
+	float x = a;
+	int id = -1;
+	if a >= 0.4375 {
+		if a < 0.6875 {
+			id = 0;
+			x = (2.0 * a - 1.0) / (2.0 + a);
+		} else if a < 1.1875 {
+			id = 1;
+			x = (a - 1.0) / (a + 1.0);
+		} else if a < 2.4375 {
+			id = 2;
+			x = (a - 1.5) / (1.0 + 1.5 * a);
+		} else {
+			id = 3;
+			x = -1.0 / a;
+		}
+	}
+	float z = x * x;
+	float w = z * z;
+	float s1 = z * (aT[0] + w * (aT[2] + w * (aT[4] + w * (aT[6] + w * (aT[8] + w * aT[10])))));
+	float s2 = w * (aT[1] + w * (aT[3] + w * (aT[5] + w * (aT[7] + w * aT[9]))));
+	if id < 0 => return x - x * (s1 + s2);
+	return atanhi[id] - ((x * (s1 + s2) - atanlo[id]) - x);
+}
+
+func atanFloat32(float32 x) float32 {
+	float v = float(x);
+	if !(v == v) || v == 0.0 => return x;
+	if v < 0 => return float32(-atanPositive32(-v));
+	return float32(atanPositive32(v));
+}
+
+func atan2Float32(float32 y, float32 x) float32 {
+	float vy = float(y);
+	float vx = float(x);
+	float ay = vy;
+	if ay < 0 => ay = -ay;
+	float ax = vx;
+	if ax < 0 => ax = -ax;
+	if !(ay > 0.0 && ay <= 3.4028234663852886e38 && ax > 0.0 && ax <= 3.4028234663852886e38) => return float32(atan2Core(vy, vx));
+	float r = atanPositive32(ay / ax);
+	if vx < 0 => r = pi - r;
+	if vy < 0 => r = -r;
+	return float32(r);
 }
