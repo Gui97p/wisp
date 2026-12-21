@@ -23,6 +23,8 @@ func loweredOf(expr ast.Expression) ast.Expression {
 		return e.Lowered
 	case *ast.InExpr:
 		return e.Lowered
+	case *ast.UnaryExpr:
+		return e.Lowered
 	}
 	return nil
 }
@@ -117,6 +119,9 @@ func (t *X64Target) compileExprNode(expr ast.Expression) (Operand, error) {
 	case *ast.BinaryExpr:
 		return t.compileBinaryExpr(e)
 	case *ast.UnaryExpr:
+		if e.Lowered != nil {
+			return t.compileExpr(e.Lowered)
+		}
 		return t.compileUnaryExpr(e)
 	case *ast.DerefExpr:
 		return t.compileDerefExpr(e)
@@ -134,7 +139,8 @@ func (t *X64Target) compileExprNode(expr ast.Expression) (Operand, error) {
 	case *ast.ConstRef:
 		value, ok := t.info.Folded(e)
 		if !ok {
-			return nil, fmt.Errorf("x86-64: constant reference without a value")
+			l, c := e.Position()
+			return nil, fmt.Errorf("x86-64: constant reference without a value at %d:%d", l, c)
 		}
 		if value.Kind == analyser.ConstBool {
 			return t.resolveBoolLiteral(value.Bool)

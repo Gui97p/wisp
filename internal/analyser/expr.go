@@ -273,6 +273,9 @@ func (a *Analyser) checkBinaryExpr(expr *ast.BinaryExpr) Type {
 	if t, handled := a.lowerOperator(expr, left, right); handled {
 		return t
 	}
+	if t, handled := a.lowerArithmetic(expr, left, right); handled {
+		return t
+	}
 
 	if expr.Operator == "==" || expr.Operator == "!=" {
 		if t, handled := a.checkErrorComparison(expr, left, right); handled {
@@ -347,10 +350,14 @@ func (a *Analyser) fixMixedUntyped(expr *ast.BinaryExpr, left, right Type) {
 }
 
 func (a *Analyser) checkUnaryExpr(expr *ast.UnaryExpr) Type {
+	expr.Lowered = nil
 	value := a.checkExpr(expr.Value)
 
 	if _, ok := value.(InvalidType); ok {
 		return InvalidType{}
+	}
+	if t, handled := a.lowerUnary(expr, value); handled {
+		return t
 	}
 
 	switch expr.Operator {
@@ -724,7 +731,7 @@ func (a *Analyser) receiverArgument(object ast.Expression, objType Type, pointer
 func (a *Analyser) checkCallArgs(expr *ast.CallExpr, ft *FuncType) {
 	a.supplyHere(expr, ft)
 	a.expandFormat(expr, ft)
-	a.checkCallArgsWith(expr, ft, a.evalArgTypes(expr))
+	a.checkCallArgsWith(expr, ft, a.evalArgTypesFor(expr, ft))
 }
 
 func (a *Analyser) checkCallArgsWith(expr *ast.CallExpr, ft *FuncType, argTypes []Type) {
@@ -955,10 +962,30 @@ func (a *Analyser) recordValues(expr ast.Expression, values []Type) {
 	}
 }
 
+func isHintable(e ast.Expression) bool {
+	switch e.(type) {
+	case *ast.SwitchExpr, *ast.BlockExpr:
+		return true
+	}
+	return false
+}
+
 func (a *Analyser) evalArgTypes(expr *ast.CallExpr) []Type {
+	return a.evalArgTypesFor(expr, nil)
+}
+
+func (a *Analyser) evalArgTypesFor(expr *ast.CallExpr, ft *FuncType) []Type {
 	if !hasSpread(a, expr.Args) {
 		types := make([]Type, len(expr.Args))
 		for i, arg := range expr.Args {
+			if isHintable(arg) && ft != nil && i < len(ft.Params) && !(ft.Variadic && i == len(ft.Params)-1) && isEnumType(ft.Params[i]) {
+				a.hint = ft.Params[i : i+1]
+				types[i] = InvalidType{}
+				if values := a.checkExprList([]ast.Expression{arg}); len(values) == 1 {
+					types[i] = values[0]
+				}
+				continue
+			}
 			types[i] = a.checkExpr(arg)
 		}
 		return a.rejectFallible(expr.Args, types)

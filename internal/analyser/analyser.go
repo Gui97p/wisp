@@ -26,6 +26,7 @@ type Analyser struct {
 	hint             []Type
 	hintedSwitch     bool
 	blockHint        Type
+	extOperand       Type
 	rangeHint        Type
 	resultHint       Type
 	callHint         Type

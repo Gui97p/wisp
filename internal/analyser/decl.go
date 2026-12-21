@@ -210,8 +210,15 @@ func (a *Analyser) registerMethods() {
 			fd.Emit = owner + "_" + fd.Name
 		}
 		line, _ := fd.Position()
-		previous, exists := methods[fd.Name]
+		key := fd.Name
+		previous, exists := methods[key]
 		sameDecl := exists && previous.DeclFile == a.currentFile && previous.DeclLine == line
+		if exists && !sameDecl && looksLikeOperator(fd, previous) {
+			key, previous, exists, sameDecl = operatorSlot(methods, fd.Name, a.currentFile, line)
+			if owner, _, _ := methodOwner(recvType); owner != "" {
+				fd.Emit = owner + "_" + key
+			}
+		}
 		if exists && !sameDecl {
 			a.errorAtName(fd, "method %s already declared for %s", fd.Name, recvType)
 			continue
@@ -253,7 +260,7 @@ func (a *Analyser) registerMethods() {
 			receiverName = fd.Receiver.Name
 		}
 		if !sameDecl {
-			methods[fd.Name] = &FuncType{Decl: fd, Scope: a.scope, Inline: fd.Inline, DeclFile: a.currentFile, DeclLine: line, Name: fd.Name, Params: params, ParamNames: names, ReceiverName: receiverName, Returns: returns, Variadic: variadic, Fallible: fd.Fallible, Receiver: recvType, Exported: fd.Exported, InternalDir: reachDir(fd.Reach, a.currentFile), Private: fd.Reach == ast.ReachFile, Module: a.module}
+			methods[key] = &FuncType{Decl: fd, Scope: a.scope, Inline: fd.Inline, DeclFile: a.currentFile, DeclLine: line, Name: fd.Name, Params: params, ParamNames: names, ReceiverName: receiverName, Returns: returns, Variadic: variadic, Fallible: fd.Fallible, Receiver: recvType, Exported: fd.Exported, InternalDir: reachDir(fd.Reach, a.currentFile), Private: fd.Reach == ast.ReachFile, Module: a.module}
 		}
 		a.info.FuncReturns[fd] = returns
 		_, _, ownerExported := methodOwner(recvType)

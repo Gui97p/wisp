@@ -152,7 +152,11 @@ func (a *Analyser) checkReturnStmt(stmt *ast.ReturnStmt) {
 	a.voidCallOK = false
 
 	if stmt.Arrow && len(types) == 0 && len(stmt.Values) == 1 {
-		if _, isCall := stmt.Values[0].(*ast.CallExpr); isCall {
+		value := stmt.Values[0]
+		if propagate, ok := value.(*ast.PropagateExpr); ok {
+			value = propagate.Value
+		}
+		if _, isCall := value.(*ast.CallExpr); isCall {
 			stmt.AsStmt = true
 			return
 		}
@@ -526,6 +530,9 @@ func (a *Analyser) checkAssignStmt(s *ast.AssignStmt) {
 
 	baseOp := s.Op[:len(s.Op)-1]
 	valueType := valueTypes[0]
+	if a.lowerCompound(s, targetTypes[0], valueType) {
+		return
+	}
 	if ptr, isPtr := targetTypes[0].(PointerType); isPtr {
 		a.checkPointerStep(s, baseOp, ptr, valueType, s.Values[0])
 		return

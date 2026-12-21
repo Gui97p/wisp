@@ -51,6 +51,7 @@ type UnaryExpr struct {
 	Value    Expression
 	Operator string
 	Cast     *CastExpr
+	Lowered  Expression
 
 	NodePos
 }

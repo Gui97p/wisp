@@ -926,6 +926,9 @@ func (p *Parser) parseLoopStatement() *ast.LoopStmt {
 func (p *Parser) parseJumpLabel(keyword string) (string, bool) {
 	switch p.peek.Type {
 	case lexer.TOKEN_COLON:
+		if p.elseColon {
+			return "", true
+		}
 		p.advance()
 		p.errorf("a label is written with a #, not a colon: %s #name", keyword)
 		return "", false

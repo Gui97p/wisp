@@ -107,6 +107,24 @@ func (a *Analyser) resolveDot(expr ast.Expression, to Type) bool {
 	return true
 }
 
+func (a *Analyser) dropDotsWithin(node ast.Node) {
+	line, col := node.Position()
+	endLine, endCol := node.EndPosition()
+	inside := func(l, c int) bool {
+		return (l > line || l == line && c >= col) && (l < endLine || l == endLine && c <= endCol)
+	}
+	for dot := range a.pendingDots {
+		if l, c := dot.Position(); inside(l, c) {
+			delete(a.pendingDots, dot)
+		}
+	}
+	for lit := range a.pendingDotLits {
+		if l, c := lit.Position(); inside(l, c) {
+			delete(a.pendingDotLits, lit)
+		}
+	}
+}
+
 func (a *Analyser) dropDot(expr ast.Expression) {
 	if node, ok := expr.(*ast.DotIdent); ok {
 		delete(a.pendingDots, node)

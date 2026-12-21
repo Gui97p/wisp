@@ -30,6 +30,9 @@ func (t *X64Target) framelessExpr(expr ast.Expression, params map[*analyser.Symb
 			return t.framelessExpr(e.Left, params) && t.framelessExpr(e.Right, params)
 		}
 	case *ast.UnaryExpr:
+		if e.Lowered != nil {
+			return false
+		}
 		switch e.Operator {
 		case "-", "!", "~":
 			return t.framelessExpr(e.Value, params)

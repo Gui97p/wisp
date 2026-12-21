@@ -223,6 +223,8 @@ func TestDiagnostics(t *testing.T) {
 		{"a generic function used as a value", "func id<T>(T a) T { return a; }\nfunc main() {\n  let f = id;\n}\n", 1, "id is generic"},
 		{"an error in the body of an instance", "func bad<T>(T a) T { return a.missing; }\nfunc main() {\n  int x = bad(1);\n}\n", 2, "with T = int, instantiated here"},
 		{"an operation a bare type parameter does not have", "func add<T>(T a, T b) T { return a + b; }\nfunc main() {}\n", 1, "invalid operator + for T and T"},
+		{"a struct without the operator method", "struct V { int x; }\nfunc main() {\n  V a = .{x: 1};\n  V b = a - a;\n}\n", 1, "V has no sub"},
+		{"an operator method with another right operand", "struct V { int x; }\nfunc (V a) add(V b) V { return a; }\nfunc main() {\n  V a = .{x: 1};\n  V b = a + 1;\n}\n", 1, "V has no add for untyped int"},
 		{"an interface value has no zero value", "interface Writer { func write(int n) int; }\nfunc main() {\n  Writer w;\n}\n", 1, "always holds something"},
 		{"a type set is not a value", "interface Number { int | float }\nfunc main() {\n  Number n;\n}\n", 1, "cannot be the type of a value"},
 		{"a value parameter that is not constant", "struct Ring<T, const int N> { [N]T slots; }\nfunc main() {\n  int n = 3;\n  Ring<int, n> r;\n}\n", 1, "value parameter"},

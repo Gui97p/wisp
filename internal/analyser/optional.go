@@ -918,8 +918,30 @@ func (a *Analyser) hoistOptionals(expr *ast.BinaryExpr, left, right bool) Type {
 		}
 		return true
 	})
+	var options ast.CloneOptions
+	options.Replace = func(n ast.Node) (ast.Node, bool) {
+		switch node := n.(type) {
+		case *ast.CastExpr:
+			if node.Implicit {
+				return ast.Clone(node.Value, options), true
+			}
+		case *ast.ConstRef:
+			return node, true
+		}
+		return nil, false
+	}
 	clone := func(operand ast.Expression) ast.Expression {
-		return ast.Clone(operand, ast.CloneOptions{})
+		for {
+			cast, ok := operand.(*ast.CastExpr)
+			if !ok || !cast.Implicit {
+				break
+			}
+			operand = cast.Value
+		}
+		if ref, ok := operand.(*ast.ConstRef); ok {
+			return ref
+		}
+		return ast.Clone(operand, options)
 	}
 	fill := map[string]ast.Expression{
 		"wispa": clone(expr.Left), "wispx": clone(expr.Left),

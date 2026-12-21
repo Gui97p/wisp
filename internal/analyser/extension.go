@@ -213,6 +213,9 @@ func (a *Analyser) liftExtension(fd *ast.FuncDecl, own map[string]bool, taken ma
 			key += "|" + p.Name + ":" + p.Constraint.String()
 		}
 	}
+	if isBinaryOperatorMethod(fd.Name) && len(fd.Params) == 1 && !fd.Params[0].Any {
+		key += "~" + fd.Params[0].Type.String()
+	}
 	name := extensionName(fd.Name, key)
 	for taken[name] {
 		a.errorAtName(fd, "%s is already extended with %s", ref.String(), fd.Name)
@@ -497,6 +500,8 @@ func (a *Analyser) extensionOf(expr *ast.CallExpr, member *ast.MemberExpr, mod *
 func (a *Analyser) callExtension(expr *ast.CallExpr, member *ast.MemberExpr, objType Type, explicit []ast.TypeArg) ([]Type, bool) {
 	hint := a.extHint
 	a.extHint = nil
+	operand := a.extOperand
+	a.extOperand = nil
 	switch objType.(type) {
 	case *ModuleType, ErrorType, InvalidType, nil:
 		return nil, false
@@ -536,6 +541,17 @@ func (a *Analyser) callExtension(expr *ast.CallExpr, member *ast.MemberExpr, obj
 		var fitting []extCandidate
 		for _, m := range matches {
 			if extensionTakes(m.sym.Generic.Func, len(expr.Args)) {
+				fitting = append(fitting, m)
+			}
+		}
+		if len(fitting) > 0 {
+			matches = fitting
+		}
+	}
+	if len(matches) > 1 && operand != nil {
+		var fitting []extCandidate
+		for _, m := range matches {
+			if a.extensionOperandFits(m, operand) {
 				fitting = append(fitting, m)
 			}
 		}

@@ -73,10 +73,12 @@ func (a *Analyser) checkSwitchExpr(expr *ast.SwitchExpr, expected []Type) []Type
 	}
 
 	if !valid {
+		a.dropDotsWithin(expr)
 		return []Type{InvalidType{}}
 	}
 
 	if expr.Default == nil && !a.coversEverything(arms) {
+		defer a.dropDotsWithin(expr)
 		if expr.Subjectless {
 			a.errorRange(switchKeyword(expr), "a match without a subject needs a `_` arm: the compiler cannot tell that one of the conditions always holds").
 				WithHelp("add `_ => value;` for when none of the conditions is true")

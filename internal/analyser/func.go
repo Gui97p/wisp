@@ -126,7 +126,7 @@ func (a *Analyser) checkFuncBody(fd *ast.FuncDecl) {
 		if methods == nil {
 			return
 		}
-		ft = methods[fd.Name]
+		ft = methodOfDecl(methods, fd)
 		if ft == nil {
 			return
 		}

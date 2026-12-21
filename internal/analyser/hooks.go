@@ -282,6 +282,9 @@ func hookedOperator(expr ast.Expression) ast.Expression {
 		}
 		return hookedOperator(e.Right)
 	case *ast.UnaryExpr:
+		if e.Lowered != nil {
+			return e
+		}
 		return hookedOperator(e.Value)
 	case *ast.InExpr:
 		if e.Lowered != nil {

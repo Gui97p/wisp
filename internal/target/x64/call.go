@@ -1054,6 +1054,9 @@ func hasCall(exprs []ast.Expression) bool {
 				return true
 			}
 		case *ast.UnaryExpr:
+			if e.Lowered != nil {
+				return true
+			}
 			return hasCall([]ast.Expression{e.Value})
 		case *ast.CastExpr:
 			return hasCall([]ast.Expression{e.Value})
