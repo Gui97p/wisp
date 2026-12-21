@@ -22,6 +22,8 @@ type BinaryExpr struct {
 	TypeTest  bool
 	Bind      *TypeBind
 	Lowered   Expression
+	OpAt      Point
+	OpLen     int
 
 	NodePos
 }
@@ -52,6 +54,8 @@ type UnaryExpr struct {
 	Operator string
 	Cast     *CastExpr
 	Lowered  Expression
+	OpAt     Point
+	OpLen    int
 
 	NodePos
 }

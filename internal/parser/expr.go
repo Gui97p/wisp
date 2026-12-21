@@ -116,6 +116,11 @@ func (p *Parser) parsePrefixInner() ast.Expression {
 				literal.Map[i] = ast.Point{Line: at.Line, Col: at.Col}
 			}
 		}
+		if p.current.CString {
+			conv := &ast.ConvExpr{Args: []ast.Expression{literal}, Type: ast.TypeRef{Name: "c_char", Layers: []ast.TypeLayer{{Pointer: true}}, Line: p.current.Line, Col: p.current.Column, EndLine: p.current.EndLine, EndCol: p.current.EndColumn}}
+			literal.SetPos(p.current.Line, p.current.Column)
+			return conv
+		}
 		return literal
 	case lexer.TOKEN_CHAR_LITERAL:
 		value, _ := utf8.DecodeRuneInString(p.current.Literal)
@@ -323,6 +328,7 @@ func (p *Parser) parseFuncLiteral() ast.Expression {
 
 func (p *Parser) parseUnaryExpression() ast.Expression {
 	op := p.current.Literal
+	at := ast.Point{Line: p.current.Line, Col: p.current.Column}
 
 	p.advance()
 
@@ -334,6 +340,8 @@ func (p *Parser) parseUnaryExpression() ast.Expression {
 	return &ast.UnaryExpr{
 		Operator: op,
 		Value:    right,
+		OpAt:     at,
+		OpLen:    len(op),
 	}
 }
 
@@ -404,6 +412,7 @@ func (p *Parser) parseInfix(left ast.Expression) ast.Expression {
 func (p *Parser) parseBinaryExpression(left ast.Expression) ast.Expression {
 	op := p.current.Literal
 	precedece := p.currentPrecedence()
+	at := ast.Point{Line: p.current.Line, Col: p.current.Column}
 
 	p.advance()
 
@@ -416,6 +425,8 @@ func (p *Parser) parseBinaryExpression(left ast.Expression) ast.Expression {
 		Left:     left,
 		Operator: op,
 		Right:    right,
+		OpAt:     at,
+		OpLen:    len(op),
 	}
 }
 

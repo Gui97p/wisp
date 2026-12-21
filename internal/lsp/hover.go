@@ -122,6 +122,18 @@ func hover(uri protocol.DocumentUri, pos protocol.Position) *protocol.Hover {
 		return markdownHover(t, r)
 	}
 
+	if call, rng := operatorAt(local, line, col); call != nil {
+		text := ""
+		if sym := info.Extensions[call]; sym != nil {
+			text = extensionOperatorHover(sym, local, program)
+		} else {
+			text = hoverText(call.Name, program, info, line, col)
+		}
+		if text != "" {
+			return markdownHover(text, rng)
+		}
+	}
+
 	if expr := exprInProgram(local, line, col); expr != nil {
 		if slice, isSlice := expr.(*ast.SliceExpr); isSlice {
 			if rng, onDots := sliceDotsAt(fileBuffer[path], line, col); onDots {

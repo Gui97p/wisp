@@ -278,6 +278,8 @@ func (l *Lexer) NextToken() Token {
 	case '"':
 		var str strings.Builder
 		l.marks = l.marks[:0]
+		depth := 0
+		var prev, before byte
 		for {
 			l.advance()
 
@@ -288,6 +290,7 @@ func (l *Lexer) NextToken() Token {
 			if l.ch == '\\' && l.peek() == '"' {
 				l.mark(&str, '"')
 				l.advance()
+				prev, before = '"', 0
 				continue
 			}
 
@@ -298,11 +301,43 @@ func (l *Lexer) NextToken() Token {
 				continue
 			}
 
+			if l.ch == '"' && depth > 0 && opensNested(prev, before) && l.nestedEnds() {
+				l.mark(&str, '"')
+				for {
+					l.advance()
+					if l.ch == '\\' {
+						l.mark(&str, '\\')
+						l.advance()
+						l.mark(&str, l.ch)
+						continue
+					}
+					l.mark(&str, l.ch)
+					if l.ch == '"' {
+						break
+					}
+				}
+				prev, before = '"', 0
+				continue
+			}
+
 			if l.ch == '"' {
 				break
 			}
 
+			switch {
+			case l.ch == '{' && depth == 0 && l.peek() == '{', l.ch == '}' && depth == 0 && l.peek() == '}':
+				l.mark(&str, l.ch)
+				l.advance()
+			case l.ch == '{':
+				depth++
+			case l.ch == '}' && depth > 0:
+				depth--
+			}
+
 			l.mark(&str, l.ch)
+			if l.ch != ' ' && l.ch != '\t' {
+				prev, before = l.ch, prev
+			}
 		}
 
 		t = l.stringToken(str.String())
@@ -383,6 +418,15 @@ func (l *Lexer) NextToken() Token {
 				builder.WriteByte(l.advance())
 			}
 			str := builder.String()
+
+			if str == "c" && (l.peek() == '"' || l.peek() == '`') {
+				col := l.tokenCol
+				l.advance()
+				quoted := l.NextToken()
+				quoted.Column = col
+				quoted.CString = true
+				return quoted
+			}
 
 			tType, ok := keywords[str]
 			if ok {
@@ -501,6 +545,26 @@ func (l *Lexer) lineString() Token {
 		l.mark(&str, '\n')
 	}
 	return l.stringToken(str.String())
+}
+
+func opensNested(prev, before byte) bool {
+	if prev == 'c' {
+		return before == 0 || !isAlphaNumeric(before)
+	}
+	return prev != 0 && strings.IndexByte("(,=+-*/[:!<>&|?", prev) >= 0
+}
+
+func (l *Lexer) nestedEnds() bool {
+	for pos := l.pos + 1; ; pos++ {
+		switch l.read(pos) {
+		case EOF, '\n', '\r':
+			return false
+		case '\\':
+			pos++
+		case '"':
+			return true
+		}
+	}
 }
 
 func (l *Lexer) mark(str *strings.Builder, b byte) {

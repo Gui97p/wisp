@@ -356,6 +356,8 @@ func (p *Parser) parseAssignStatement(targets []ast.Expression) ast.Statement {
 
 	p.advance()
 	stmt.Op = p.current.Literal
+	stmt.OpAt = ast.Point{Line: p.current.Line, Col: p.current.Column}
+	stmt.OpLen = len(stmt.Op)
 
 	p.advance()
 

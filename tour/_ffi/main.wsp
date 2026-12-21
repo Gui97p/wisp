@@ -82,7 +82,7 @@ public func score(int32 value) int32 => value * value;
 // exists, so it is an `extern type`, usable behind a pointer. The bridge in
 // inventory.cpp turns the methods into functions that take that pointer first.
 //
-// The strings are C strings, with the zero at the end that a literal has.
+// The strings are C strings: `c"apple"` is a `*c_char` with the zero at its end.
 // `inv_remove` catches the C++ exceptions and returns -1, and `#fails` turns
 // that into a Wisp error: the call is written as one that can fail.
 
@@ -121,8 +121,12 @@ extern "textkit_" {
 	func reverse(*byte buffer, c_size length) !c_int status;
 }
 
-// A string and a C string are different types: `(*c_char)(text)` gives the
-// address of the bytes, and the helper keeps that short.
+// A string and a C string are different types. A literal written `c"text"` is
+// a `*c_char` already, with the zero at its end. A `string` that is not a
+// literal gives the address of its bytes with `(*c_char)(text)`, and the helper
+// keeps that short. It has no zero at its end, which is why the C functions
+// that read it up to the zero are given its length too, or `strings.cstring`
+// makes a copy that has one.
 
 inline func cstr(string text) *c_char => (*c_char)(text);
 
@@ -149,23 +153,23 @@ func warehouse() {
 	*Inventory inv = new();
 	defer free(inv);
 
-	add(inv, cstr("apple"), 10);
-	add(inv, cstr("pear"), 4);
-	add(inv, cstr("apple"), 5);
-	fmt.println("apples {count(inv, cstr(\"apple\"))} pears {count(inv, cstr(\"pear\"))} kinds {kinds(inv)}");  // 15 4 2
+	add(inv, c"apple", 10);
+	add(inv, c"pear", 4);
+	add(inv, c"apple", 5);
+	fmt.println("apples {count(inv, c"apple")} pears {count(inv, c"pear")} kinds {kinds(inv)}");  // 15 4 2
 
-	int left = remove(inv, cstr("apple"), 6) ?? -1;
+	int left = remove(inv, c"apple", 6) ?? -1;
 	fmt.println("left {left}");  // 9
-	let _, tooMany = remove(inv, cstr("pear"), 99);
+	let _, tooMany = remove(inv, c"pear", 99);
 	fmt.println("too many: {tooMany != null}");  // true
-	let _, unknown = remove(inv, cstr("plum"), 1);
+	let _, unknown = remove(inv, c"plum", 1);
 	fmt.println("unknown: {unknown != null}");  // true
 }
 
 func text() {
 	string sentence = "the quick brown fox";
 	fmt.println("words {words(cstr(sentence), c_size(len(sentence)))}");  // 4
-	fmt.println("checksum {checksum(cstr(\"abc\"), 3)}");  // 38600999
+	fmt.println("checksum {checksum(c"abc", 3)}");  // 38600999
 
 	[5]byte shout = .{'h', 'e', 'l', 'l', 'o'};
 	upper(shout);

@@ -33,7 +33,8 @@ enum Color {
 // ---------------------------------------------------------------------------
 //
 // Write the value you want inside the braces and it is printed in its place.
-// Anything that is an expression fits: a name, a call, an operation.
+// Anything that is an expression fits: a name, a call, an operation. A string
+// inside the braces is written as it always is, `{name.cut("w")}`, with no escape.
 //
 // The values can also come after the string. Each empty `{}` takes the next
 // one of them, and the two ways can be mixed: every `{}` takes its value in

@@ -220,7 +220,7 @@ func (a *Analyser) lowerCompound(s *ast.AssignStmt, target, value Type) bool {
 		a.error(s.Targets[0], "the target of an operator assignment has to be a name or a field: write the full assignment")
 		return true
 	}
-	binary := &ast.BinaryExpr{Left: a.pristine(s.Targets[0]), Operator: baseOp, Right: s.Values[0]}
+	binary := &ast.BinaryExpr{Left: a.pristine(s.Targets[0]), Operator: baseOp, Right: s.Values[0], OpAt: s.OpAt, OpLen: s.OpLen}
 	a.at(s, binary)
 	s.Op = "="
 	s.Values[0] = binary

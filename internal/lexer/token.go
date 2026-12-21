@@ -219,4 +219,6 @@ type Token struct {
 	EndColumn int
 
 	Map []Point
+
+	CString bool
 }

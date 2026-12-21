@@ -1,0 +1,122 @@
+#standalone
+#allow unused_variables, dead_code
+// Tour - Operators: `+`, `-`, `*` and the others for your own types.
+//
+// A struct has no arithmetic of its own, but a method with a special name gives it
+// one: `a + b` calls `a.add(b)`, and the compiler knows it by the name alone. The
+// names are `add sub mul div rem` for `+ - * / %`, `neg` for the unary `-`,
+// `bitAnd bitOr bitXor` for `& | ^`, `not` for `~`, and `shl shr` for `<< >>`.
+// `==`, `<` and the like keep their own hooks, `eq` and `less` (see containers).
+// The comment at the end of a line shows the value that line gives.
+
+// ---------------------------------------------------------------------------
+// 1. The methods
+// ---------------------------------------------------------------------------
+//
+// An operator method is a method like any other, with one rule: it takes the right
+// operand and gives a value, `func (V a) add(V b) V`, and `neg` takes nothing.
+// `inline` is worth writing on them: a small struct in an inline call is not
+// copied, and a vector expression runs several times faster than with plain calls.
+
+struct Vec {
+	float32 x;
+	float32 y;
+}
+
+inline func (Vec a) add(Vec b) Vec => .{x: a.x + b.x, y: a.y + b.y};
+
+inline func (Vec a) sub(Vec b) Vec => .{x: a.x - b.x, y: a.y - b.y};
+
+inline func (Vec a) neg() Vec => .{x: -a.x, y: -a.y};
+
+inline func (Vec a) mul(float32 k) Vec => .{x: a.x * k, y: a.y * k};
+
+func basics() {
+	Vec a = .{x: 1, y: 2};
+	Vec b = .{x: 10, y: 20};
+	Vec sum = a + b;  // (11, 22)
+	Vec back = b - a;  // (9, 18)
+	Vec flipped = -a;  // (-1, -2)
+	Vec scaled = a * 3;  // (3, 6)
+	Vec chain = a + b * 2 - a;  // (20, 40)
+}
+
+// ---------------------------------------------------------------------------
+// 2. One name, several right operands
+// ---------------------------------------------------------------------------
+//
+// The same name can be declared again with another type on the right, and the type of
+// the right operand picks the one. A bare number picks the `int` one first, and any
+// that fits after it. When none fits, the error says which operator is missing; when
+// two fit equally, it says so too.
+
+inline func (Vec a) mul(Vec b) Vec => .{x: a.x * b.x, y: a.y * b.y};
+
+func overloads() {
+	Vec a = .{x: 2, y: 3};
+	Vec b = .{x: 4, y: 5};
+	Vec byNumber = a * 2.5;  // (5, 7.5)
+	Vec byVec = a * b;  // (8, 15)
+}
+
+// ---------------------------------------------------------------------------
+// 3. The number on the left
+// ---------------------------------------------------------------------------
+//
+// `a * 2` is a method of `Vec`, but `2 * a` is a method of the number, and `float32`
+// is not yours. It is an extension (see extensions), and the operator finds it the
+// same way: the left operand is the receiver.
+
+inline func (float32 k) mul(Vec v) Vec => .{x: k * v.x, y: k * v.y};
+
+func scalarFirst() {
+	Vec v = .{x: 1, y: 2};
+	Vec scaled = 2 * v;  // (2, 4)
+	Vec both = 0.5 * (v + v);  // (1, 2)
+}
+
+// ---------------------------------------------------------------------------
+// 4. Assignment
+// ---------------------------------------------------------------------------
+//
+// `a += b` is `a = a + b`, so it uses `add`, and every operator has the short form.
+// The target has to be a name, a field, an element or a dereference, something that
+// is written the same twice: `make().pos += v` is an error, since it would call
+// `make` twice.
+
+struct Body {
+	Vec position;
+	Vec velocity;
+}
+
+func (*Body body) step(float32 dt) {
+	body.position += body.velocity * dt;
+	body.velocity *= 0.99;
+}
+
+func assignment() {
+	Body body = .{position: .{x: 0, y: 0}, velocity: .{x: 10, y: 5}};
+	body.step(0.5);  // position (5, 2.5), velocity (9.9, 4.95)
+	[2]Vec points = .{ .{x: 1, y: 1}, .{x: 2, y: 2}};
+	points[1] -= points[0];  // (1, 1)
+}
+
+// ---------------------------------------------------------------------------
+// 5. What an operator does not do
+// ---------------------------------------------------------------------------
+//
+// A type that has no `sub` has no `-`: the error names the method to declare. An
+// operator method cannot fail, so no `!`, and it takes exactly the operand it
+// names. There are no new operators and no new precedence: `*` still binds tighter
+// than `+` whatever the methods do. The comparison operators are not here: `==`
+// and `<` come from `eq` and `less`, and a `Vec` is not ordered unless you say how.
+//
+// Plain numbers are untouched: `1 + 2` is still the machine instruction, and
+// `+% -% *%` and `+| -| *|` (see overflow) are not operator methods.
+
+public func demo() {
+	basics();
+	overloads();
+	scalarFirst();
+	assignment();
+}

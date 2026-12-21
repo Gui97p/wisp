@@ -94,7 +94,7 @@
             "patterns": [
                 {
                     "name": "string.quoted.double.wisp",
-                    "begin": "\"",
+                    "begin": "(?<![A-Za-z0-9_])c?\"",
                     "end": "\"|$",
                     "beginCaptures": {
                         "0": {
@@ -109,12 +109,38 @@
                     "patterns": [
                         {
                             "include": "#escapes"
+                        },
+                        {
+                            "match": "\\{\\{|\\}\\}"
+                        },
+                        {
+                            "name": "meta.interpolation.wisp",
+                            "begin": "\\{",
+                            "end": "\\}|$",
+                            "beginCaptures": {
+                                "0": {
+                                    "name": "punctuation.section.interpolation.begin.wisp"
+                                }
+                            },
+                            "endCaptures": {
+                                "0": {
+                                    "name": "punctuation.section.interpolation.end.wisp"
+                                }
+                            },
+                            "patterns": [
+                                {
+                                    "include": "#escapes"
+                                },
+                                {
+                                    "include": "$self"
+                                }
+                            ]
                         }
                     ]
                 },
                 {
                     "name": "string.quoted.other.raw.wisp",
-                    "begin": "`",
+                    "begin": "(?<![A-Za-z0-9_])c?`",
                     "end": "`",
                     "beginCaptures": {
                         "0": {

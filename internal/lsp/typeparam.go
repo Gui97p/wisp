@@ -317,6 +317,26 @@ func genericDecl(sym *analyser.Symbol) (string, string) {
 	return "", ""
 }
 
+func methodSignature(fd *ast.FuncDecl) string {
+	receiver := refText(fd.Receiver.Type)
+	text := fmt.Sprintf("func (%s %s) %s(%s)", receiver, fd.Receiver.Name, fd.Name, paramsText(fd.Params))
+	results := make([]string, len(fd.ReturnTypes))
+	for i := range fd.ReturnTypes {
+		results[i] = refText(fd.ReturnTypes[i])
+	}
+	switch len(results) {
+	case 0:
+	case 1:
+		text += " " + results[0]
+	default:
+		text += " (" + strings.Join(results, ", ") + ")"
+	}
+	if fd.Fallible {
+		text += " !"
+	}
+	return text
+}
+
 func methodDeclHover(program *ast.Program, src []byte, line, col int) (string, bool) {
 	word := wordUnderCursor(src, line, col)
 	if word == "" {
@@ -330,23 +350,7 @@ func methodDeclHover(program *ast.Program, src []byte, line, col int) (string, b
 		if l, _ := fd.Position(); l != line {
 			continue
 		}
-		receiver := refText(fd.Receiver.Type)
-		text := fmt.Sprintf("func (%s %s) %s(%s)", receiver, fd.Receiver.Name, fd.Name, paramsText(fd.Params))
-		results := make([]string, len(fd.ReturnTypes))
-		for i := range fd.ReturnTypes {
-			results[i] = refText(fd.ReturnTypes[i])
-		}
-		switch len(results) {
-		case 0:
-		case 1:
-			text += " " + results[0]
-		default:
-			text += " (" + strings.Join(results, ", ") + ")"
-		}
-		if fd.Fallible {
-			text += " !"
-		}
-		return renderDoc(text, joinDocs(fd.Doc, "Method.")), true
+		return renderDoc(methodSignature(fd), joinDocs(fd.Doc, "Method.")), true
 	}
 	return "", false
 }

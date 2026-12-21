@@ -10683,6 +10683,7 @@ func main() ! {
     for entry in d! {
         if entry.name == "." || entry.name == ".." {
             dots = true;
+            continue;
         }
         if entry.kind == .File {
             files++;
@@ -10694,11 +10695,14 @@ func main() ! {
     }
     d.close()!;
     check(files == 1 && dirs == 1 && other == 0, "a directory lists its files and subdirectories with their kinds");
-    check(!dots, "the entries . and .. are not listed");
+    check(dots, "the entries . and .. are listed too");
 
     os.Dir empty = os.openDir(paths.join(&scratch, root, "sub")!!)!;
-    ?os.Entry nothing = empty.next()!;
-    check(nothing == null, "an empty directory lists nothing");
+    int left;
+    for entry in empty! {
+        if entry.name != "." && entry.name != ".." => left++;
+    }
+    check(left == 0, "an empty directory lists nothing but . and ..");
     empty.close()!;
 
     let notDir, problem = os.openDir(paths.join(&scratch, root, "aa")!!);
@@ -10712,8 +10716,8 @@ func main() ! {
     }
     os.Dir many = os.openDir(paths.join(&scratch, root, "many")!!)!;
     int seen;
-    for _ in many! {
-        seen++;
+    for entry in many! {
+        if entry.name != "." && entry.name != ".." => seen++;
     }
     many.close()!;
     check(seen == 300, "a listing that needs several reads finds every entry");
@@ -10727,7 +10731,7 @@ func main() ! {
     os.removeDir(paths.join(&scratch, root, "sub")!!)!;
     os.removeDir(root)!;
 }
-`, expected: []string{"a directory lists its files and subdirectories with their kinds", "the entries . and .. are not listed", "an empty directory lists nothing", "openDir on a file is NotDir", "a listing that needs several reads finds every entry"}},
+`, expected: []string{"a directory lists its files and subdirectories with their kinds", "the entries . and .. are listed too", "an empty directory lists nothing but . and ..", "openDir on a file is NotDir", "a listing that needs several reads finds every entry"}},
 
 	{dir: "win64_console", system: "windows", src: `import "std/os";
 
@@ -10887,7 +10891,13 @@ func main() ! {
     check(string(data) == "long", "a file inside a long path reads back");
 
     os.Dir d = os.openDir(deep)!;
-    os.Entry first = d.next()! ?? os.Entry{name: "", kind: .Other};
+    os.Entry first = os.Entry{name: "", kind: .Other};
+    for entry in d! {
+        if entry.name != "." && entry.name != ".." {
+            first = entry;
+            break;
+        }
+    }
     check(first.name == "file.txt" && first.kind == .File, "a directory inside a long path lists its entries");
     d.close()!;
 
@@ -21705,11 +21715,11 @@ func main() {
     check(leaves(0) == 100 && leaves(3) == 1 && leaves(7) == 3 && leaves(12) == 3, "break leaves the whole each");
     check(lazy() == 1, "a condition is read when its turn comes");
     check(tagged(3) == 1 && tagged(5) == 3 && tagged(7) == 7 && tagged(9) == 3 && tagged(15) == 2 && tagged(30) == 100, "a value can match several arms");
-    check(loops() == 132, "continue goes to the loop and break only leaves the each");
+    check(loops() == 143, "continue goes to the next arm and break only leaves the each");
     check(early(9) == 1 && early(4) == 2 && early(0) == 3, "an arm can return");
     check(nested(1, 1) == 1 && nested(1, 0) == 10 && nested(0, 1) == 100, "each inside each keeps its own _");
 }
-`, expected: []string{"every true arm runs, in order", "_ runs only when no arm did", "break leaves the whole each", "a condition is read when its turn comes", "a value can match several arms", "continue goes to the loop and break only leaves the each", "an arm can return", "each inside each keeps its own _"}},
+`, expected: []string{"every true arm runs, in order", "_ runs only when no arm did", "break leaves the whole each", "a condition is read when its turn comes", "a value can match several arms", "continue goes to the next arm and break only leaves the each", "an arm can return", "each inside each keeps its own _"}},
 
 	{dir: "arrow_bodies", src: `func bump(int n) int {
     int r = n;
@@ -23033,4 +23043,32 @@ func main() {
     check(m.x == 4 && m.y == 4, "a receiver reused after the call starts");
 }
 `, expected: []string{"the result reads the variable it replaces", "the same variable twice", "the variable is the second argument", "a call result is an argument", "a parameter that is assigned stays a copy", "assigned parameter and replaced variable", "pick the second", "pick the first", "a global is copied", "a global twice", "cross", "chained calls on the same variable", "in a loop", "a receiver reused after the call starts"}},
+	{dir: "c_string_literal", src: `import "std/strings";
+
+func main() {
+    *c_char a = c"abc";
+    check(strings.fromC(a) == "abc", "a C literal is a pointer to its text");
+    check(a[3] == '\0', "a C literal ends with a zero");
+    *c_char empty = c"";
+    check(empty[0] == '\0', "an empty C literal is just the zero");
+    check(strings.fromC(c"x") == "x" && strings.fromC(c"yz") == "yz", "a C literal can be an argument");
+}
+`, expected: []string{"a C literal is a pointer to its text", "a C literal ends with a zero", "an empty C literal is just the zero", "a C literal can be an argument"}},
+	{dir: "string_nested_quotes", src: `import "std/fmt";
+import "std/mem";
+import "std/strings";
+
+func tag(string s) string => s;
+func join(string a, string b) string => a;
+
+func main() {
+    [256]byte store;
+    mem.Fixed room = mem.fixed(store);
+    strings.Builder b = strings.builder(&room);
+    fmt.fprint(&b, "{tag("apple")} {tag(\"old\")} {tag("a\"b")} {{x}}") ?? 0;
+    check(b.text() == "apple old a\"b {x}", "a string inside a placeholder needs no escape");
+    string braces = join("{", "}");
+    check(braces == "{", "a lone brace in a string is not an interpolation");
+}
+`, expected: []string{"a string inside a placeholder needs no escape", "a lone brace in a string is not an interpolation"}},
 }

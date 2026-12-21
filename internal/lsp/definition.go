@@ -62,6 +62,17 @@ func definitionTarget(uri protocol.DocumentUri, pos protocol.Position) ([]protoc
 		}
 	}
 
+	if call, _ := operatorAt(own, line, col); call != nil {
+		if sym := m.info.Extensions[call]; sym != nil {
+			if loc := symbolLocation(sym); loc != nil {
+				return []protocol.Location{*loc}, false
+			}
+		}
+		if locations := exprDefinition(pa, m, call.Name, line, col); len(locations) > 0 {
+			return locations, false
+		}
+	}
+
 	if expr := exprInProgram(own, line, col); expr != nil {
 		if ref := exprTypeRef(expr); ref != nil && refContains(ref, line, col) {
 			if loc := symbolLocation(typeRefSymbol(ref, m.info, line, col)); loc != nil {
@@ -321,6 +332,7 @@ func (pa *projectAnalysis) method(call *analyser.MethodCall, name string) []prot
 	if target == nil {
 		return nil
 	}
+	name = baseMethodName(name)
 	for _, d := range target.merged.Declarations {
 		decl, ok := d.(*ast.FuncDecl)
 		if !ok || decl.Receiver == nil || decl.Name != name || decl.Receiver.Type.Name != call.Owner {

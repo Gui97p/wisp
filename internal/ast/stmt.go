@@ -415,6 +415,8 @@ type AssignStmt struct {
 	Targets []Expression
 	Op      string
 	Values  []Expression
+	OpAt    Point
+	OpLen   int
 
 	NodePos
 }

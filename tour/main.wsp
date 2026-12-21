@@ -35,6 +35,7 @@
 //   generics      `<T>` on functions, structs and methods, value parameters, `match type` on `T`
 //   interfaces    `interface`, `implements`, interface values, `<Shape S>`, type sets, `Comparable`
 //   extensions    methods for types that are not yours: `func (int n) half()`, `(T x)` with a limit, `(Shape s)`
+//   operators     `a + b` for your own types: `add`, `sub`, `neg`..., overloads by the right operand, `2 * v`, `+=`
 //   collections   arrays, slices, strings
 //   containers    `Vec`, `Map`, `Set`, `std/slices`, `std/cmp`, your own keys with `std/hash`
 //   iterators     `std/iter`: adapters (`map`, `filter`, `zip`...) and terminals (`sum`, `find`, `collect`...)
@@ -101,6 +102,7 @@ import "literals";
 import "loops";
 import "memory";
 import "numbers";
+import "operators";
 import "optionals";
 import "overflow";
 import "platform";
@@ -157,6 +159,7 @@ func main() !int {
 	generics.demo();
 	interfaces.demo();
 	extensions.demo();
+	operators.demo();
 	collections.demo();
 	containers.demo()!;
 	iterators.demo()!;
