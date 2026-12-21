@@ -941,7 +941,7 @@ func (a *Analyser) hoistOptionals(expr *ast.BinaryExpr, left, right bool) Type {
 		if ref, ok := operand.(*ast.ConstRef); ok {
 			return ref
 		}
-		return ast.Clone(operand, options)
+		return a.pristine(operand)
 	}
 	fill := map[string]ast.Expression{
 		"wispa": clone(expr.Left), "wispx": clone(expr.Left),

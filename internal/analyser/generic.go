@@ -108,6 +108,9 @@ func typeKey(t Type) string {
 		}
 		return "struct:" + qualifiedName(v.Module, v.Name)
 	case NamedType:
+		if v.Opaque {
+			return fmt.Sprintf("opaque:%s~%p", qualifiedName(v.Module, v.Name), v.Methods)
+		}
 		return "named:" + qualifiedName(v.Module, v.Name)
 	case PointerType:
 		return "*" + typeKey(v.Element)

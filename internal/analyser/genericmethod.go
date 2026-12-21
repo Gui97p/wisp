@@ -1,6 +1,7 @@
 package analyser
 
 import (
+	"slices"
 	"strconv"
 
 	"github.com/Gui97p/wisp/internal/ast"
@@ -27,6 +28,14 @@ func (a *Analyser) registerGenericMethod(fd *ast.FuncDecl) {
 		if i < len(owner) {
 			param = owner[i]
 			param.Name = arg.Type.Name
+		}
+		if at := slices.IndexFunc(params[:len(fd.TypeParams)], func(p ast.TypeParam) bool { return p.Name == param.Name }); at >= 0 {
+			if param.Constraint != nil && params[at].Constraint != nil {
+				params[at].Constraint = &ast.Constraint{Kind: ast.ConstraintAnd, Left: param.Constraint, Right: params[at].Constraint, At: params[at].Constraint.At}
+			} else if params[at].Constraint == nil {
+				params[at].Constraint = param.Constraint
+			}
+			continue
 		}
 		params = append(params, param)
 	}

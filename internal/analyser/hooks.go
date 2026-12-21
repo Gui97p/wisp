@@ -50,7 +50,7 @@ func (a *Analyser) pristine(expr ast.Expression) ast.Expression {
 			return nil, false
 		},
 	}
-	return ast.Clone(expr, options)
+	return cloneUnwrapped(expr, options).(ast.Expression)
 }
 
 func isPureOperand(expr ast.Expression) bool {

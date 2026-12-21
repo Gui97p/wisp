@@ -23145,6 +23145,12 @@ struct P {
     int x;
 }
 
+struct Eq {
+    int a;
+}
+
+func (Eq p) eq(Eq q) bool => p.a == q.a;
+
 func main() ! {
     seq.Vec<int> v;
     defer v.release();
@@ -23159,6 +23165,58 @@ func main() ! {
     ps.append(.{x: 1})!;
     ps[0].x = 7;
     check(ps[0].x == 7, "a field of an element is written");
+    check(30 in v && 31 !in v && v.has(40), "has asks a Vec of comparable elements");
+    seq.Vec<Eq> es;
+    defer es.release();
+    es.append(.{a: 4})!;
+    Eq four = .{a: 4};
+    Eq five = .{a: 5};
+    check(four in es && five !in es, "has uses the eq of a struct");
+
+    seq.Vec<int> order;
+    defer order.release();
+    for x in [5]int{3, 1, 4, 1, 5} {
+        order.append(x)!;
+    }
+    order.sort();
+    check(order[0] == 1 && order[1] == 1 && order[2] == 3 && order[4] == 5, "sort orders a Vec");
+    order.reverse();
+    check(order[0] == 5 && order[4] == 1, "reverse flips a Vec");
+    check(order.indexOf(4) == 1 && order.indexOf(9) == null, "indexOf finds the first equal element");
 }
-`, expected: []string{"a Vec is indexed", "a Vec is sliced, with open ends and from the end", "a field of an element is written"}},
+`, expected: []string{"a Vec is indexed", "a Vec is sliced, with open ends and from the end", "a field of an element is written", "has asks a Vec of comparable elements", "has uses the eq of a struct", "sort orders a Vec", "reverse flips a Vec", "indexOf finds the first equal element"}},
+	{dir: "generic_constraint_forward", src: `import "std/slices";
+import "std/seq";
+import "std/mem";
+
+interface Both { Comparable & Orderable }
+
+struct Box<T> {
+    []T items;
+}
+
+func (*Box<T> b) has<Comparable T>(T v) bool => slices.contains(b.items, v);
+func (*Box<T> b) sort<Orderable T>() => slices.sort(b.items);
+func (*Box<T> b) top<Orderable T>() ?T => slices.max(b.items);
+
+func both<Both T>([]T x, T v) ?int => slices.indexOf(x, v);
+
+func viaVec<Orderable T>(mem.Allocator a, T v) !?T {
+    seq.Vec<T> l = seq.vec<T>(a);
+    defer l.release();
+    l.append(v)!;
+    l.sort();
+    return slices.max(l.items);
+}
+
+func main() ! {
+    [3]int xs = .{3, 1, 2};
+    Box<int> b = .{items: xs};
+    b.sort();
+    check(b.has(2) && b.top() == 3, "a method forwards its constraint to another generic");
+    check(both(xs, 2) == 1, "a named constraint of two interfaces satisfies both");
+    mem.Heap h;
+    check(viaVec(&h, 4)! == 4, "a Vec method forwards Orderable");
+}
+`, expected: []string{"a method forwards its constraint to another generic", "a named constraint of two interfaces satisfies both", "a Vec method forwards Orderable"}},
 }

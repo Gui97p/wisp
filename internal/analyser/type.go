@@ -246,6 +246,8 @@ type NamedType struct {
 	Nullable    bool
 	Instance    *InstanceInfo
 	Impl        *ImplSet
+	Opaque      bool
+	Ordered     bool
 }
 
 type ImplicitEnumType struct {

@@ -377,6 +377,9 @@ func hasHashMethod(t Type) bool {
 }
 
 func orderableType(t Type) bool {
+	if nt, ok := t.(NamedType); ok && nt.Opaque {
+		return nt.Ordered
+	}
 	switch v := definedBase(t).(type) {
 	case PrimitiveType:
 		return v.Name != "bool"

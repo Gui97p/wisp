@@ -424,12 +424,12 @@ func (a *Analyser) opaqueFor(g *GenericDecl, param ast.TypeParam, expr *Constrai
 	var result Type
 	if kindPointer {
 		result = PointerType{Element: VoidType{}}
-	} else if orderable {
-		nt := NamedType{Name: param.Name, Underlying: PrimitiveType{Name: "int"}, Methods: methods, Module: g.Module, Dir: filepath.Dir(g.File), Exported: true, Impl: impl}
+	} else if orderable && !comparable {
+		nt := NamedType{Name: param.Name, Underlying: PrimitiveType{Name: "int"}, Methods: methods, Module: g.Module, Dir: filepath.Dir(g.File), Exported: true, Impl: impl, Opaque: true, Ordered: true}
 		impl.typ = nt
 		result = nt
 	} else if comparable {
-		nt := NamedType{Name: param.Name, Underlying: PrimitiveType{Name: "int"}, Enum: true, Methods: methods, Module: g.Module, Dir: filepath.Dir(g.File), Exported: true, Members: map[string]int64{}, MemberDocs: map[string]string{}, Impl: impl}
+		nt := NamedType{Name: param.Name, Underlying: PrimitiveType{Name: "int"}, Enum: true, Methods: methods, Module: g.Module, Dir: filepath.Dir(g.File), Exported: true, Members: map[string]int64{}, MemberDocs: map[string]string{}, Impl: impl, Opaque: true, Ordered: orderable}
 		if kindEnum {
 			nt.Members["_member"] = 1
 			nt.MemberOrder = []string{"_member"}
@@ -494,6 +494,13 @@ func (a *Analyser) opaqueFor(g *GenericDecl, param ast.TypeParam, expr *Constrai
 func walkConstraintAtoms(e *ConstraintExpr, fn func(*ConstraintExpr)) {
 	switch e.Kind {
 	case ast.ConstraintType:
+		if e.Iface != nil {
+			e.Iface.ensure()
+			if e.Iface.builtin == "" && len(e.Iface.Methods) == 0 && e.Iface.Expr != nil && e.Iface.Expr.constraintOnly() {
+				walkConstraintAtoms(e.Iface.Expr, fn)
+				return
+			}
+		}
 		fn(e)
 	case ast.ConstraintAnd:
 		walkConstraintAtoms(e.Left, fn)

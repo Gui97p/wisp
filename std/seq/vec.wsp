@@ -5,6 +5,7 @@
 
 import "std/errors";
 import "std/mem";
+import "std/slices";
 
 /// A growable array. `items` holds the elements, so it is indexed, sliced and
 /// walked like any slice: `l.items[i]`, `l.items[a..b]`, `for x in l.items`. Never
@@ -118,6 +119,19 @@ public inline func (*Vec<T> l) index(int i) *T => &l.items[i];
 /// The elements from `from` up to `to`, so `l[a..b]` is `l.items[a..b]`. A missing end and `^n`
 /// count from `len()`.
 public inline func (*Vec<T> l) slice(int from, int to) []T => l.items[from..to];
+
+/// Whether an element equals `v`, so `v in l` asks it. The elements are compared with `==`, so
+/// a list of structs needs their `eq`; a list of anything else has no `has`.
+public func (*Vec<T> l) has<Comparable T>(T v) bool _ => for x in l.items => if x == v => return true;
+
+/// The position of the first element that equals `v`, or null when there is none. The elements are compared with `==`, as `has` does.
+public inline func (*Vec<T> l) indexOf<Comparable T>(T v) ?int => slices.indexOf(l.items, v);
+
+/// Sorts the elements in place, smallest first. The elements need an order, `<` on them or a `less` on a struct.
+public inline func (*Vec<T> l) sort<Orderable T>() => slices.sort(l.items);
+
+/// Reverses the order of the elements in place.
+public inline func (*Vec<T> l) reverse() => l.items.reverse();
 
 /// Forgets every element and keeps the memory for the next ones.
 public inline func (*Vec<T> l) clear() => l.setLen(0);

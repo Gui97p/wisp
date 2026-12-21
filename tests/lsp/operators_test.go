@@ -98,3 +98,17 @@ func TestBracketsHaveNoHover(t *testing.T) {
 		t.Errorf("the bracket shows %q", hover)
 	}
 }
+
+func TestHasOfAVecNeedsComparableElements(t *testing.T) {
+	c := start(t)
+	src := "import \"std/seq\";\n\nstruct Raw { int a; }\n\nfunc main() {\n\tseq.Vec<Raw> r;\n\tbool a = r.has(Raw{a: 1});\n\tseq.Vec<int> n;\n\tbool b = 1 in n;\n}\n"
+	var refused []string
+	for _, d := range c.open(map[string]string{"main.wsp": src}).diagnostics() {
+		if strings.Contains(d.Message, "does not satisfy Comparable") {
+			refused = append(refused, d.Message)
+		}
+	}
+	if len(refused) != 1 || !strings.Contains(refused[0], "Raw") {
+		t.Errorf("only the Vec of Raw is refused: %v", refused)
+	}
+}
