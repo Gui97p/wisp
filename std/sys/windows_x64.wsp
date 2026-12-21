@@ -550,8 +550,6 @@ internal func dirNext(*Dir d, *Entry e) int {
 		int n = WideCharToMultiByte(CP_UTF8, 0, (*uint16)(d.data.name), -1, (*byte)(e.name), 1024, null, null);
 		if n <= 0 => return -EIO;
 		int size = n - 1;
-		if size == 1 && e.name[0] == '.' => continue;
-		if size == 2 && e.name[0] == '.' && e.name[1] == '.' => continue;
 
 		e.len = size;
 		e.kind = kindOf(d.data.attributes);
