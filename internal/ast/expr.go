@@ -431,6 +431,8 @@ type InExpr struct {
 	Left    Expression
 	Right   Expression
 	Lowered Expression
+	OpAt    Point
+	OpLen   int
 
 	NodePos
 }

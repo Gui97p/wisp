@@ -110,6 +110,15 @@ public func (*Vec<T> l) get(int i) ?T {
 	return l.items[i];
 }
 
+/// The element at position i, so `l[i]` reads it, changes it (`l[i] = x`, `l[i].f = x`) and takes
+/// its address. It panics when i is out of range, like indexing `items` does, and the pointer
+/// is valid until the next call that adds elements.
+public inline func (*Vec<T> l) index(int i) *T => &l.items[i];
+
+/// The elements from `from` up to `to`, so `l[a..b]` is `l.items[a..b]`. A missing end and `^n`
+/// count from `len()`.
+public inline func (*Vec<T> l) slice(int from, int to) []T => l.items[from..to];
+
 /// Forgets every element and keeps the memory for the next ones.
 public inline func (*Vec<T> l) clear() => l.setLen(0);
 

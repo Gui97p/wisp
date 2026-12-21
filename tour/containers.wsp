@@ -22,7 +22,8 @@ import "std/slices";
 //
 // `items` is the slice of what is stored, `get` gives a `?T` for a position that
 // may not exist, `pop` and `remove` take a value out and give it back. A `Vec`
-// is `Iterable`, so `for x in v` walks it.
+// is `Iterable`, so `for x in v` walks it, and it is indexed and sliced itself:
+// `v[i]` reads and writes an element, `v[a..b]` is a slice of `items` (see operators).
 
 func lists() ! {
 	seq.Vec<int> v;
@@ -34,7 +35,10 @@ func lists() ! {
 	v.insert(1, 9)!;  // 3, 9, 1, 2
 
 	int count = v.len();  // 4
-	int second = v.items[1];  // 9
+	int second = v[1];  // 9
+	v[1] = 8;  // 3, 8, 1, 2
+	v[1] = 9;
+	[]int middle = v[1..3];  // 9, 1
 	?int third = v.get(2);  // 1
 	?int outside = v.get(10);  // null
 

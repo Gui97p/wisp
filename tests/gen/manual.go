@@ -23139,4 +23139,26 @@ func main() {
     check(gp[0].y == 0 && gp[1..2][0].x == 1, "the hooks work through a pointer");
 }
 `, expected: []string{"an index hook reads", "a field of an element is written through the hook", "the address of an element is the pointer of the hook", "a copy of an element is a copy", "a slice hook gives a view", "an open end uses len", "from the end uses len", "in calls has", "an index hook that gives a value reads only", "the hooks work through a pointer"}},
+	{dir: "vec_index_slice", src: `import "std/seq";
+
+struct P {
+    int x;
+}
+
+func main() ! {
+    seq.Vec<int> v;
+    defer v.release();
+    for i in 0..5 {
+        v.append(i * 10)!;
+    }
+    v[1] += 5;
+    check(v[1] == 15 && v[4] == 40, "a Vec is indexed");
+    check(len(v[1..3]) == 2 && len(v[2..]) == 3 && len(v[..^1]) == 4, "a Vec is sliced, with open ends and from the end");
+    seq.Vec<P> ps;
+    defer ps.release();
+    ps.append(.{x: 1})!;
+    ps[0].x = 7;
+    check(ps[0].x == 7, "a field of an element is written");
+}
+`, expected: []string{"a Vec is indexed", "a Vec is sliced, with open ends and from the end", "a field of an element is written"}},
 }

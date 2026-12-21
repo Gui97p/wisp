@@ -22,6 +22,8 @@ func operatorAt(program *ast.Program, line, col int) (*ast.CallExpr, *protocol.R
 			lowered, at, size = e.Lowered, e.OpAt, e.OpLen
 		case *ast.UnaryExpr:
 			lowered, at, size = e.Lowered, e.OpAt, e.OpLen
+		case *ast.InExpr:
+			lowered, at, size = e.Lowered, e.OpAt, e.OpLen
 		default:
 			return
 		}

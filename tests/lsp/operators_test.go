@@ -73,3 +73,28 @@ func TestIndexSliceAndInHooksAreChecked(t *testing.T) {
 		}
 	}
 }
+
+func TestInGoesToHas(t *testing.T) {
+	c := start(t)
+	source := "struct G { [4]int v; }\n\nfunc (*G g) has(int x) bool => x == g.v[0];\n\nfunc main() {\n\tG g;\n\tbool a = 2 ¦in g;\n\tbool b = 2 ¦!in g;\n}\n"
+	for _, marker := range []string{"2 ¦in g", "2 ¦!in g"} {
+		plain := strings.ReplaceAll(source, "¦", "")
+		src := strings.Replace(plain, strings.Replace(marker, "¦", "", 1), marker, 1)
+		hover := c.open(map[string]string{"main.wsp": src}).hover()
+		if !strings.Contains(hover, "func (*G g) has(int x) bool") {
+			t.Errorf("%s: the hover shows %q", marker, hover)
+		}
+		locations := c.open(map[string]string{"main.wsp": src}).definition()
+		if len(locations) != 1 || locations[0].Range.Start.Line != 2 {
+			t.Errorf("%s: definition is %v", marker, locations)
+		}
+	}
+}
+
+func TestBracketsHaveNoHover(t *testing.T) {
+	c := start(t)
+	src := "struct G { [4]int v; }\n\nfunc (*G g) index(int i) *int => &g.v[i];\n\nfunc main() {\n\tG g;\n\tint a = g¦[1];\n}\n"
+	if hover := c.open(map[string]string{"main.wsp": src}).hover(); hover != "" && !strings.Contains(hover, "G g") {
+		t.Errorf("the bracket shows %q", hover)
+	}
+}

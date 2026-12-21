@@ -1205,6 +1205,8 @@ func (p *Parser) parseReturnHandler(expr *ast.CoalesceExpr) ast.Expression {
 
 func (p *Parser) parseInExpr(left ast.Expression) ast.Expression {
 	line, col := left.Position()
+	opAt := ast.Point{Line: p.current.Line, Col: p.current.Column}
+	opLen := len(p.current.Literal)
 	p.advance()
 
 	operand, held := left, (*ast.VarStmt)(nil)
@@ -1251,7 +1253,7 @@ func (p *Parser) parseInExpr(left ast.Expression) ast.Expression {
 		return p.releaseOperand(held, result, line, col)
 	}
 
-	expr := &ast.InExpr{Left: left, Right: start}
+	expr := &ast.InExpr{Left: left, Right: start, OpAt: opAt, OpLen: opLen}
 	expr.SetPos(line, col)
 	return expr
 }

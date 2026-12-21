@@ -19,6 +19,9 @@ func (a *Analyser) hasHook(owner Type, name string) bool {
 }
 
 func hookShape(ft *FuncType, params int) bool {
+	if ft != nil && len(ft.Params) == 0 && len(ft.Returns) == 0 {
+		return true
+	}
 	return ft != nil && !ft.Fallible && len(ft.Params) == params && len(ft.Returns) == 1
 }
 
@@ -117,7 +120,7 @@ func (a *Analyser) lowerHas(expr *ast.InExpr, container Type) (Type, bool) {
 			WithHelp("declare func (*%s x) has(Element e) bool, and e in x calls it", owner)
 		return boolType, true
 	}
-	if ft := MethodsOf(owner)["has"]; ft != nil && (!hookShape(ft, 1) || !ft.Returns[0].Equals(boolType)) {
+	if ft := MethodsOf(owner)["has"]; ft != nil && (!hookShape(ft, 1) || (len(ft.Returns) == 1 && !ft.Returns[0].Equals(boolType))) {
 		a.errorf(expr, "has of %s has to be func (*%s x) has(Element e) bool, one argument, a bool result, and no !", owner, owner)
 		return boolType, true
 	}
