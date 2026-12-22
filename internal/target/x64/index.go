@@ -123,11 +123,8 @@ func (t *X64Target) checkIndexOk(reg Reg, limit Operand, inst, message string) {
 	if !t.checks {
 		return
 	}
-	okLabel := t.newLabel("index_ok")
 	t.text.printft("cmp %s, %s\n", t.ctx.GetRegister(reg.Reg, reg.Size), t.opText(limit, reg.Size))
-	t.text.printft("%s %s\n", inst, okLabel)
-	t.panic(message)
-	t.text.printf("%s:\n", okLabel)
+	t.coldPanic(inst, message)
 }
 
 func (t *X64Target) elementAt(base Mem, index Reg, elemSize int) (Mem, error) {

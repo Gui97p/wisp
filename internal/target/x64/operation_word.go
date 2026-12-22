@@ -33,8 +33,10 @@ func (t *X64Target) loadWord(dst x64context.Register, w Operand) {
 				} else {
 					inst = "movd"
 				}
+			} else if srcSSE {
+				inst = "movaps"
 			} else {
-				inst = mov(o.Reg, o.Size)
+				inst = "mov"
 			}
 			t.text.printft("%s %s, %s\n", inst, t.ctx.GetRegister(dst, o.Size), t.ctx.GetRegister(o.Reg, o.Size))
 		}

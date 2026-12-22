@@ -1340,7 +1340,9 @@ func (t *X64Target) aliasInlineParam(call *analyser.InlineCall, param *analyser.
 		return false
 	}
 	if dest != nil && mem.Disp < dest.Disp+dest.Size && dest.Disp < mem.Disp+mem.Size {
-		return false
+		if mem.Disp != dest.Disp || mem.Size != dest.Size || !t.writableInPlace(call, param) {
+			return false
+		}
 	}
 	switch a := arg.(type) {
 	case *ast.CallExpr:

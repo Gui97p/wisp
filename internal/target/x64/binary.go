@@ -41,14 +41,43 @@ func (t *X64Target) emitBinary(op string, left, right Operand, leftType, rightTy
 		return t.compileComparison(op, left, right, leftType, rightType, resultType)
 	case "&", "|", "^", "<<", ">>":
 		return t.compileBitwise(op, left, right, leftType, resultType)
-	case "&&", "||":
-		return t.compileLogical(op, left, rightExpr, leftType, rightType, resultType)
 	default:
 		return nil, fmt.Errorf("x86-64: unsupported operator %s", op)
 	}
 }
 
+func (t *X64Target) logicalValue(expr *ast.BinaryExpr) (Operand, error) {
+	falseLabel := t.newLabel("logfalse")
+	endLabel := t.newLabel("logend")
+	if err := t.branch(expr, falseLabel, false); err != nil {
+		return nil, err
+	}
+	size := sizeOf(t.info.Types[expr])
+	reg := t.ctx.AllocFreeRegister()
+	if reg == x64context.NoReg {
+		return nil, fmt.Errorf("x86-64: no available registers")
+	}
+	name := t.ctx.GetRegister(reg, size)
+	t.text.printft("mov %s, 1\n", name)
+	t.text.printft("jmp %s\n", endLabel)
+	t.text.printf("%s:\n", falseLabel)
+	t.text.printft("mov %s, 0\n", name)
+	t.text.printf("%s:\n", endLabel)
+	return Reg{reg, size}, nil
+}
+
 func (t *X64Target) compileScalarBinary(expr *ast.BinaryExpr) (Operand, error) {
+	if r, ok := t.asRange(expr); ok {
+		reg, err := t.compareRange(r)
+		if err != nil {
+			return nil, err
+		}
+		t.text.printft("setbe %s\n", t.ctx.GetRegister(reg, 1))
+		return Reg{reg, 1}, nil
+	}
+	if expr.Operator == "&&" || expr.Operator == "||" {
+		return t.logicalValue(expr)
+	}
 	if x, k, disp, ok := t.scaledPlusConst(expr); ok && !t.checks {
 		op, err := t.compileExpr(x)
 		if err != nil {
@@ -315,14 +344,13 @@ func (t *X64Target) compileArithmetic(op string, left, right Operand, tp analyse
 			t.text.printft("%s %s, %s\n", inst, divisor, t.ctx.GetRegister(divReg, size))
 		}
 
-		notzeroLabel := t.newLabel("ok")
 		doneLabel := t.newLabel("done")
 
-		if imm, ok := right.(Imm); (!ok || (imm != 0 && imm != -1)) && t.checks {
+		imm, constant := right.(Imm)
+		safe := constant && imm != 0 && imm != -1
+		if !safe && t.checks {
 			t.text.printft("test %s, %s\n", divisor, divisor)
-			t.text.printft("jnz %s\n", notzeroLabel)
-			t.panic("integer divide by zero")
-			t.text.printf("%s:\n", notzeroLabel)
+			t.coldPanic("jnz", "integer divide by zero")
 		}
 
 		inst := "div"
@@ -330,7 +358,7 @@ func (t *X64Target) compileArithmetic(op string, left, right Operand, tp analyse
 			inst = "idiv"
 		}
 
-		if signed && size >= 4 {
+		if signed && size >= 4 && !safe {
 			normalLabel := t.newLabel("normal")
 			t.text.printft("cmp %s, -1\n", divisor)
 			t.text.printft("jne %s\n", normalLabel)
@@ -353,8 +381,10 @@ func (t *X64Target) compileArithmetic(op string, left, right Operand, tp analyse
 		}
 
 		t.text.printft("%s %s\n", inst, divisor)
-		t.text.printf("%s:\n", doneLabel)
-		if t.checks && op == "/" && signed && size < 4 {
+		if signed && size >= 4 && !safe {
+			t.text.printf("%s:\n", doneLabel)
+		}
+		if t.checks && op == "/" && signed && size < 4 && !safe {
 			fits := t.ctx.AllocFreeRegister()
 			t.text.printft("movsx %s, %s\n", t.ctx.GetRegister(fits, 4), t.ctx.GetRegister(x64context.AX, size))
 			t.text.printft("cmp %s, eax\n", t.ctx.GetRegister(fits, 4))
@@ -518,6 +548,19 @@ func (t *X64Target) branch(cond ast.Expression, label string, whenTrue bool) err
 			return t.branch(c.Value, label, !whenTrue)
 		}
 	case *ast.BinaryExpr:
+		if r, ok := t.asRange(c); ok {
+			reg, err := t.compareRange(r)
+			if err != nil {
+				return err
+			}
+			t.ctx.FreeRegister(reg)
+			jump := "ja"
+			if whenTrue {
+				jump = "jbe"
+			}
+			t.text.printft("%s %s\n", jump, label)
+			return nil
+		}
 		switch c.Operator {
 		case "&&", "||":
 			if whenTrue == (c.Operator == "||") {
@@ -680,52 +723,6 @@ func (t *X64Target) compileComparison(op string, left, right Operand, leftType, 
 	return Reg{Reg: resultReg, Size: size}, nil
 }
 
-func (t *X64Target) compileLogical(op string, left Operand, rightExpr ast.Expression, leftType, rightType, resultType analyser.Type) (Operand, error) {
-	condLabel := t.newLabel("logcond")
-	endLabel := t.newLabel("logend")
-
-	inst, n := "jz", 1
-	if op == "||" {
-		inst = "jnz"
-		n = 0
-	}
-
-	size := sizeOf(leftType)
-	leftReg := t.materialize(left, size)
-	if t.err != nil {
-		return nil, t.err
-	}
-	leftRegStr := t.ctx.GetRegister(leftReg, size)
-	t.text.printft("test %s, %s\n", leftRegStr, leftRegStr)
-	t.text.printft("%s %s\n", inst, condLabel)
-
-	right, err := t.compileExpr(rightExpr)
-	if err != nil {
-		return nil, err
-	}
-
-	size = sizeOf(rightType)
-	rightReg := t.materialize(right, size)
-	if t.err != nil {
-		return nil, t.err
-	}
-	rightRegStr := t.ctx.GetRegister(rightReg, size)
-	t.text.printft("test %s, %s\n", rightRegStr, rightRegStr)
-
-	t.text.printft("%s %s\n", inst, condLabel)
-	t.ctx.FreeRegister(rightReg)
-
-	t.text.printft("mov %s, %d\n", leftRegStr, n)
-	t.text.printft("jmp %s\n", endLabel)
-
-	t.text.printf("%s:\n", condLabel)
-	t.text.printft("mov %s, %d\n", leftRegStr, (n+1)%2)
-
-	t.text.printf("%s:\n", endLabel)
-
-	return Reg{Reg: leftReg, Size: sizeOf(resultType)}, nil
-}
-
 func (t *X64Target) compileBitwise(op string, left, right Operand, leftType, resultType analyser.Type) (Operand, error) {
 	size := sizeOf(resultType)
 	leftReg := t.materialize(left, size)
@@ -784,10 +781,7 @@ func (t *X64Target) compileBitwise(op string, left, right Operand, leftType, res
 			cnt := t.materialize(right, size)
 			t.text.printft("cmp %s, %d\n", t.ctx.GetRegister(cnt, size), length)
 			if t.checks {
-				inRange := t.newLabel("shift_ok")
-				t.text.printft("jb %s\n", inRange)
-				t.panic("shift count out of range")
-				t.text.printf("%s:\n", inRange)
+				t.coldPanic("jb", "shift count out of range")
 			} else {
 				t.text.printft("jae %s\n", zeroLabel)
 			}

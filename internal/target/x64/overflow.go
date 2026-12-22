@@ -13,10 +13,7 @@ var signedMax = map[int]string{1: "0x7f", 2: "0x7fff", 4: "0x7fffffff", 8: "0x7f
 var signedMin = map[int]string{1: "0x80", 2: "0x8000", 4: "0x80000000", 8: "0x8000000000000000"}
 
 func (t *X64Target) overflowCheck(okJump string) {
-	ok := t.newLabel("no_overflow")
-	t.text.printft("%s %s\n", okJump, ok)
-	t.panic("integer overflow")
-	t.text.printf("%s:\n", ok)
+	t.coldPanic(okJump, "integer overflow")
 }
 
 func (t *X64Target) checkedArithmetic(op string, left, right Operand, tp analyser.Type) (Operand, error) {
@@ -299,11 +296,7 @@ func conversionNeedsCheck(src, dst analyser.Type) bool {
 }
 
 func (t *X64Target) conversionFailure(fail string) {
-	ok := t.newLabel("convert_ok")
-	t.text.printft("jmp %s\n", ok)
-	t.text.printf("%s:\n", fail)
-	t.panic("integer conversion")
-	t.text.printf("%s:\n", ok)
+	t.coldBlock(fail, func() { t.panic("integer conversion") })
 }
 
 func (t *X64Target) checkedConversion(op Operand, src, dst analyser.Type) Operand {

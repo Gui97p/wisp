@@ -611,6 +611,7 @@ func (t *X64Target) compileFuncBody(name, display string, entry, cabi bool, para
 	t.text.printlnt("mov rsp, rbp")
 	t.text.printlnt("pop rbp")
 	t.text.printlnt("ret")
+	t.flushCold()
 	t.text.printft(".frame equ %d\n", t.ctx.AlignTo(16))
 
 	if t.trace {

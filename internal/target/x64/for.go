@@ -243,11 +243,8 @@ func (t *X64Target) compileForNumeric(stmt *ast.ForStmt) error {
 	}
 
 	if stmt.Step != nil && !known && t.checks {
-		stepOk := t.newLabel("step_ok")
 		t.text.printft("cmp %s, 0\n", t.memText(stepSlot))
-		t.text.printft("jne %s\n", stepOk)
-		t.panic("range step cannot be zero")
-		t.text.printf("%s:\n", stepOk)
+		t.coldPanic("jne", "range step cannot be zero")
 	}
 
 	var dirOffset int

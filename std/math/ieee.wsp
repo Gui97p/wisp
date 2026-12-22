@@ -9,7 +9,7 @@ is preserved.
 
 */
 
-func words(float x) (uint, uint) {
+inline func words(float x) (uint, uint) {
 	uint64 bits = (*uint64)(&x)@;
 	uint high = bits >> 32;
 	uint low = bits & 0xFFFFFFFF;

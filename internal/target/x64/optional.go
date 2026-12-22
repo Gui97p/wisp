@@ -79,22 +79,16 @@ func (t *X64Target) compileOptionalUnwrap(expr *ast.PropagateExpr) ([]Operand, e
 		reg := t.materialize(parts.value, 8)
 		if !expr.Unchecked {
 			regStr := t.ctx.GetRegister(reg, 8)
-			okLabel := t.newLabel("unwrap_ok")
 			t.text.printft("test %s, %s\n", regStr, regStr)
-			t.text.printft("jnz %s\n", okLabel)
-			t.panic(t.nullMessage(expr))
-			t.text.printf("%s:\n", okLabel)
+			t.coldPanic("jnz", t.nullMessage(expr))
 		}
 		return []Operand{Reg{reg, 8}}, nil
 	}
 
 	if !expr.Unchecked {
 		reg, regStr, _ := t.testPresent(parts)
-		okLabel := t.newLabel("unwrap_ok")
 		t.text.printft("test %s, %s\n", regStr, regStr)
-		t.text.printft("jnz %s\n", okLabel)
-		t.panic(t.nullMessage(expr))
-		t.text.printf("%s:\n", okLabel)
+		t.coldPanic("jnz", t.nullMessage(expr))
 		t.ctx.FreeRegister(reg)
 	}
 	return []Operand{parts.value}, nil

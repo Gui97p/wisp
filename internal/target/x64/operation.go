@@ -30,12 +30,14 @@ type Mem struct {
 	Disp  int
 	Label string
 	Size  int
+	Quads bool
 }
 
 func (Mem) op() {}
 func (m Mem) at(delta, size int) Mem {
 	m.Disp += delta
 	m.Size = size
+	m.Quads = false
 	return m
 }
 

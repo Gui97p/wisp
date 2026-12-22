@@ -14,6 +14,12 @@ func (t *X64Target) compileExpr(expr ast.Expression) (Operand, error) {
 	defer t.leave(line, col, endLine, endCol)
 
 	op, err := t.compileExprNode(expr)
+	if mem, ok := op.(Mem); ok {
+		if tp := t.info.Types[expr]; tp != nil && mem.Size <= maxQuadCopy && isStructType(tp) && sizeOf(tp) == mem.Size && madeOfQuads(tp) {
+			mem.Quads = true
+			op = mem
+		}
+	}
 	return op, t.locate(expr, err)
 }
 
@@ -276,12 +282,9 @@ func (t *X64Target) checkNotNull(reg x64context.Register) {
 	if !t.checks {
 		return
 	}
-	ok := t.newLabel("not_null")
 	regStr := t.ctx.GetRegister(reg, 8)
 	t.text.printft("test %s, %s\n", regStr, regStr)
-	t.text.printft("jnz %s\n", ok)
-	t.panic("null pointer dereference")
-	t.text.printf("%s:\n", ok)
+	t.coldPanic("jnz", "null pointer dereference")
 }
 
 func (t *X64Target) compileAssignable(expr ast.Expression) (Operand, error) {
@@ -747,6 +750,7 @@ func (t *X64Target) compileCastExpr(expr *ast.CastExpr) (Operand, error) {
 		if isFloat32(dstType) {
 			inst = "ss"
 		}
+		t.clearXmm(xmm)
 		if isUint64(srcType) {
 			bigLabel := t.newLabel("cast_big")
 			doneLabel := t.newLabel("cast_done")
@@ -789,6 +793,7 @@ func (t *X64Target) compileCastExpr(expr *ast.CastExpr) (Operand, error) {
 		if dstSize == 4 {
 			inst = "cvtsd2ss"
 		}
+		t.clearXmm(xmm)
 		t.text.printft("%s %s, %s\n", inst, t.ctx.GetRegister(xmm, dstSize), t.opText(op, srcSize))
 		t.freeOp(op)
 		return Reg{xmm, dstSize}, nil
@@ -958,6 +963,10 @@ func (t *X64Target) compileInExpr(expr *ast.InExpr) (Operand, error) {
 			}
 			return ops[0], nil
 		}
+	}
+
+	if found, ok, err := t.inConstantBytes(expr); ok || err != nil {
+		return found, err
 	}
 
 	op, err := t.compileExpr(expr.Left)

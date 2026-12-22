@@ -83,7 +83,7 @@ public func (T x) checkedAbs<Signed T>() ?T {
 /// `(-0.0).abs()` is 0 and the sign of NaN is cleared too. The absolute value of the
 /// lowest integer of a type does not fit in it, and is a runtime error; use
 /// `checkedAbs` to detect that case.
-public func (T x) abs<SignedNumber T>() T {
+public inline func (T x) abs<SignedNumber T>() T {
 	match type x {
 		float, float32, float64 => return T(absCore(float(x)));
 		_ => return if x < 0 => -x : x;
@@ -118,7 +118,7 @@ public func max<Orderable T>(T first, T ...rest) T {
 /// is below it and `high` when `x` is above it; when `low` is greater than `high`
 /// the result is `high` for every `x` that is not below `low`. For floats it is
 /// NaN when any argument is NaN.
-public func (T x) clamp<Orderable T>(T low, T high) T {
+public inline func (T x) clamp<Orderable T>(T low, T high) T {
 	match type x {
 		float, float32, float64 => return T(minCore(maxCore(float(x), float(low)), float(high)));
 		_ => return if x < low => low : (if x > high => high : x);

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math/bits"
 	"slices"
+	"strings"
 
 	"github.com/Gui97p/wisp/internal/analyser"
 	"github.com/Gui97p/wisp/internal/ast"
@@ -13,14 +14,27 @@ import (
 func (t *X64Target) pop(reg x64context.Register) {
 	regStr := t.ctx.GetRegister(reg, 8)
 	if reg.Class() == x64context.SSE {
-		if !t.text.dropSuffix(fmt.Sprintf("\tsub rsp, 8\n\tmovsd [rsp], %s\n", regStr)) {
+		if !t.text.popXmm(regStr) {
 			t.text.printft("movsd %s, [rsp]\n", regStr)
 			t.text.printlnt("add rsp, 8")
 		}
-	} else if !t.text.dropSuffix(fmt.Sprintf("\tpush %s\n", regStr)) {
+	} else if !t.text.popInto(regStr, t.registerNames(reg)) {
 		t.text.printft("pop %s\n", regStr)
 	}
 	t.ctx.AddPushed(-1)
+}
+
+func (t *X64Target) registerNames(reg x64context.Register) []string {
+	names := []string{t.ctx.GetRegister(reg, 1), t.ctx.GetRegister(reg, 2), t.ctx.GetRegister(reg, 4), t.ctx.GetRegister(reg, 8)}
+	if low, ok := strings.CutSuffix(names[0], "l"); ok && len(low) == 1 {
+		names = append(names, low+"h")
+	}
+	return names
+}
+
+func (t *X64Target) clearXmm(reg x64context.Register) {
+	name := t.ctx.GetRegister(reg, 8)
+	t.text.printft("xorps %s, %s\n", name, name)
 }
 
 func (t *X64Target) push(reg x64context.Register) {
@@ -36,6 +50,30 @@ var panicLabels = map[string]string{
 	"shift count out of range":    "the count is negative or not smaller than the width",
 	"null pointer dereference":    "this pointer is null",
 	"range step must be positive": "the step is not positive",
+}
+
+var invertedJump = map[string]string{
+	"jno": "jo", "jnc": "jc", "jne": "je", "je": "jne",
+	"jnz": "jz", "jz": "jnz", "jbe": "ja", "jb": "jae",
+}
+
+func (t *X64Target) coldPanic(okJump string, message string) {
+	label := t.newLabel("cold")
+	t.text.printft("%s %s\n", invertedJump[okJump], label)
+	t.coldBlock(label, func() { t.panic(message) })
+}
+
+func (t *X64Target) coldBlock(label string, emit func()) {
+	hot := t.text
+	t.text = t.cold
+	t.text.printf("%s:\n", label)
+	emit()
+	t.text = hot
+}
+
+func (t *X64Target) flushCold() {
+	t.text.b.Write(t.cold.b.Bytes())
+	t.cold.b.Reset()
 }
 
 type panicText string
@@ -194,6 +232,13 @@ func (t *X64Target) store(op Operand, dst Operand) {
 	d := dst.(Mem)
 	switch o := op.(type) {
 	case Mem:
+		if o.Quads && o.Size == d.Size {
+			for off := 0; off < d.Size; off += 4 {
+				t.storeWord(d.at(off, 4), o.at(off, 4))
+			}
+			t.freeOp(op)
+			return
+		}
 		size := o.Size
 		if size >= REP_THRESHOLD {
 			var regs []x64context.Register

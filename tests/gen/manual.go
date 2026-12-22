@@ -23219,4 +23219,74 @@ func main() ! {
     check(viaVec(&h, 4)! == 4, "a Vec method forwards Orderable");
 }
 `, expected: []string{"a method forwards its constraint to another generic", "a named constraint of two interfaces satisfies both", "a Vec method forwards Orderable"}},
+	{dir: "in_range_and_byte_set", src: `const string vowels = "aeiou";
+
+func between(int x) bool => x in -5..=5;
+func half(int8 x) bool => x in -128..0;
+
+func main() {
+    int hits, sets, spaces, wrong;
+    for i in 0..256 {
+        byte c = byte(i);
+        bool digit = c in '0'..='9';
+        if digit != (i >= 48 && i <= 57) => wrong++;
+        if c in 'a'..'z' => hits++;
+        if c in vowels => sets++;
+        if c in " \t\n\r\v\f" => spaces++;
+    }
+    check(wrong == 0, "a byte range matches both ends");
+    check(hits == 25 && sets == 5 && spaces == 6, "branches on ranges and constant strings");
+    check(between(-5) && between(5) && !between(-6) && !between(6), "a signed range with a negative start");
+    check(half(-128) && half(-1) && !half(0) && !half(127), "a range over a small signed type");
+    check('u' in vowels && !('x' in vowels), "a constant set in a value position");
+}
+`, expected: []string{"a byte range matches both ends", "branches on ranges and constant strings", "a signed range with a negative start", "a range over a small signed type", "a constant set in a value position"}},
+	{dir: "inline_struct_in_place", src: `struct V { float32 x; float32 y; float32 z; }
+struct Pair { V a; V b; }
+struct Mix { int n; float32 f; int m; }
+
+inline func (V a) add(V b) V => .{x: a.x + b.x, y: a.y + b.y, z: a.z + b.z};
+inline func cross(V a, V b) V => .{x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x};
+inline func rotate(V a) V => .{x: a.y, y: a.z, z: a.x};
+inline func keepX(V a) V => .{x: a.x};
+inline func swapInside(Pair p) Pair => .{a: .{x: p.a.y, y: p.a.x, z: p.a.z}, b: p.a};
+inline func bump(Mix m) Mix => .{n: m.n + 1, f: m.f * 2, m: m.m + m.m};
+
+func is(V v, float32 x, float32 y, float32 z) bool => v.x == x && v.y == y && v.z == z;
+
+func main() {
+    V v = .{x: 1, y: 2, z: 3};
+    V d = .{x: 10, y: 20, z: 30};
+    v = v.add(d);
+    check(is(v, 11, 22, 33), "a result written over its receiver");
+    v = d.add(v);
+    check(is(v, 21, 42, 63), "a result written over its argument");
+    v = v.add(v);
+    check(is(v, 42, 84, 126), "a result written over both operands");
+
+    V a = .{x: 1, y: 2, z: 3};
+    V b = .{x: 4, y: 5, z: 6};
+    a = cross(a, b);
+    check(is(a, -3, 6, -3), "a field that reads other fields keeps a copy");
+    b = cross(a, b);
+    check(is(b, 51, 6, -39), "the same over the second argument");
+
+    V r = .{x: 1, y: 2, z: 3};
+    r = rotate(r);
+    check(is(r, 2, 3, 1), "fields that trade places keep a copy");
+    r = keepX(r);
+    check(is(r, 2, 0, 0), "fields left out are zero");
+
+    Pair p = .{a: .{x: 1, y: 2, z: 3}, b: .{x: 7, y: 8, z: 9}};
+    p = swapInside(p);
+    check(is(p.a, 2, 1, 3) && is(p.b, 1, 2, 3), "a nested literal keeps a copy");
+
+    Mix m = .{n: 1, f: 1.5, m: 4};
+    for _ in 0..3 {
+        m = bump(m);
+    }
+    Mix copy = m;
+    check(copy.n == 4 && copy.f == 12 && copy.m == 32, "mixed field widths are copied whole");
+}
+`, expected: []string{"a result written over its receiver", "a result written over its argument", "a result written over both operands", "a field that reads other fields keeps a copy", "the same over the second argument", "fields that trade places keep a copy", "fields left out are zero", "a nested literal keeps a copy", "mixed field widths are copied whole"}},
 }

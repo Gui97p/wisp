@@ -79,6 +79,7 @@ type X64Target struct {
 	data     *dataSection
 	rodata   *rodataSection
 	text     *textSection
+	cold     *textSection
 	postlude *postlude
 
 	dataLabel  map[any]string
@@ -161,6 +162,7 @@ func New(program *ast.Program, info *analyser.Info, isEntry bool, t, format, abi
 		data:     data,
 		rodata:   rodata,
 		text:     text,
+		cold:     &textSection{},
 		postlude: NewPostlude(),
 
 		dataLabel: map[any]string{},

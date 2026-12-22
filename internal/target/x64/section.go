@@ -3,7 +3,10 @@ package x64
 import (
 	"bytes"
 	"fmt"
+	"slices"
+	"strconv"
 	"strings"
+	"unicode"
 )
 
 type Writable struct {
@@ -16,6 +19,82 @@ func (w *Writable) dropSuffix(suffix string) bool {
 	}
 	w.b.Truncate(w.b.Len() - len(suffix))
 	return true
+}
+
+const popReach = 8
+
+func (w *Writable) popInto(reg string, names []string) bool {
+	end := w.b.Len()
+	for range popReach {
+		line, start := w.lineBefore(end)
+		if source, ok := strings.CutPrefix(line, "\tpush "); ok {
+			if !movable(source) {
+				return false
+			}
+			rest := string(w.b.Bytes()[end:])
+			w.b.Truncate(start)
+			if source != reg {
+				w.printf("\tmov %s, %s\n", reg, source)
+			}
+			w.print(rest)
+			return true
+		}
+		operands, isMove := strings.CutPrefix(line, "\tmov ")
+		if !isMove {
+			operands, isMove = strings.CutPrefix(line, "\tlea ")
+		}
+		if !isMove || mentions(operands, names) {
+			return false
+		}
+		end = start
+	}
+	return false
+}
+
+func (w *Writable) popXmm(reg string) bool {
+	store, start := w.lineBefore(w.b.Len())
+	source, ok := strings.CutPrefix(store, "\tmovsd [rsp], ")
+	reserve, reserveStart := w.lineBefore(start)
+	if !ok || reserve != "\tsub rsp, 8" {
+		return false
+	}
+	w.b.Truncate(reserveStart)
+	if source != reg {
+		w.printf("\tmovaps %s, %s\n", reg, source)
+	}
+	return true
+}
+
+func mentions(operands string, names []string) bool {
+	return slices.ContainsFunc(strings.FieldsFunc(operands, notWord), func(word string) bool {
+		return word == "rsp" || slices.Contains(names, word)
+	})
+}
+
+func (w *Writable) lineBefore(end int) (string, int) {
+	if end == 0 {
+		return "", 0
+	}
+	text := w.b.Bytes()[:end-1]
+	start := bytes.LastIndexByte(text, '\n') + 1
+	return string(text[start:]), start
+}
+
+func movable(source string) bool {
+	if strings.Contains(source, "rsp") {
+		return false
+	}
+	if strings.HasPrefix(source, "qword [") {
+		return true
+	}
+	if _, err := strconv.ParseInt(source, 10, 64); err == nil {
+		return true
+	}
+	return strings.HasPrefix(source, "r") && !strings.ContainsAny(source, " [$")
+}
+
+func notWord(r rune) bool {
+	return !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '_' && r != '$'
 }
 
 func (w *Writable) print(str string) {
